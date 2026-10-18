@@ -19,7 +19,16 @@ package com.fury.terramax.core.terrain;
  *
  * @param blendWidthFraction       distance over which neighbouring crust bases blend, in crust spacings
  * @param rangeWidthFraction       half-width of a mountain range, in crust spacings
- * @param continentalCollisionRise peak rise where two continental plates collide, in blocks
+ * @param continentalCollisionRise peak rise where two continental plates collide, in
+ *                                 blocks. The wall, which is the tallest zone of the
+ *                                 five and the one the others are placed against
+ * @param collisionFoothillRise    height of the ridges in front of it, on the plate
+ *                                 going under. The Siwaliks
+ * @param collisionForelandDrop    how far the crust is bent below the surrounding plain
+ *                                 in front of the foothills, under the weight of the
+ *                                 range. Positive is a drop. The Gangetic plain sits in
+ *                                 this, though flat only because deposition has filled
+ *                                 it, and deposition does not exist yet
  * @param subductionArcRise        peak rise on the overriding plate of a subduction zone
  * @param oceanicArcRise           peak rise where two oceanic plates converge
  * @param trenchDrop               depth of the trench on the subducting side
@@ -51,6 +60,8 @@ public record TerrainSettings(
 		double blendWidthFraction,
 		double rangeWidthFraction,
 		double continentalCollisionRise,
+		double collisionFoothillRise,
+		double collisionForelandDrop,
 		double subductionArcRise,
 		double oceanicArcRise,
 		double trenchDrop,
@@ -202,6 +213,17 @@ public record TerrainSettings(
 				1.60,
 				0.53,
 				1400.0,
+
+				// The Siwaliks stand roughly 1,000m over the plain in front of them,
+				// against Everest's 8,848, so a seventh of the wall.
+				200.0,
+
+				// The Gangetic plain's basement lies a few kilometres below the plain
+				// beside it, but what a player sees is the fill, not the downwarp. Kept
+				// modest because nothing fills it yet: at the full flexural depth the
+				// foreland would read as a canyon in front of the range rather than as
+				// low ground, which is the opposite of the intent.
+				90.0,
 				900.0,
 				420.0,
 				-45.0,
@@ -268,6 +290,79 @@ public record TerrainSettings(
 				// floors a little over half the crest height, which is about right
 				// for a young range.
 				new Grain(900.0, 12.0, 0.55, 3));
+	}
+
+	/**
+	 * Copies with one component changed.
+	 *
+	 * <p>The same reason {@code PlateMapSettings} and {@code RegionSettings} grew
+	 * theirs in {@code 784c30f}: this record has twenty components, most of them
+	 * doubles, so rebuilding it positionally to change one is twenty chances to swap
+	 * two numbers of the same type and still compile. The result of that is not a crash
+	 * but a quietly different world, which is the worst thing a tuning pass can be
+	 * handed.
+	 */
+	public TerrainSettings withRangeWidthFraction(final double value) {
+		return new TerrainSettings(
+				blendWidthFraction, value, continentalCollisionRise,
+				collisionFoothillRise, collisionForelandDrop, subductionArcRise,
+				oceanicArcRise, trenchDrop, continentalRiftDrop, riftShoulderRise,
+				faultBlockRise, faultBlockSubsidence, faultBlockSpacingFraction, hotspots,
+				oceanicRidgeRise, fossilSutureRise, transformRelief, reliefVariationFraction,
+				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain);
+	}
+
+	public TerrainSettings withContinentalCollisionRise(final double value) {
+		return new TerrainSettings(
+				blendWidthFraction, rangeWidthFraction, value,
+				collisionFoothillRise, collisionForelandDrop, subductionArcRise,
+				oceanicArcRise, trenchDrop, continentalRiftDrop, riftShoulderRise,
+				faultBlockRise, faultBlockSubsidence, faultBlockSpacingFraction, hotspots,
+				oceanicRidgeRise, fossilSutureRise, transformRelief, reliefVariationFraction,
+				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain);
+	}
+
+	public TerrainSettings withCollisionForelandDrop(final double value) {
+		return new TerrainSettings(
+				blendWidthFraction, rangeWidthFraction, continentalCollisionRise,
+				collisionFoothillRise, value, subductionArcRise,
+				oceanicArcRise, trenchDrop, continentalRiftDrop, riftShoulderRise,
+				faultBlockRise, faultBlockSubsidence, faultBlockSpacingFraction, hotspots,
+				oceanicRidgeRise, fossilSutureRise, transformRelief, reliefVariationFraction,
+				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain);
+	}
+
+	public TerrainSettings withReliefVariationFraction(final double value) {
+		return new TerrainSettings(
+				blendWidthFraction, rangeWidthFraction, continentalCollisionRise,
+				collisionFoothillRise, collisionForelandDrop,
+				subductionArcRise, oceanicArcRise, trenchDrop, continentalRiftDrop,
+				riftShoulderRise, faultBlockRise, faultBlockSubsidence,
+				faultBlockSpacingFraction, hotspots, oceanicRidgeRise, fossilSutureRise,
+				transformRelief, value, detailAmplitude, detailWavelength,
+				regionReliefWavelengthFactor, grain);
+	}
+
+	public TerrainSettings withDetailAmplitude(final double value) {
+		return new TerrainSettings(
+				blendWidthFraction, rangeWidthFraction, continentalCollisionRise,
+				collisionFoothillRise, collisionForelandDrop,
+				subductionArcRise, oceanicArcRise, trenchDrop, continentalRiftDrop,
+				riftShoulderRise, faultBlockRise, faultBlockSubsidence,
+				faultBlockSpacingFraction, hotspots, oceanicRidgeRise, fossilSutureRise,
+				transformRelief, reliefVariationFraction, value, detailWavelength,
+				regionReliefWavelengthFactor, grain);
+	}
+
+	public TerrainSettings withGrain(final Grain value) {
+		return new TerrainSettings(
+				blendWidthFraction, rangeWidthFraction, continentalCollisionRise,
+				collisionFoothillRise, collisionForelandDrop,
+				subductionArcRise, oceanicArcRise, trenchDrop, continentalRiftDrop,
+				riftShoulderRise, faultBlockRise, faultBlockSubsidence,
+				faultBlockSpacingFraction, hotspots, oceanicRidgeRise, fossilSutureRise,
+				transformRelief, reliefVariationFraction, detailAmplitude, detailWavelength,
+				regionReliefWavelengthFactor, value);
 	}
 
 	public double blendWidthBlocks(final double crustSpacing) {

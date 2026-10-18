@@ -110,6 +110,44 @@ public record PlateSample(
 	}
 
 	/**
+	 * The factor that turns {@link #across()} into a coordinate running from the
+	 * underthrusting plate toward the overriding one.
+	 *
+	 * <p>Multiply {@code across} by this and the result runs negative into the plate
+	 * being driven under, where a collision puts its foreland basin, and positive into
+	 * the plate riding over, where it puts its plateau. India and Tibet: the Gangetic
+	 * plain is on the plate going down, the high flat ground is on the plate staying up.
+	 *
+	 * <p><b>Decided by relative motion, because a collision has no crust type to read.</b>
+	 * A subduction margin orients itself by asking which half is continental, and
+	 * {@link #landwardSign()} answers that; in a continental collision both halves are
+	 * continental and that question has no answer. What does differ is how fast each
+	 * plate is driving into the other, and the one moving harder into the margin is the
+	 * one that goes under. An island arc faces the same problem and settles it by
+	 * hashing the margin, which is honest for arc polarity because real arc polarity is
+	 * close to arbitrary; collision polarity is not arbitrary at all, so it is worth
+	 * reading the motion that is already here.
+	 *
+	 * <p>A property of the pair, like every other orientation here. Both plates'
+	 * motions and both cells' sites are the same from either side of the margin and
+	 * from every position near it, so this returns the same answer everywhere along one
+	 * margin and the profile it orients cannot disagree with itself.
+	 */
+	public int underthrustSign() {
+		double axisX = highCrust.siteX() - lowCrust.siteX();
+		double axisZ = highCrust.siteZ() - lowCrust.siteZ();
+
+		// Relative motion of the low plate with respect to the high one, projected onto
+		// the axis running from low to high. Positive means low is closing on high, so
+		// low is the one going under and across, which is already negative on low's
+		// side, needs no flip.
+		double closing = (lowPlate.motionX() - highPlate.motionX()) * axisX
+				+ (lowPlate.motionZ() - highPlate.motionZ()) * axisZ;
+
+		return closing >= 0.0 ? 1 : -1;
+	}
+
+	/**
 	 * The factor that turns {@link #across()} into a landward coordinate.
 	 *
 	 * <p>The orientation a one-sided range needs, expressed as a property of the two

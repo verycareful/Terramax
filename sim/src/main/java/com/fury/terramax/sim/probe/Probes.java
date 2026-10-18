@@ -67,6 +67,18 @@ public final class Probes {
 			return plate.isOverridingPlate() ? "subduction, arc" : "subduction, trench";
 		}
 
+		// Split by side for the same reason the arcs are, now that a collision is a
+		// sequence rather than one dome. The front, on the plate going under, carries
+		// the foothills and the foreland basin; the back carries nothing yet, and will
+		// carry the plateau once the cells behind a collision are raised. Averaging the
+		// two reports the range as if it were still symmetric, which is exactly the
+		// thing that needs checking.
+		if (type == RangeType.CONTINENTAL_COLLISION) {
+			return plate.across() * plate.underthrustSign() >= 0.0
+					? "collision, back"
+					: "collision, front";
+		}
+
 		// Split by crust, because sutures exist only on continental crust and lumping
 		// the two together buries them: an average over every plate interior in the
 		// world is mostly ocean floor, where the answer is correctly zero.

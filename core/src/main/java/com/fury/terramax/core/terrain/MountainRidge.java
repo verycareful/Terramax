@@ -48,6 +48,34 @@ public final class MountainRidge {
 	private static final double GRAIN_SHARPNESS = 1.6;
 
 	/**
+	 * Where the foreland basin sits, as a fraction of the range half-width, negative
+	 * being toward the plate going under.
+	 *
+	 * <p>Well out in front, past the foothills, because the crust is bent down by the
+	 * weight of the range beside it rather than by anything standing on it. The
+	 * Gangetic plain is 200km from the Himalayan crest.
+	 */
+	private static final double FORELAND_CENTRE = -0.72;
+
+	/** How wide that downwarp is. Broad, because a flexure is broad. */
+	private static final double FORELAND_WIDTH = 0.28;
+
+	/** Where the foothills stand, between the basin and the mountains. */
+	private static final double FOOTHILL_CENTRE = -0.40;
+
+	/** How wide the foothill belt is. Narrow: a skirt, not a range. */
+	private static final double FOOTHILL_WIDTH = 0.25;
+
+	/**
+	 * How far the wall reaches either way from the crest.
+	 *
+	 * <p>Narrower than the half-width, which is what leaves room for the other four
+	 * zones. At the full half-width the wall would be the whole range again and the
+	 * sequence would have nowhere to happen, which is the shape this replaces.
+	 */
+	private static final double WALL_WIDTH = 0.45;
+
+	/**
 	 * Where the trench sits on a subduction margin, as a fraction of the range
 	 * half-width, negative being seaward.
 	 *
@@ -526,10 +554,8 @@ public final class MountainRidge {
 		double across = sample.across();
 
 		return switch (type) {
-			// Symmetric: one continent against another, with nothing to distinguish
-			// the flanks until deposition can build the foreland basin on one of them.
 			case CONTINENTAL_COLLISION ->
-					settings.continentalCollisionRise() * dome(Math.abs(across));
+					collisionProfile(across * sample.underthrustSign());
 
 			case SUBDUCTION_ARC -> arcProfile(
 					across * sample.landwardSign(),
@@ -566,6 +592,55 @@ public final class MountainRidge {
 			// A quiet coast builds nothing, and that is the whole of its character.
 			case PASSIVE_MARGIN -> 0.0;
 		};
+	}
+
+	/**
+	 * The front four zones of a continental collision, in one expression.
+	 *
+	 * <p><b>A collision is a sequence, not a peak, and this is the only type where the
+	 * design says so outright.</b> Walking from the plate going under toward the plate
+	 * riding over you cross a foreland basin, foothills, middle mountains, the wall, and
+	 * a high plateau behind it. Five kinds of ground and about seven biomes out of one
+	 * tectonic setting, in a fixed order, because that is the order a collision makes
+	 * them in.
+	 *
+	 * <p>It was a single symmetric dome until now, which could express exactly one of
+	 * the five. The frame for the rest has existed since relief started reading a signed
+	 * coordinate; what was missing was an orientation, since both halves of a collision
+	 * are continental and there is no crust type to read.
+	 * {@link PlateSample#underthrustSign()} supplies it from the relative motion the
+	 * plate map already hashes.
+	 *
+	 * <p>Assembled from humps that each reach zero, so continuity is a property of the
+	 * parts rather than something to verify in the sum. The middle mountains are not a
+	 * term: they are the front flank of the wall, which is what middle mountains are.
+	 *
+	 * <p><b>The plateau is not here, and was taken out after being built.</b> It sat
+	 * from 1,100 to 2,400 blocks behind the crest, and walking across a real collision
+	 * showed the margin's own weight falling from 1.000 at the crest to 0.206 at 537
+	 * blocks behind it and to nothing by 1,200. Behind a range the ground belongs to the
+	 * other edges of the cell the walker has entered, so a plateau hanging off this edge
+	 * was cut off before it began. Tibet is the size of a plate interior and cannot live
+	 * on one edge of a 6,000-block cell. It belongs to the crust cells on the riding-over
+	 * side, as raised ground the whole cell stands on, and is its own slice.
+	 *
+	 * <p><b>The foreland basin is a downwarp, not a plain, and that is honest rather
+	 * than incomplete.</b> The design calls this zone deposition, and deposition does
+	 * not exist yet. But the tectonic half of it does: the crust really is bent below
+	 * the surrounding plain by the weight of the range beside it, and that flexure is
+	 * what this builds. Filling it flat is the deposition slice's job. Until then the
+	 * drop is kept modest, because an unfilled foreland at the real flexural depth would
+	 * read as a canyon in front of the range, the opposite of what it should be.
+	 *
+	 * @param toward signed distance from the margin, negative into the plate going
+	 *               under and positive into the plate riding over
+	 */
+	private double collisionProfile(final double toward) {
+		return settings.continentalCollisionRise() * bump(toward, 0.0, WALL_WIDTH)
+				+ settings.collisionFoothillRise()
+						* bump(toward, FOOTHILL_CENTRE, FOOTHILL_WIDTH)
+				- settings.collisionForelandDrop()
+						* bump(toward, FORELAND_CENTRE, FORELAND_WIDTH);
 	}
 
 	/**

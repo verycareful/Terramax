@@ -42,10 +42,25 @@ public enum RangeType {
 	/**
 	 * Two continents meet and neither will subduct. The tallest ranges there are.
 	 *
-	 * <p>Symmetric, and knowingly incomplete: the design's collision sequence runs
-	 * foreland basin, foothills, middle mountains, wall, plateau behind, which is
-	 * asymmetric and needs deposition to build the basin. The frame to express that
-	 * exists now; the sequence itself waits on the deposition slice.
+	 * <p><b>A sequence rather than a peak, and the only type the design describes that
+	 * way.</b> Walking from the plate going under toward the plate riding over: a
+	 * foreland basin bent below the plain by the weight of the range, foothills scraped
+	 * off the front, middle mountains, the wall, and a high flat plateau behind it.
+	 * Five kinds of ground and about seven biomes from one tectonic setting, in an
+	 * order that is fixed because a collision makes them in that order.
+	 *
+	 * <p>Asymmetric, which is why it needed an orientation before it could be built at
+	 * all. Both halves are continental, so there is no crust type to read the way a
+	 * subduction margin does;
+	 * {@link com.fury.terramax.core.plate.PlateSample#underthrustSign()} reads the
+	 * relative motion instead, which is a property of the pair and so agrees from both
+	 * sides.
+	 *
+	 * <p>Two of the five are not finished. The foreland basin is the tectonic downwarp
+	 * only; filling it flat is deposition, which does not exist yet, so for now it is a
+	 * shallow trough rather than the best ground in the world. And the plateau is not
+	 * built at all: it is too deep to hang off one margin, so it waits on a slice that
+	 * raises the crust cells on the riding-over side instead.
 	 */
 	CONTINENTAL_COLLISION,
 
@@ -195,7 +210,8 @@ public enum RangeType {
 	/**
 	 * True where the type's profile is a mirror image about the margin.
 	 *
-	 * <p>The two arcs are asymmetric because a trench faces one way. {@link #FAULT_BLOCK}
+	 * <p>The two arcs are asymmetric because a trench faces one way, and a collision
+	 * because its basin and its plateau are on opposite sides. {@link #FAULT_BLOCK}
 	 * is asymmetric for a different reason: every block in the train tilts the same
 	 * way, so the shape repeats rather than reflects. Both are still identical from
 	 * either side of the margin, because both read the signed across-axis, which the
@@ -204,6 +220,7 @@ public enum RangeType {
 	 * depends on which side of anything a column stands.
 	 */
 	public boolean isSymmetric() {
-		return this != SUBDUCTION_ARC && this != ISLAND_ARC && this != FAULT_BLOCK;
+		return this != SUBDUCTION_ARC && this != ISLAND_ARC && this != FAULT_BLOCK
+				&& this != CONTINENTAL_COLLISION;
 	}
 }
