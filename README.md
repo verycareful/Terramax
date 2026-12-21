@@ -1,17 +1,15 @@
 # Terramax
-<!-- Language & platform -->
 [![Java](https://img.shields.io/badge/Java-25+-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.3-62B47A?style=flat-square&logo=minecraft&logoColor=white)](https://www.minecraft.net/)
-<!-- Mod toolchain. Fabric and Loom have no shields.io logos; swap for logo badges if any appear. -->
 [![Fabric Loader](https://img.shields.io/badge/Fabric%20Loader-0.20.1-DBD0B4?style=flat-square)](https://fabricmc.net/)
 [![Fabric API](https://img.shields.io/badge/Fabric%20API-0.170.0%2B26.3-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric)
 [![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.20.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
-<!-- Build -->
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
-<!-- Project -->
 [![Version](https://img.shields.io/badge/version-0.1.0-blue?style=flat-square)](gradle.properties)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square)](LICENSE.txt)
 [![Status: Early Development](https://img.shields.io/badge/Status-Early%20Development-orange?style=flat-square)](.)
+
+<!-- Plain badges, no shields.io logo yet: Fabric Loader, Fabric API, Fabric Loom. Swap each for a logo badge if one appears. -->
 
 A Fabric mod for Minecraft **26.3** that generates worlds from a simulated tectonic plate model, then places grounded, earthlike biomes on the terrain it produces.
 
