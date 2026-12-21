@@ -48,7 +48,6 @@ public final class TerramaxCommands {
 	public static void register() {
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
 				dispatcher.register(Commands.literal("terramax")
-						// 26.2 replaced hasPermission(int) with a PermissionSet system.
 						// Same gate vanilla puts on /locate.
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.then(Commands.literal("locate")
