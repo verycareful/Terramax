@@ -55,6 +55,7 @@ package com.fury.terramax.core.terrain;
  *                                     declared wavelength, for tuning without
  *                                     editing the type table
  * @param grain                        parallel ridge structure inside a range
+ * @param plateau                      the high ground behind a continental collision
  */
 public record TerrainSettings(
 		double blendWidthFraction,
@@ -78,7 +79,8 @@ public record TerrainSettings(
 		double detailAmplitude,
 		double detailWavelength,
 		double regionReliefWavelengthFactor,
-		Grain grain) {
+		Grain grain,
+		Plateau plateau) {
 
 	/**
 	 * Parallel ridge structure inside a mountain range.
@@ -189,6 +191,64 @@ public record TerrainSettings(
 	}
 
 	/**
+	 * The raised ground on the riding-over side of a continental collision.
+	 *
+	 * <p>A property of crust cells rather than of the margin. The cells next to a
+	 * collision on the plate riding over, and the cells of the same plate next to
+	 * those, are raised as a whole. The margin only decides which cells qualify and
+	 * fades the plateau out under the wall's back slope, so the wall and the plateau
+	 * meet without a ledge.
+	 *
+	 * <p><b>Only a hard collision builds one.</b> Collisions crowd together inside a
+	 * continent, and if every one raised two rings of cells the plateaus would merge
+	 * into a highland across most of it. Tibet stands behind the fastest collision on
+	 * Earth, so the plateau's strength ramps up with how hard the plates close head
+	 * on, from nothing at {@code convergenceFloor} to full at {@code convergenceFull}.
+	 *
+	 * <p><b>Convergence, not the motion that scales a range.</b> That motion adds
+	 * shear and is capped at one, and most collisions sit at the cap, so it cannot
+	 * tell a hard collision from an ordinary one. Shear does not thicken crust, and
+	 * the closing speed between two plates runs up to two.
+	 *
+	 * @param rise          height of the plateau at full strength, in blocks
+	 * @param blendFraction distance over which a raised cell blends into the cells
+	 *                      around it, in crust spacings. Narrower than the crust base
+	 *                      blend, which at 1.6 spacings would spread one raised cell
+	 *                      into a cone half its height
+	 * @param convergenceFloor closing speed, in {@code [0, 2]}, below which no
+	 *                         plateau rises
+	 * @param convergenceFull  closing speed at which the plateau reaches full height
+	 */
+	public record Plateau(
+			double rise, double blendFraction,
+			double convergenceFloor, double convergenceFull) {
+		public Plateau {
+			if (blendFraction <= 0.0) {
+				throw new IllegalArgumentException(
+						"blendFraction must be positive, got " + blendFraction);
+			}
+
+			if (convergenceFloor < 0.0 || convergenceFull <= convergenceFloor) {
+				throw new IllegalArgumentException(
+						"need 0 <= convergenceFloor < convergenceFull, got "
+								+ convergenceFloor + " and " + convergenceFull);
+			}
+		}
+
+		/** How much of a plateau a collision closing this fast builds, in {@code [0, 1]}. */
+		public double strengthAt(final double convergence) {
+			double t = Math.max(0.0, Math.min(1.0,
+					(convergence - convergenceFloor) / (convergenceFull - convergenceFloor)));
+
+			return t * t * (3.0 - 2.0 * t);
+		}
+
+		public double blendWidthBlocks(final double crustSpacing) {
+			return crustSpacing * blendFraction;
+		}
+	}
+
+	/**
 	 * Defaults sized for the y=-256 to 1792 dimension.
 	 *
 	 * <p>The first cross-section showed terrain using only the bottom 15% of that
@@ -289,7 +349,17 @@ public record TerrainSettings(
 				// its length rather than dozens of short ones. Depth 0.55 puts valley
 				// floors a little over half the crest height, which is about right
 				// for a young range.
-				new Grain(900.0, 12.0, 0.55, 3));
+				new Grain(900.0, 12.0, 0.55, 3),
+
+				// Tibet stands near 4,500m against Everest's 8,848, so 0.51 of the wall,
+				// and is some 1,000km deep, which two rings of 6,000-block cells cover.
+				// A blend of half a spacing keeps a flat top inside a single cell and
+				// gives the plateau's outer edge a 3,000-block escarpment.
+				//
+				// Collisions close at a median of 0.62 and a p90 of 1.16. Ramping from
+				// 0.8 to 1.4 puts some plateau under 23% of land and half height or more
+				// under 5%, with full height only behind the hardest collisions.
+				new Plateau(715.0, 0.5, 0.8, 1.4));
 	}
 
 	/**
@@ -309,7 +379,7 @@ public record TerrainSettings(
 				oceanicArcRise, trenchDrop, continentalRiftDrop, riftShoulderRise,
 				faultBlockRise, faultBlockSubsidence, faultBlockSpacingFraction, hotspots,
 				oceanicRidgeRise, fossilSutureRise, transformRelief, reliefVariationFraction,
-				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain);
+				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain, plateau);
 	}
 
 	public TerrainSettings withContinentalCollisionRise(final double value) {
@@ -319,7 +389,7 @@ public record TerrainSettings(
 				oceanicArcRise, trenchDrop, continentalRiftDrop, riftShoulderRise,
 				faultBlockRise, faultBlockSubsidence, faultBlockSpacingFraction, hotspots,
 				oceanicRidgeRise, fossilSutureRise, transformRelief, reliefVariationFraction,
-				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain);
+				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain, plateau);
 	}
 
 	public TerrainSettings withCollisionForelandDrop(final double value) {
@@ -329,7 +399,7 @@ public record TerrainSettings(
 				oceanicArcRise, trenchDrop, continentalRiftDrop, riftShoulderRise,
 				faultBlockRise, faultBlockSubsidence, faultBlockSpacingFraction, hotspots,
 				oceanicRidgeRise, fossilSutureRise, transformRelief, reliefVariationFraction,
-				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain);
+				detailAmplitude, detailWavelength, regionReliefWavelengthFactor, grain, plateau);
 	}
 
 	public TerrainSettings withReliefVariationFraction(final double value) {
@@ -340,7 +410,7 @@ public record TerrainSettings(
 				riftShoulderRise, faultBlockRise, faultBlockSubsidence,
 				faultBlockSpacingFraction, hotspots, oceanicRidgeRise, fossilSutureRise,
 				transformRelief, value, detailAmplitude, detailWavelength,
-				regionReliefWavelengthFactor, grain);
+				regionReliefWavelengthFactor, grain, plateau);
 	}
 
 	public TerrainSettings withDetailAmplitude(final double value) {
@@ -351,7 +421,7 @@ public record TerrainSettings(
 				riftShoulderRise, faultBlockRise, faultBlockSubsidence,
 				faultBlockSpacingFraction, hotspots, oceanicRidgeRise, fossilSutureRise,
 				transformRelief, reliefVariationFraction, value, detailWavelength,
-				regionReliefWavelengthFactor, grain);
+				regionReliefWavelengthFactor, grain, plateau);
 	}
 
 	public TerrainSettings withGrain(final Grain value) {
@@ -362,7 +432,18 @@ public record TerrainSettings(
 				riftShoulderRise, faultBlockRise, faultBlockSubsidence,
 				faultBlockSpacingFraction, hotspots, oceanicRidgeRise, fossilSutureRise,
 				transformRelief, reliefVariationFraction, detailAmplitude, detailWavelength,
-				regionReliefWavelengthFactor, value);
+				regionReliefWavelengthFactor, value, plateau);
+	}
+
+	public TerrainSettings withPlateau(final Plateau value) {
+		return new TerrainSettings(
+				blendWidthFraction, rangeWidthFraction, continentalCollisionRise,
+				collisionFoothillRise, collisionForelandDrop,
+				subductionArcRise, oceanicArcRise, trenchDrop, continentalRiftDrop,
+				riftShoulderRise, faultBlockRise, faultBlockSubsidence,
+				faultBlockSpacingFraction, hotspots, oceanicRidgeRise, fossilSutureRise,
+				transformRelief, reliefVariationFraction, detailAmplitude, detailWavelength,
+				regionReliefWavelengthFactor, grain, value);
 	}
 
 	public double blendWidthBlocks(final double crustSpacing) {

@@ -255,6 +255,7 @@ public final class MountainRidge {
 	private final TerrainSettings settings;
 	private final double rangeWidthBlocks;
 	private final double blendWidthBlocks;
+	private final double plateauBlendWidthBlocks;
 	private final double faultBlockSpacingBlocks;
 	private final FractalNoise2D reliefVariation;
 	private final FractalNoise2D grain;
@@ -266,6 +267,7 @@ public final class MountainRidge {
 		this.settings = settings;
 		this.rangeWidthBlocks = settings.rangeWidthBlocks(crustSpacing);
 		this.blendWidthBlocks = settings.blendWidthBlocks(crustSpacing);
+		this.plateauBlendWidthBlocks = settings.plateau().blendWidthBlocks(crustSpacing);
 		this.reliefVariation = FractalNoise2D.standard(
 				seed ^ SALT_RELIEF, RELIEF_OCTAVES, crustSpacing * RELIEF_WAVELENGTH_FACTOR);
 
@@ -389,8 +391,12 @@ public final class MountainRidge {
 	 *                ask at all
 	 * @param relief  height offset in blocks, combined over every boundary in reach
 	 * @param base    crust base elevation, already blended across cell seams
+	 * @param plateau height of the collision plateau here, blended across cell seams
+	 *                and faded out under the wall's back slope. Not part of
+	 *                {@code relief}, so a caller can tell a plateau from a range
 	 */
-	public record Result(PlateSample nearest, RangeType type, double relief, double base) {
+	public record Result(
+			PlateSample nearest, RangeType type, double relief, double base, double plateau) {
 	}
 
 	/**
@@ -401,14 +407,21 @@ public final class MountainRidge {
 	 * {@code forEachBoundary} resolve the same 25 candidate cells through the same
 	 * weighted nuclei search.
 	 */
-	public Result evaluate(final PlateMap plates, final double worldX, final double worldZ) {
+	public Result evaluate(
+			final PlateMap plates, final CollisionPlateau plateau,
+			final double worldX, final double worldZ) {
 		// An array because a lambda cannot close over mutable locals: weighted relief,
-		// total weight, and weighted falloff.
-		double[] acc = new double[3];
+		// total weight, weighted falloff, and how much of the plateau survives here.
+		double[] acc = {0.0, 0.0, 0.0, 1.0};
 
 		PlateMap.Boundaries margins = plates.forEachBoundary(
-				worldX, worldZ, rangeWidthBlocks, blendWidthBlocks, boundary -> {
+				worldX, worldZ, rangeWidthBlocks, blendWidthBlocks,
+				plateau, plateauBlendWidthBlocks, boundary -> {
 			RangeType type = rangeType(boundary);
+
+			if (type == RangeType.CONTINENTAL_COLLISION) {
+				acc[3] *= 1.0 - boundary.weight() * plateauSuppression(boundary);
+			}
 			double falloff = domeAt(boundary.boundaryDistance(), reach(type));
 
 			if (falloff <= 0.0) {
@@ -442,7 +455,31 @@ public final class MountainRidge {
 				margins.nearest(),
 				rangeType(margins.nearest()),
 				combine(acc),
-				margins.crustBase());
+				margins.crustBase(),
+				margins.cellField() * acc[3]);
+	}
+
+	/**
+	 * How much of the plateau a collision margin holds down here, in {@code [0, 1]}.
+	 *
+	 * <p><b>Under the wall it holds all of it, and lets go as the back slope reaches
+	 * the plain.</b> The plateau rises over exactly the width the wall's back flank
+	 * falls, as the complement of the same smoothstep. Their sum is then a blend of
+	 * the two heights by one weight, which moves steadily from the crest to the
+	 * plateau wherever a valley cuts the wall down: no ledge and no saddle.
+	 *
+	 * <p><b>In front of the wall it holds all of it across the whole range width.</b>
+	 * A raised cell blends across its seams, so without this the foreland basin and
+	 * the foothills, which belong to the plate going under, would sit on the plateau's
+	 * skirt. Releasing it at the range's own reach keeps the hold continuous, since
+	 * the margin leaves the enumeration at that distance.
+	 */
+	private double plateauSuppression(final PlateSample boundary) {
+		double toward = boundary.across() * boundary.underthrustSign();
+
+		return toward >= 0.0
+				? domeAt(toward, WALL_WIDTH * rangeWidthBlocks)
+				: domeAt(-toward, rangeWidthBlocks);
 	}
 
 	/**

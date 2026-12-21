@@ -31,6 +31,7 @@ public final class TectonicHeight implements HeightField {
 	private final PlateMap plates;
 	private final MountainRidge ridge;
 	private final HotspotField hotspots;
+	private final CollisionPlateau plateau;
 	private final double blendWidthBlocks;
 
 	public TectonicHeight(
@@ -38,6 +39,7 @@ public final class TectonicHeight implements HeightField {
 		this.plates = plates;
 		this.ridge = new MountainRidge(seed, settings, plates.settings().crustSpacingBlocks());
 		this.hotspots = new HotspotField(seed, plates, settings.hotspots());
+		this.plateau = new CollisionPlateau(plates, settings.plateau());
 		this.blendWidthBlocks = settings.blendWidthBlocks(plates.settings().crustSpacingBlocks());
 	}
 
@@ -58,14 +60,18 @@ public final class TectonicHeight implements HeightField {
 	 *                    differing <i>plate</i> left a step at every seam inside a
 	 *                    plate, which is most of them
 	 * @param relief      every source of boundary relief and plume relief, summed:
-	 *                    mountains, arcs, trenches, rifts and shield volcanoes
+	 *                    mountains, arcs, trenches, rifts, shield volcanoes and the
+	 *                    collision plateau
 	 * @param hotspot     the part of {@code relief} that came from plumes, which is
 	 *                    the only part no margin accounts for
+	 * @param plateau     the part of {@code relief} that came from the high ground
+	 *                    behind a continental collision, which the crust cells carry
+	 *                    rather than the margin
 	 * @param interiority 0 at a plate boundary, 1 once past the blend width
 	 */
 	public record Sample(
 			PlateSample plate, RangeType type,
-			double base, double relief, double hotspot, double interiority) {
+			double base, double relief, double hotspot, double plateau, double interiority) {
 		/** The tectonic surface here. */
 		public double height() {
 			return base + relief;
@@ -114,7 +120,7 @@ public final class TectonicHeight implements HeightField {
 	 * amount is carried separately for anything that needs to weigh rather than name.
 	 */
 	public Sample sample(final double worldX, final double worldZ) {
-		MountainRidge.Result ridged = ridge.evaluate(plates, worldX, worldZ);
+		MountainRidge.Result ridged = ridge.evaluate(plates, plateau, worldX, worldZ);
 		PlateSample plate = ridged.nearest();
 
 		double interiority = smoothstep(plate.boundaryDistance() / blendWidthBlocks);
@@ -125,7 +131,8 @@ public final class TectonicHeight implements HeightField {
 				: ridged.type();
 
 		return new Sample(
-				plate, type, ridged.base(), ridged.relief() + plume, plume, interiority);
+				plate, type, ridged.base(), ridged.relief() + plume + ridged.plateau(),
+				plume, ridged.plateau(), interiority);
 	}
 
 	@Override

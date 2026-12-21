@@ -8,6 +8,8 @@ import com.fury.terramax.core.util.VoronoiSample;
 import com.fury.terramax.core.util.VoronoiSolver;
 import com.fury.terramax.core.util.WeightedVoronoi;
 
+import java.util.function.IntToDoubleFunction;
+
 /**
  * Resolves world positions to plates, and classifies what happens where plates
  * meet.
@@ -74,6 +76,13 @@ public final class PlateMap {
 	 * along its length, so ranges never reach full height.
 	 */
 	private static final double JUNCTION_SOFTNESS_FACTOR = 0.12;
+
+	/**
+	 * How many lattice cells out a neighbour search looks. Every site stays inside its
+	 * own lattice cell, so a pair separated by at most {@link #MAX_PAIR_SEPARATION_FACTOR}
+	 * spacings is never more than three cells apart.
+	 */
+	private static final int NEIGHBOUR_RADIUS_CELLS = 3;
 
 	/** Rings scanned for the third cell that ends a margin. One past the pair search. */
 	private static final int JUNCTION_SCAN_EXTRA_CELLS = 1;
@@ -435,8 +444,126 @@ public final class PlateMap {
 	 *                  want to know which margin they are on rather than what every
 	 *                  margin builds
 	 * @param crustBase crust base elevation here, blended across cell seams
+	 * @param cellField the caller's per-cell field here, blended across cell seams
+	 *                  over its own width. Zero when no field was given
 	 */
-	public record Boundaries(PlateSample nearest, double crustBase) {
+	public record Boundaries(PlateSample nearest, double crustBase, double cellField) {
+	}
+
+	/**
+	 * A value owned by a whole crust cell, for {@link #forEachBoundary} to blend.
+	 *
+	 * <p>Must be a pure function of the cell's identity, or the blend is not
+	 * continuous.
+	 */
+	@FunctionalInterface
+	public interface CellField {
+		/** Blends nothing and costs nothing. */
+		CellField NONE = (cellX, cellZ) -> 0.0;
+
+		double valueAt(long cellX, long cellZ);
+	}
+
+	/** Receives one neighbour at a time from {@link #forEachNeighbour}. */
+	@FunctionalInterface
+	public interface NeighbourVisitor {
+		/**
+		 * @param cellX     the neighbouring cell
+		 * @param cellZ     the neighbouring cell
+		 * @param adjacency how much the two cells really share an edge, in {@code [0, 1]}
+		 */
+		void visit(long cellX, long cellZ, double adjacency);
+	}
+
+	/**
+	 * Visits every crust cell sharing an edge with the given one.
+	 *
+	 * <p><b>Adjacency is a degree, measured at the midpoint of the two sites.</b> The
+	 * pair shares an edge where no third site is closer to that midpoint than the pair
+	 * are, and the answer fades over the same softness that fades a margin out at a
+	 * triple junction. A pair whose shared edge is a sliver at a near-four-way corner
+	 * therefore counts for little, as its margin builds little.
+	 */
+	public void forEachNeighbour(
+			final long cellX, final long cellZ, final NeighbourVisitor visitor) {
+		PoissonDisk sites = voronoi.sites();
+		double ownX = sites.pointX(cellX, cellZ);
+		double ownZ = sites.pointZ(cellX, cellZ);
+		double separationLimit = settings.crustSpacingBlocks() * MAX_PAIR_SEPARATION_FACTOR;
+		double softness = settings.crustSpacingBlocks() * JUNCTION_SOFTNESS_FACTOR;
+
+		for (int dz = -NEIGHBOUR_RADIUS_CELLS; dz <= NEIGHBOUR_RADIUS_CELLS; dz++) {
+			for (int dx = -NEIGHBOUR_RADIUS_CELLS; dx <= NEIGHBOUR_RADIUS_CELLS; dx++) {
+				if (dx == 0 && dz == 0) {
+					continue;
+				}
+
+				long otherX = cellX + dx;
+				long otherZ = cellZ + dz;
+				double midX = (ownX + sites.pointX(otherX, otherZ)) * 0.5;
+				double midZ = (ownZ + sites.pointZ(otherX, otherZ)) * 0.5;
+				double half = Math.hypot(midX - ownX, midZ - ownZ);
+
+				if (half * 2.0 > separationLimit) {
+					continue;
+				}
+
+				double third = nearestThirdSite(sites, cellX, cellZ, otherX, otherZ, midX, midZ);
+				double adjacency = Window.smoothstep((third - half) / softness);
+
+				if (adjacency > 0.0) {
+					visitor.visit(otherX, otherZ, adjacency);
+				}
+			}
+		}
+	}
+
+	/** Distance from a point to the nearest site other than the two named. */
+	private static double nearestThirdSite(
+			final PoissonDisk sites, final long aX, final long aZ, final long bX, final long bZ,
+			final double pointX, final double pointZ) {
+		long centreX = sites.cellX(pointX);
+		long centreZ = sites.cellZ(pointZ);
+		double nearestSq = Double.MAX_VALUE;
+
+		for (int dz = -NEIGHBOUR_RADIUS_CELLS; dz <= NEIGHBOUR_RADIUS_CELLS; dz++) {
+			for (int dx = -NEIGHBOUR_RADIUS_CELLS; dx <= NEIGHBOUR_RADIUS_CELLS; dx++) {
+				long x = centreX + dx;
+				long z = centreZ + dz;
+
+				if ((x == aX && z == aZ) || (x == bX && z == bZ)) {
+					continue;
+				}
+
+				double offsetX = sites.pointX(x, z) - pointX;
+				double offsetZ = sites.pointZ(x, z) - pointZ;
+
+				nearestSq = Math.min(nearestSq, offsetX * offsetX + offsetZ * offsetZ);
+			}
+		}
+
+		return Math.sqrt(nearestSq);
+	}
+
+	/**
+	 * The margin between two crust cells, read at the margin itself.
+	 *
+	 * <p>Classified by the same code {@link #forEachBoundary} uses, so a caller
+	 * asking about a pair of cells by name cannot disagree with the terrain about
+	 * what that margin is.
+	 */
+	public PlateSample marginBetween(
+			final long aX, final long aZ, final long bX, final long bZ) {
+		boolean aIsLow = lowerCell(aX, aZ, bX, bZ);
+		long lowX = aIsLow ? aX : bX;
+		long lowZ = aIsLow ? aZ : bZ;
+		long highX = aIsLow ? bX : aX;
+		long highZ = aIsLow ? bZ : aZ;
+
+		return margin(
+				crustCellAt(lowX, lowZ), crustCellAt(highX, highZ),
+				plateOf(lowX, lowZ), plateOf(highX, highZ),
+				0.0, 0.0, 1.0);
 	}
 
 	/**
@@ -474,6 +601,22 @@ public final class PlateMap {
 	public Boundaries forEachBoundary(
 			final double worldX, final double worldZ,
 			final double maxDistance, final double baseBlendWidth,
+			final BoundaryVisitor visitor) {
+		return forEachBoundary(
+				worldX, worldZ, maxDistance, baseBlendWidth, CellField.NONE, 0.0, visitor);
+	}
+
+	/**
+	 * {@link #forEachBoundary(double, double, double, double, BoundaryVisitor)}, also
+	 * blending a per-cell field over the same window of cells.
+	 *
+	 * @param field      the value each crust cell carries
+	 * @param fieldWidth distance over which neighbouring cells' values blend
+	 */
+	public Boundaries forEachBoundary(
+			final double worldX, final double worldZ,
+			final double maxDistance, final double baseBlendWidth,
+			final CellField field, final double fieldWidth,
 			final BoundaryVisitor visitor) {
 		double queryX = warp.warpX(worldX, worldZ);
 		double queryZ = warp.warpZ(worldX, worldZ);
@@ -547,7 +690,13 @@ public final class PlateMap {
 		// nearest cell of a *different plate* rather than the nearest margin of any
 		// kind. Relief no longer uses it at all.
 		Neighbour nearest = nearestDifferentPlate(queryX, queryZ, cell, plate);
-		double crustBase = window.blendedBase(this, baseBlendWidth);
+		double crustBase = window.blended(
+				index -> window.crustAt(this, index).baseElevation(), baseBlendWidth);
+		double fieldValue = field == CellField.NONE
+				? 0.0
+				: window.blended(
+						index -> field.valueAt(window.cellX[index], window.cellZ[index]),
+						fieldWidth);
 
 		if (nearest == null) {
 			return new Boundaries(
@@ -556,10 +705,10 @@ public final class PlateMap {
 							PlateBoundaryType.NONE,
 							Double.MAX_VALUE, cell.alongBoundary(),
 							0.0, 0.0, 0.0, cell.cellId(seed)),
-					crustBase);
+					crustBase, fieldValue);
 		}
 
-		return new Boundaries(marginOf(cell, nearest), crustBase);
+		return new Boundaries(marginOf(cell, nearest), crustBase, fieldValue);
 	}
 
 	/**
@@ -753,7 +902,8 @@ public final class PlateMap {
 		}
 
 		/**
-		 * Crust base elevation here, blended smoothly across every cell seam.
+		 * A per-cell value here, blended smoothly across every cell seam. The crust
+		 * base is the case this was built for, and the reasons below are its reasons.
 		 *
 		 * <p><b>Not the owning cell's base graded toward one neighbour.</b> That was
 		 * the previous form, and it graded toward the nearest cell of a different
@@ -772,7 +922,7 @@ public final class PlateMap {
 		 * including at the triple points where a nearest-seam blend would still have
 		 * stepped.
 		 */
-		private double blendedBase(final PlateMap plates, final double blendWidth) {
+		private double blended(final IntToDoubleFunction valueAt, final double blendWidth) {
 			double nearest = Double.MAX_VALUE;
 
 			for (int i = 0; i < scanCount; i++) {
@@ -791,14 +941,14 @@ public final class PlateMap {
 					continue;
 				}
 
-				total += weight * crustAt(plates, i).baseElevation();
+				total += weight * valueAt.applyAsDouble(i);
 				weightSum += weight;
 			}
 
 			return weightSum <= 0.0 ? 0.0 : total / weightSum;
 		}
 
-		private static double smoothstep(final double x) {
+		static double smoothstep(final double x) {
 			double t = Math.max(0.0, Math.min(1.0, x));
 
 			return t * t * (3.0 - 2.0 * t);
