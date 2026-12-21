@@ -1,19 +1,19 @@
 # Terramax
 <!-- Language & platform -->
 [![Java](https://img.shields.io/badge/Java-25+-ED8B00?style=flat-square&logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62B47A?style=flat-square&logo=minecraft&logoColor=white)](https://www.minecraft.net/)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.3-62B47A?style=flat-square&logo=minecraft&logoColor=white)](https://www.minecraft.net/)
 <!-- Mod toolchain. Fabric and Loom have no shields.io logos; swap for logo badges if any appear. -->
-[![Fabric Loader](https://img.shields.io/badge/Fabric%20Loader-0.19.3-DBD0B4?style=flat-square)](https://fabricmc.net/)
-[![Fabric API](https://img.shields.io/badge/Fabric%20API-0.156.0%2B26.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric)
-[![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.17--SNAPSHOT-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
+[![Fabric Loader](https://img.shields.io/badge/Fabric%20Loader-0.20.1-DBD0B4?style=flat-square)](https://fabricmc.net/)
+[![Fabric API](https://img.shields.io/badge/Fabric%20API-0.170.0%2B26.3-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric)
+[![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.20.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
 <!-- Build -->
-[![Gradle](https://img.shields.io/badge/Gradle-9.5.1-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
+[![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
 <!-- Project -->
 [![Version](https://img.shields.io/badge/version-0.1.0-blue?style=flat-square)](gradle.properties)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square)](LICENSE.txt)
 [![Status: Early Development](https://img.shields.io/badge/Status-Early%20Development-orange?style=flat-square)](.)
 
-A Fabric mod for Minecraft **26.2** that generates worlds from a simulated tectonic plate model, then places grounded, earthlike biomes on the terrain it produces.
+A Fabric mod for Minecraft **26.3** that generates worlds from a simulated tectonic plate model, then places grounded, earthlike biomes on the terrain it produces.
 
 Terramax does not use Minecraft's default world generator. It ships its own world type, selectable at world creation. Vanilla worlds are untouched.
 
@@ -29,7 +29,7 @@ Biomes are then placed from plate type, elevation and erosion rather than from v
 
 ## Building
 
-Requires **JDK 25 or newer**. Minecraft 26.2 runs on Java 25, and the build targets `release 25`.
+Requires **JDK 25 or newer**. Minecraft 26.3 runs on Java 25, and the build targets `release 25`.
 
 ```
 ./gradlew build          # produce the mod jar
@@ -47,7 +47,7 @@ JAVA_HOME=/path/to/jdk-25 ./gradlew build
 
 `/terramax locate <biome> [radius] [step]` searches far beyond vanilla's `/locate biome`, which hardcodes a 6400-block limit. That limit is unusable at Terramax's scales.
 
-Minecraft 26.2 uses calendar versioning (1.21.11 was the last release of the old scheme) and Mojang-derived mappings. **Yarn no longer exists past 1.21.11**, so code written against 1.21 needs every Minecraft symbol re-resolved, not merely recompiled.
+Minecraft 26.x uses calendar versioning (1.21.11 was the last release of the old scheme) and Mojang-derived mappings. **Yarn no longer exists past 1.21.11**, so code written against 1.21 needs every Minecraft symbol re-resolved, not merely recompiled.
 
 ## Lineage
 

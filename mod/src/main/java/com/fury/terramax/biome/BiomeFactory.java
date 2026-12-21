@@ -3,12 +3,13 @@ package com.fury.terramax.biome;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.data.worldgen.BiomeDefaultFeatures;
 import net.minecraft.data.worldgen.biome.OverworldBiomes;
+import net.minecraft.util.valueproviders.IntProvider;
+import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.MobSpawnSettings;
-import net.minecraft.world.level.levelgen.carver.ConfiguredWorldCarver;
+import net.minecraft.world.level.levelgen.carver.WorldCarver;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 /**
@@ -33,6 +34,12 @@ public final class BiomeFactory {
 	/** Rabbits present but sparse. */
 	private static final int RABBIT_WEIGHT = 4;
 
+	/** Horses come in herds. */
+	private static final IntProvider HORSE_GROUP = UniformInt.of(2, 6);
+
+	/** Rabbits in pairs or threes. */
+	private static final IntProvider RABBIT_GROUP = UniformInt.of(2, 3);
+
 	private BiomeFactory() {
 	}
 
@@ -44,7 +51,7 @@ public final class BiomeFactory {
 	 */
 	public static Biome steppe(
 			final HolderGetter<PlacedFeature> placedFeatures,
-			final HolderGetter<ConfiguredWorldCarver<?>> carvers) {
+			final HolderGetter<WorldCarver> carvers) {
 		BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder(placedFeatures, carvers);
 
 		OverworldBiomes.globalOverworldGeneration(generation);
@@ -59,8 +66,8 @@ public final class BiomeFactory {
 		// Deliberately NOT BiomeDefaultFeatures.farmAnimals: that adds cows, sheep,
 		// pigs and chickens. The steppe gets horses and rabbits and nothing else.
 		MobSpawnSettings.Builder mobs = new MobSpawnSettings.Builder();
-		mobs.addSpawn(MobCategory.CREATURE, HORSE_WEIGHT, new MobSpawnSettings.SpawnerData(EntityTypes.HORSE, 2, 6));
-		mobs.addSpawn(MobCategory.CREATURE, RABBIT_WEIGHT, new MobSpawnSettings.SpawnerData(EntityTypes.RABBIT, 2, 3));
+		mobs.addSpawn(EntityTypes.HORSE, HORSE_WEIGHT, HORSE_GROUP);
+		mobs.addSpawn(EntityTypes.RABBIT, RABBIT_WEIGHT, RABBIT_GROUP);
 		BiomeDefaultFeatures.commonSpawnWithZombieHorse(mobs);
 
 		return OverworldBiomes.baseBiome(STEPPE_TEMPERATURE, STEPPE_DOWNFALL)
