@@ -64,15 +64,10 @@ public final class DrainageCostProbe implements Probe {
 		out.row("  basins solved %,d, creek patches %,d",
 				world.drainage().solvedBasins(), world.drainage().creeks().cachedPatches());
 
-		long clamps = world.terrain().inversionClamps() + world.coarse().inversionClamps();
-
 		out.row("  channel above column %,d, mean %.2f blocks, worst %.1f"
 						+ "   [steep ground, not a defect]",
-				clamps,
-				Math.max(world.terrain().meanInversionExcess(),
-						world.coarse().meanInversionExcess()),
-				Math.max(world.terrain().worstInversionExcess(),
-						world.coarse().worstInversionExcess()));
+				world.coarse().inversionClamps(), world.coarse().meanInversionExcess(),
+				world.coarse().worstInversionExcess());
 
 		return out.build();
 	}

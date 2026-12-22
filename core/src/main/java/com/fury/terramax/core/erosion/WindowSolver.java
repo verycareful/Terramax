@@ -1,0 +1,191 @@
+package com.fury.terramax.core.erosion;
+
+import static com.fury.terramax.core.util.Interpolation.lerp;
+import static com.fury.terramax.core.util.Interpolation.smoothstep;
+
+import com.fury.terramax.core.climate.MoistureField;
+import com.fury.terramax.core.fluvial.DrainageMap;
+import com.fury.terramax.core.terrain.UpliftHeight;
+import java.util.stream.IntStream;
+
+/**
+ * Erodes one square of the world.
+ *
+ * <p>A coarse grid reaching far past the square finds where the large valleys run. Finer
+ * grids over the square itself then start from the grid before, each at half its cell.
+ *
+ * <p>The result depends on the square's centre and the world alone, never on which windows
+ * were solved before it or on how many threads there are.
+ */
+public final class WindowSolver {
+	/** Height of the sea, where cutting stops. */
+	static final double SHORE = 0.0;
+
+	/** Finer than this the uplift has no shape of its own. */
+	private static final double UPLIFT_CELL = 32.0;
+	private static final double UPLIFT_BORDER = 128.0;
+
+	/** Uplift at which a range's own gain has fully replaced the lowland gain. */
+	private static final double FULL_GAIN_UPLIFT = 1_100.0;
+
+	/** Least share of its uplift that uneven raising leaves a place. */
+	private static final double MIN_ROUGH = 0.2;
+
+	/** Unevenness of the ground before the first step, which gives water somewhere to run. */
+	private static final double START_ROUGHNESS = 5.0;
+	private static final double START_MIN_HEIGHT = 1.0;
+
+	/** How far a river's bed may stand above the lowest ground a nearby lower river allows. */
+	private static final double BED_ABOVE_FLOOR = 8.0;
+
+	/** A river holds every node this many cells from it, so that its nodes always join up. */
+	private static final double RIVER_CELLS = 0.75;
+
+	/** Blocks of margin relief from one hard band to the next. */
+	private static final double BAND_RELIEF = 95.0;
+	private static final double BAND_SLOPE = 0.6;
+	private static final double BAND_CUT = 1.4;
+
+	/** How much further the rock noise must rise to make hard rock where a style has little. */
+	private static final double SCARCE_HARD_ROCK = 0.25;
+
+	private static final double LAYER_UNDULATION = 130.0;
+	private static final double LAYER_WAVE_SCALE = 0.3;
+
+	private final long seed;
+	private final UpliftHeight uplift;
+	private final DrainageMap drainage;
+	private final ErosionSettings settings;
+	private final ErosionNoise noise;
+	private final StyleField styles;
+
+	/** @param rain on a lattice fine enough to tell the two sides of a range apart */
+	public WindowSolver(
+			final long seed, final UpliftHeight uplift, final DrainageMap drainage,
+			final MoistureField rain, final ErosionSettings settings) {
+		this.seed = seed;
+		this.uplift = uplift;
+		this.drainage = drainage;
+		this.settings = settings;
+		this.noise = ErosionNoise.create(seed, settings.rock());
+		this.styles = new StyleField(uplift, rain, noise);
+	}
+
+	/** Everything a window's grids read while they are being set up. */
+	private record Surroundings(ErosionGrid uplift, StyleGrid styles, RiverGrid rivers) {
+	}
+
+	/** Solves the window around a centre. Takes seconds, on this thread and the common pool. */
+	public ErodedWindow solve(final double centreX, final double centreZ) {
+		ErosionSettings.Window window = settings.window();
+		double usable = window.spacing();
+		double fineHalf = usable + window.fineMargin();
+		double wideHalf = fineHalf + window.wideMargin();
+
+		ErosionGrid raised = upliftGrid(centreX, centreZ, wideHalf + UPLIFT_BORDER);
+		Surroundings around = new Surroundings(
+				raised,
+				new StyleGrid(styles, centreX, centreZ, wideHalf),
+				new RiverGrid(drainage, settings.rivers(), raised, centreX, centreZ, wideHalf));
+
+		ErosionSettings.Stage coarse = settings.coarse();
+		ErosionSettings.Stage fine = settings.fine();
+		ErosionGrid grid = erode(around, null,
+				new ErosionGrid(seed, coarse.cell(), centreX, centreZ, wideHalf), coarse);
+
+		for (double cell = coarse.cell() / 2.0; cell >= fine.cell(); cell /= 2.0) {
+			grid = erode(around, grid,
+					new ErosionGrid(seed, cell, centreX, centreZ, fineHalf), fine);
+		}
+
+		return new ErodedWindow(
+				KeptHeights.of(grid, seed, centreX, centreZ, usable),
+				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable));
+	}
+
+	private ErosionGrid upliftGrid(final double centreX, final double centreZ, final double half) {
+		ErosionGrid grid = new ErosionGrid(seed, UPLIFT_CELL, centreX, centreZ, half);
+		IntStream.range(0, grid.nodes()).parallel().forEach(c ->
+				grid.heights[c] = uplift.heightAt(grid.x[c], grid.z[c]));
+
+		return grid;
+	}
+
+	/** @param before the grid to start from, or null for the first */
+	private ErosionGrid erode(
+			final Surroundings around, final ErosionGrid before,
+			final ErosionGrid grid, final ErosionSettings.Stage stage) {
+		Ground ground = new Ground(grid.nodes());
+		IntStream.range(0, grid.nodes()).parallel().forEach(c ->
+				setUp(around, before, grid, ground, c));
+		new StreamPowerSolver(grid, ground).run(stage.steps(), stage.dt());
+
+		return grid;
+	}
+
+	private void setUp(
+			final Surroundings around, final ErosionGrid before,
+			final ErosionGrid grid, final Ground ground, final int c) {
+		double x = grid.x[c];
+		double z = grid.z[c];
+		double budget = around.uplift().heightAt(x, z);
+		double floor = around.rivers().floorAt(x, z);
+		double base = Math.min(budget, Math.max(SHORE, floor));
+		double rough = noise.rough().sample(x, z);
+		double bed = around.rivers().bedWithin(
+				Math.max(settings.rivers().halfWidth(), RIVER_CELLS * grid.cell), x, z);
+		int i = c % grid.size;
+		int j = c / grid.size;
+		boolean edge = i == 0 || j == 0 || i == grid.size - 1 || j == grid.size - 1;
+
+		if (!Double.isNaN(bed)) {
+			ground.outlet[c] = true;
+			grid.heights[c] = Math.min(Math.min(budget, Math.max(SHORE, bed)),
+					Math.max(SHORE, floor + BED_ABOVE_FLOOR));
+		} else if (edge) {
+			ground.outlet[c] = true;
+			grid.heights[c] = before == null ? base : before.heightAt(x, z);
+		} else if (budget <= SHORE) {
+			ground.outlet[c] = true;
+			grid.heights[c] = budget;
+		} else {
+			grid.heights[c] = before == null
+					? Math.max(START_MIN_HEIGHT, budget + START_ROUGHNESS * rough)
+					: before.heightAt(x, z);
+		}
+
+		GroundStyle style = around.styles().at(x, z);
+		ground.floor[c] = Math.min(budget, floor);
+		describe(ground, c, x, z, budget, base, rough, style);
+	}
+
+	/** How this node rises, wears and stands, from its style and its rock. */
+	private void describe(
+			final Ground ground, final int c, final double x, final double z,
+			final double budget, final double base, final double rough, final GroundStyle style) {
+		RangeStyle range = style.range();
+		ErosionSettings.Rock rock = settings.rock();
+		double patch = noise.rock().sample(x, z);
+		double hard = Math.min(1.0, range.hardRock())
+				* smoothstep((patch - rock.hardFrom() - SCARCE_HARD_ROCK * (1.0 - range.hardRock()))
+						/ (rock.hardTo() - rock.hardFrom()));
+		double firm = smoothstep((patch + 0.4) / 0.6);
+		double band = range.bands()
+				* Math.sin(2.0 * Math.PI * style.marginRelief() / BAND_RELIEF + 2.0 * rough);
+		double gain = lerp(settings.lowlandGain(), range.gain(),
+				smoothstep(budget / FULL_GAIN_UPLIFT));
+
+		ground.raise[c] = range.wear() * (budget - base) * gain
+				* Math.max(MIN_ROUGH, 1.0 + rock.roughness() * 2.0 * rough);
+		ground.streamPower[c] = range.wear() * range.streamPower()
+				* lerp(1.0, rock.hardCut(), hard) * Math.exp(-BAND_CUT * band);
+		ground.maxSlope[c] = lerp(lerp(range.softSlope(), range.firmSlope(), firm),
+				rock.hardSlope(), hard)
+				* Math.exp(range.grain() * 2.0 * noise.grain().sample(x, z) + BAND_SLOPE * band);
+		ground.headArea[c] = range.headWidth() * range.headWidth();
+		ground.creep[c] = range.creep();
+		ground.cliffs[c] = range.cliffs();
+		ground.layerShift[c] = LAYER_UNDULATION
+				* noise.rough().sample(x * LAYER_WAVE_SCALE, z * LAYER_WAVE_SCALE);
+	}
+}

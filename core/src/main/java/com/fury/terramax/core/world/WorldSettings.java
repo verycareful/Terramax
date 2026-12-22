@@ -2,6 +2,7 @@ package com.fury.terramax.core.world;
 
 import com.fury.terramax.core.climate.ClimateSettings;
 import com.fury.terramax.core.climate.MoistureSettings;
+import com.fury.terramax.core.erosion.ErosionSettings;
 import com.fury.terramax.core.fluvial.DrainageSettings;
 import com.fury.terramax.core.plate.PlateMapSettings;
 import com.fury.terramax.core.region.RegionSettings;
@@ -14,7 +15,8 @@ public record WorldSettings(
 		TerrainSettings terrain,
 		ClimateSettings climate,
 		MoistureSettings moisture,
-		DrainageSettings drainage) {
+		DrainageSettings drainage,
+		ErosionSettings erosion) {
 
 	/**
 	 * The generation version that new worlds are created with.
@@ -39,6 +41,7 @@ public record WorldSettings(
 		return new WorldSettings(
 				PlateMapSettings.defaults(), RegionSettings.defaults(),
 				TerrainSettings.defaults(), ClimateSettings.defaults(),
-				MoistureSettings.defaults(), DrainageSettings.defaults());
+				MoistureSettings.defaults(), DrainageSettings.defaults(),
+				ErosionSettings.defaults());
 	}
 }

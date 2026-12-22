@@ -4,6 +4,7 @@ import com.fury.terramax.core.climate.ClimateSettings;
 import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.WindField;
+import com.fury.terramax.core.erosion.ErosionSettings;
 import com.fury.terramax.core.fluvial.BasinIndex;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSettings;
@@ -11,6 +12,7 @@ import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.plate.PlateMapSettings;
 import com.fury.terramax.core.region.RegionMap;
 import com.fury.terramax.core.region.RegionSettings;
+import com.fury.terramax.core.terrain.CarvedHeight;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.terrain.TerrainSettings;
@@ -42,6 +44,7 @@ public final class TerrainModel {
 	private ClimateSettings climateSettings;
 	private MoistureSettings moistureSettings;
 	private DrainageSettings drainageSettings;
+	private ErosionSettings erosionSettings;
 
 	private Snapshot snapshot;
 
@@ -53,6 +56,7 @@ public final class TerrainModel {
 		this.climateSettings = ClimateSettings.defaults();
 		this.moistureSettings = MoistureSettings.defaults();
 		this.drainageSettings = DrainageSettings.defaults();
+		this.erosionSettings = ErosionSettings.defaults();
 
 		rebuild();
 	}
@@ -68,7 +72,7 @@ public final class TerrainModel {
 			PlateMap plates, RegionMap regions, TerrainHeight terrain,
 			TemperatureField temperature, WindField wind, MoistureScale moisture,
 			UpliftHeight uplift, BasinIndex basins, DrainageMap drainage,
-			long seedForCreeks, TerrainHeight coarseTerrain) {
+			long seedForCreeks, CarvedHeight coarseTerrain) {
 
 		/**
 		 * The surface at a resolution suited to the view.
@@ -80,7 +84,7 @@ public final class TerrainModel {
 		 * <p>Exactly what {@code MoistureScale.forResolution} does, and for the same
 		 * reason. The world does not change; the question asked of it does.
 		 */
-		public TerrainHeight terrainFor(final double blocksPerPixel) {
+		public HeightField terrainFor(final double blocksPerPixel) {
 			return blocksPerPixel <= drainage.creekVisibleBelowBlocks() ? terrain : coarseTerrain;
 		}
 
@@ -124,7 +128,7 @@ public final class TerrainModel {
 		 * a creek a few blocks wide cannot affect what they measure, but building every
 		 * creek they pass over dominates their cost.
 		 */
-		public TerrainHeight coarse() {
+		public CarvedHeight coarse() {
 			return coarseTerrain;
 		}
 	}
@@ -190,7 +194,7 @@ public final class TerrainModel {
 	public WorldSettings settings() {
 		return new WorldSettings(
 				plateSettings, regionSettings, terrainSettings,
-				climateSettings, moistureSettings, drainageSettings);
+				climateSettings, moistureSettings, drainageSettings, erosionSettings);
 	}
 
 	/** Builds the world through {@code core}, then adds what only a viewer needs. */
@@ -205,6 +209,6 @@ public final class TerrainModel {
 				world.plates(), world.regions(), world.terrain(),
 				world.temperature(), world.wind(), moisture,
 				world.uplift(), world.basins(), world.drainage(), seed,
-				new TerrainHeight(seed, world.uplift(), world.drainage(), terrainSettings, false));
+				new CarvedHeight(seed, world.uplift(), world.drainage(), terrainSettings));
 	}
 }

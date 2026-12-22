@@ -997,17 +997,17 @@ public final class SimulatorMain {
 					continue;
 				}
 
-				world.terrain().heightAt(probeFlow.worldX(ix), probeFlow.worldZ(iz));
+				world.coarse().heightAt(probeFlow.worldX(ix), probeFlow.worldZ(iz));
 			}
 		}
 
 		System.out.printf("    channel above column   %,d of %,d land samples (%.1f%%), "
 				+ "mean %.2f blocks, worst %.1f   [steep ground, not a defect]%n",
-				world.terrain().inversionClamps(), world.terrain().inversionSamples(),
-				world.terrain().inversionSamples() == 0 ? 0.0
-						: 100.0 * world.terrain().inversionClamps()
-								/ world.terrain().inversionSamples(),
-				world.terrain().meanInversionExcess(), world.terrain().worstInversionExcess());
+				world.coarse().inversionClamps(), world.coarse().inversionSamples(),
+				world.coarse().inversionSamples() == 0 ? 0.0
+						: 100.0 * world.coarse().inversionClamps()
+								/ world.coarse().inversionSamples(),
+				world.coarse().meanInversionExcess(), world.coarse().worstInversionExcess());
 
 		printIncision(world, probeFlow, settings);
 		printSeamTest(world, probeFlow, settings);

@@ -5,6 +5,7 @@ import com.fury.terramax.core.plate.Plate;
 import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.Hashing;
+import com.fury.terramax.core.util.Interpolation;
 import com.fury.terramax.core.util.PoissonDisk;
 import com.fury.terramax.core.util.VoronoiSample;
 
@@ -585,7 +586,7 @@ public final class HotspotField {
 		double w = Math.abs(plume.across(offsetX, offsetZ));
 
 		if (u > 0.0 && u < plume.trackBlocks() && w < trackHalfWidthBlocks) {
-			double onset = TectonicHeight.smoothstep(u / trackHalfWidthBlocks);
+			double onset = Interpolation.smoothstep(u / trackHalfWidthBlocks);
 			double end = MountainRidge.domeAt(
 					Math.max(0.0, u - (plume.trackBlocks() - trackHalfWidthBlocks)),
 					trackHalfWidthBlocks);

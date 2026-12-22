@@ -9,8 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The whole drainage subsystem behind one lookup.
  *
- * <p>The only type {@code TerrainHeight} talks to. Which tier answered, and how many
- * lattices had to be solved to get there, is nobody else's concern.
+ * <p>The only drainage type that terrain and erosion talk to. Which tier answered, and how
+ * many lattices had to be solved to get there, is nobody else's concern.
  *
  * <p>A column resolves in three steps: tier 1 gives the outlets in reach, each outlet
  * gives a basin solve, and every basin's spatial index offers into one shared search.

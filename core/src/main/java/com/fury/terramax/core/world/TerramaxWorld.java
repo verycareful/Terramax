@@ -4,6 +4,8 @@ import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.WindField;
+import com.fury.terramax.core.erosion.ErodedGround;
+import com.fury.terramax.core.erosion.WindowSolver;
 import com.fury.terramax.core.fluvial.BasinIndex;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.plate.PlateMap;
@@ -83,9 +85,18 @@ public record TerramaxWorld(
 		// redirect a river.
 		DrainageMap drainage = new DrainageMap(seed, uplift, gating, basins, settings.drainage());
 
+		// Erosion wears the two sides of a range differently, so it reads rain on the ordinary
+		// lattice: the gating one is too coarse to tell them apart.
+		MoistureField rain = new MoistureField(
+				settings.climate(), moisture, temperature, wind, tectonic,
+				settings.plates().seaLevel());
+		ErodedGround ground = new ErodedGround(
+				new WindowSolver(seed, uplift, drainage, rain, settings.erosion()),
+				settings.erosion().window());
+
 		return new TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,
 				uplift, basins, drainage,
-				new TerrainHeight(seed, uplift, drainage, settings.terrain()));
+				new TerrainHeight(uplift, drainage, ground));
 	}
 }

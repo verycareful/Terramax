@@ -3,6 +3,7 @@ package com.fury.terramax.core.terrain;
 import com.fury.terramax.core.region.RegionMap;
 import com.fury.terramax.core.region.RegionSample;
 import com.fury.terramax.core.util.FractalNoise2D;
+import com.fury.terramax.core.util.Interpolation;
 
 /**
  * The surface as tectonics and regions would leave it, before any river touches it.
@@ -122,7 +123,7 @@ public final class UpliftHeight implements HeightField {
 	private double regionContribution(
 			final RegionSample sample, final double interiority,
 			final double worldX, final double worldZ) {
-		double blend = TectonicHeight.smoothstep(
+		double blend = Interpolation.smoothstep(
 				sample.boundaryDistance() / regions.settings().blendWidthBlocks());
 
 		double own = sample.region().targetHeight();

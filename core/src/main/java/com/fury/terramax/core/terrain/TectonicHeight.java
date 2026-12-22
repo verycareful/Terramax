@@ -2,6 +2,7 @@ package com.fury.terramax.core.terrain;
 
 import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.plate.PlateSample;
+import com.fury.terramax.core.util.Interpolation;
 
 /**
  * The surface as tectonics alone would leave it: crust base plus boundary relief.
@@ -129,7 +130,7 @@ public final class TectonicHeight implements HeightField {
 		MountainRidge.Result ridged = ridge.evaluate(plates, plateau, worldX, worldZ, listener);
 		PlateSample plate = ridged.nearest();
 
-		double interiority = smoothstep(plate.boundaryDistance() / blendWidthBlocks);
+		double interiority = Interpolation.smoothstep(plate.boundaryDistance() / blendWidthBlocks);
 		double plume = hotspots.reliefAt(worldX, worldZ);
 
 		RangeType type = Math.abs(plume) > Math.abs(ridged.relief())
@@ -144,11 +145,5 @@ public final class TectonicHeight implements HeightField {
 	@Override
 	public double heightAt(final double worldX, final double worldZ) {
 		return sample(worldX, worldZ).height();
-	}
-
-	static double smoothstep(final double x) {
-		double t = Math.max(0.0, Math.min(1.0, x));
-
-		return t * t * (3.0 - 2.0 * t);
 	}
 }
