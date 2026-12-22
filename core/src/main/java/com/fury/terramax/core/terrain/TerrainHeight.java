@@ -1,6 +1,7 @@
 package com.fury.terramax.core.terrain;
 
 import com.fury.terramax.core.erosion.ErodedGround;
+import com.fury.terramax.core.erosion.LooseGround;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import java.util.OptionalDouble;
@@ -34,6 +35,11 @@ public final class TerrainHeight implements HeightField {
 	/** The height here if it can be read at once, or empty where it is yet to be solved. */
 	public OptionalDouble heightIfSolved(final double worldX, final double worldZ) {
 		return ground.heightIfSolved(worldX, worldZ);
+	}
+
+	/** The soil and rubble lying on the rock here. */
+	public LooseGround looseAt(final double worldX, final double worldZ) {
+		return ground.looseAt(worldX, worldZ);
 	}
 
 	/** The height here with everything that explains it. */

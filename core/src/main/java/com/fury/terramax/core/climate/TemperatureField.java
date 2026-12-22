@@ -68,11 +68,14 @@ public final class TemperatureField {
 	public double at(final double worldX, final double worldZ, final double height) {
 		double local = noise.sample(worldX, worldZ) * settings.seasonalNoiseScale();
 
+		return zonalTemperature(worldZ) + local - cooling(height);
+	}
+
+	/** Degrees C by which altitude cools the ground. */
+	public double cooling(final double height) {
 		// Altitude only cools above sea level. Below it the ground is under water,
 		// which does not follow an atmospheric lapse rate.
-		double altitude = Math.max(0.0, height);
-
-		return zonalTemperature(worldZ) + local - altitude * settings.lapseRatePerBlock();
+		return Math.max(0.0, height) * settings.lapseRatePerBlock();
 	}
 
 	/**

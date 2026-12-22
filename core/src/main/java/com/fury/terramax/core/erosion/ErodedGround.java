@@ -13,6 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.ToDoubleFunction;
 
 /**
  * The eroded surface of the whole world, solved in overlapping windows.
@@ -81,6 +82,21 @@ public final class ErodedGround implements HeightField {
 	@Override
 	public double heightAt(final double worldX, final double worldZ) {
 		Fade fade = fadeAt(worldX, worldZ);
+
+		return fade.blend(windowsOf(fade), window -> window.heightAt(worldX, worldZ));
+	}
+
+	/** The loose ground lying on the rock here. Solves what it needs, as {@link #heightAt} does. */
+	public LooseGround looseAt(final double worldX, final double worldZ) {
+		Fade fade = fadeAt(worldX, worldZ);
+		List<CompletableFuture<ErodedWindow>> solved = windowsOf(fade);
+
+		return new LooseGround(
+				fade.blend(solved, window -> window.looseAt(worldX, worldZ).depth()),
+				fade.blend(solved, window -> window.looseAt(worldX, worldZ).rubble()));
+	}
+
+	private List<CompletableFuture<ErodedWindow>> windowsOf(final Fade fade) {
 		List<CompletableFuture<ErodedWindow>> asked = new ArrayList<>(Fade.WINDOWS);
 
 		// All are asked for before any is waited for, so they are solved side by side.
@@ -88,7 +104,7 @@ public final class ErodedGround implements HeightField {
 			asked.add(fade.shares()[i] > 0.0 ? window(fade.indexX(i), fade.indexZ(i)) : null);
 		}
 
-		return fade.blend(asked, worldX, worldZ);
+		return asked;
 	}
 
 	/** The height here if every window it needs is solved, or empty. Never starts a solve. */
@@ -110,7 +126,7 @@ public final class ErodedGround implements HeightField {
 			}
 		}
 
-		return OptionalDouble.of(fade.blend(solved, worldX, worldZ));
+		return OptionalDouble.of(fade.blend(solved, window -> window.heightAt(worldX, worldZ)));
 	}
 
 	/** The four windows around a column, and how much each counts there. */
@@ -127,16 +143,16 @@ public final class ErodedGround implements HeightField {
 
 		double blend(
 				final List<CompletableFuture<ErodedWindow>> windows,
-				final double worldX, final double worldZ) {
-			double height = 0.0;
+				final ToDoubleFunction<ErodedWindow> read) {
+			double blended = 0.0;
 
 			for (int i = 0; i < WINDOWS; i++) {
 				if (shares[i] > 0.0) {
-					height += shares[i] * windows.get(i).join().heightAt(worldX, worldZ);
+					blended += shares[i] * read.applyAsDouble(windows.get(i).join());
 				}
 			}
 
-			return height;
+			return blended;
 		}
 	}
 

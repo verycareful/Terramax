@@ -96,7 +96,8 @@ public record TerramaxWorld(
 				settings.climate(), moisture, temperature, wind, tectonic,
 				settings.plates().seaLevel());
 		ErosionSettings erosion = settings.erosion();
-		WindowSolver solver = new WindowSolver(seed, uplift, drainage, rain, erosion);
+		WindowSolver solver = new WindowSolver(
+				seed, uplift, drainage, rain, temperature, erosion);
 
 		return new TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,

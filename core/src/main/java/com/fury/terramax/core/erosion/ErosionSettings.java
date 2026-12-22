@@ -12,11 +12,13 @@ package com.fury.terramax.core.erosion;
  * @param fine         every later solve, each on a grid of half the cell before it
  * @param rivers       how the drainage network holds the ground
  * @param rock         variation of the ground itself
+ * @param debris       how loose ground forms and settles once the rock has its shape
  * @param lowlandGain  uplift multiplier on low ground, where a range's own gain would
  *                     turn gentle country into hills
  */
 public record ErosionSettings(
-		Window window, Window rough, Stage coarse, Stage fine, Rivers rivers, Rock rock, double lowlandGain) {
+		Window window, Window rough, Stage coarse, Stage fine, Rivers rivers, Rock rock,
+		Debris debris, double lowlandGain) {
 
 	/**
 	 * @param spacing    distance between window centres. A window is usable this far to
@@ -63,6 +65,15 @@ public record ErosionSettings(
 			double grainWavelength, double roughWavelength, double roughness) {
 	}
 
+	/**
+	 * @param steps       times rock breaks up and the loose part moves
+	 * @param spreads     passes in each step that spread heaps into cones
+	 * @param breaking    blocks of bare rock that break up in all, before climate has its say
+	 * @param rootedSlope steepest slope that soil full of roots rests at
+	 */
+	public record Debris(int steps, int spreads, double breaking, double rootedSlope) {
+	}
+
 	public ErosionSettings {
 		if (fine.cell() <= 0.0 || coarse.cell() < fine.cell()) {
 			throw new IllegalArgumentException("need 0 < fine cell <= coarse cell, got "
@@ -78,6 +89,7 @@ public record ErosionSettings(
 				new Stage(4.0, 16, 0.02),
 				new Rivers(0.0002, 6.0, 150.0),
 				new Rock(900.0, 0.18, 0.38, 3.0, 0.6, 220.0, 700.0, 0.35),
+				new Debris(5, 3, 8.0, 1.725),
 				1.4);
 	}
 }

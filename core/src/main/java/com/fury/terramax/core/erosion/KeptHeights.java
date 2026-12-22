@@ -22,19 +22,31 @@ final class KeptHeights extends JitteredNodes {
 	static KeptHeights of(
 			final ErosionGrid grid, final long seed,
 			final double centreX, final double centreZ, final double half) {
-		int fromI = (int) (Math.floor((centreX - half) / grid.cell) - grid.firstX) - BORDER;
-		int fromJ = (int) (Math.floor((centreZ - half) / grid.cell) - grid.firstZ) - BORDER;
-		int kept = (int) Math.ceil(2.0 * half / grid.cell) + 2 * BORDER + 2;
-		float[] heights = new float[kept * kept];
+		Part part = Part.of(grid, centreX, centreZ, half);
+		float[] heights = new float[part.size * part.size];
 
-		for (int j = 0; j < kept; j++) {
-			for (int i = 0; i < kept; i++) {
-				heights[j * kept + i] = (float) grid.height(fromI + i, fromJ + j);
-			}
+		for (int c = 0; c < heights.length; c++) {
+			heights[c] = (float) grid.heights[part.node(grid, c)];
 		}
 
-		return new KeptHeights(
-				seed, grid.cell, kept, grid.firstX + fromI, grid.firstZ + fromJ, heights);
+		return new KeptHeights(seed, grid.cell, part.size,
+				grid.firstX + part.fromI, grid.firstZ + part.fromJ, heights);
+	}
+
+	/** The square of a grid's nodes that a window keeps. */
+	record Part(int fromI, int fromJ, int size) {
+		static Part of(final ErosionGrid grid,
+				final double centreX, final double centreZ, final double half) {
+			return new Part(
+					(int) (Math.floor((centreX - half) / grid.cell) - grid.firstX) - BORDER,
+					(int) (Math.floor((centreZ - half) / grid.cell) - grid.firstZ) - BORDER,
+					(int) Math.ceil(2.0 * half / grid.cell) + 2 * BORDER + 2);
+		}
+
+		/** The grid's number for a kept node. */
+		int node(final ErosionGrid grid, final int kept) {
+			return (fromJ + kept / size) * grid.size + fromI + kept % size;
+		}
 	}
 
 	@Override

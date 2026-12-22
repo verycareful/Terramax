@@ -4,6 +4,7 @@ import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.climate.MoistureField;
+import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.terrain.MarginWeights;
 import com.fury.terramax.core.terrain.RangeType;
 import com.fury.terramax.core.terrain.UpliftHeight;
@@ -41,13 +42,19 @@ final class StyleField {
 
 	private static final double AGED_CREEP = 0.6;
 
+	private static final double SEA_HEIGHT = 0.0;
+
 	private final UpliftHeight uplift;
 	private final MoistureField rain;
+	private final TemperatureField temperature;
 	private final ErosionNoise noise;
 
-	StyleField(final UpliftHeight uplift, final MoistureField rain, final ErosionNoise noise) {
+	StyleField(
+			final UpliftHeight uplift, final MoistureField rain, final TemperatureField temperature,
+			final ErosionNoise noise) {
 		this.uplift = uplift;
 		this.rain = rain;
+		this.temperature = temperature;
 		this.noise = noise;
 	}
 
@@ -87,16 +94,19 @@ final class StyleField {
 
 		mixed = mixed.plus(Math.max(0.0, rest), RangeStyle.PLAIN);
 
-		return new GroundStyle(weathered(mixed, raised, x, z),
-				tectonic.relief() - tectonic.hotspot());
+		double falling = rain.at(x, z).precipitation();
+
+		return new GroundStyle(weathered(mixed, raised, falling, x, z),
+				tectonic.relief() - tectonic.hotspot(), falling, temperature.at(x, z, SEA_HEIGHT));
 	}
 
 	/** Old ground is lower, gentler and rounder; dry ground is steeper, with fewer streams. */
 	private RangeStyle weathered(
-			final RangeStyle s, final double raised, final double x, final double z) {
+			final RangeStyle s, final double raised, final double falling,
+			final double x, final double z) {
 		double old = smoothstep(0.5 + AGE_CONTRAST * noise.age().sample(x, z))
 				* lerp(UNWORN_AGE_SHARE, 1.0, s.wear());
-		double wet = smoothstep((rain.at(x, z).precipitation() - DRY_RAIN) / WET_RAIN_RANGE);
+		double wet = smoothstep((falling - DRY_RAIN) / WET_RAIN_RANGE);
 		double desertCliffs = DESERT_CLIFFS * (1.0 - wet) * raised * smoothstep(
 				0.5 + DESERT_CLIFF_CONTRAST * noise.rock().sample(x + CLIFF_OFFSET, z));
 

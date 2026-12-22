@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import javax.imageio.ImageIO;
 
 import com.fury.terramax.core.climate.MoistureField;
+import com.fury.terramax.core.erosion.LooseGround;
 import com.fury.terramax.core.fluvial.BasinIndex;
 import com.fury.terramax.core.fluvial.BasinNetwork;
 import com.fury.terramax.core.fluvial.DrainageSettings;
@@ -381,11 +382,14 @@ public final class SimulatorMain {
 			final TerramaxWorld world, final double worldX, final double worldZ) {
 		TerrainColumn column = world.terrain().columnAt(worldX, worldZ);
 		TectonicHeight.Sample tectonic = column.uplift().tectonic();
+		LooseGround loose = world.terrain().looseAt(worldX, worldZ);
 
 		System.out.printf("COLUMN seed %d at %.0f, %.0f%n", world.seed(), worldX, worldZ);
 		System.out.printf("  surface   %.3f%n", column.surface());
 		System.out.printf("  water     %s%n",
 				column.isDry() ? "none" : String.format("%.3f", column.waterLevel()));
+		System.out.printf("  loose     %.1f blocks, %.0f%% of it rubble%n",
+				loose.depth(), 100.0 * loose.rubble());
 		System.out.printf("  type      %s%n", column.rangeType());
 		System.out.printf("  uplift    %.3f = base %.1f, relief %.1f (plume %.1f, plateau %.1f),"
 						+ " region %.1f (%s)%n",

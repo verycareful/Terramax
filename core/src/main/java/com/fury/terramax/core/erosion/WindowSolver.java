@@ -4,6 +4,7 @@ import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.climate.MoistureField;
+import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.terrain.UpliftHeight;
 import java.util.concurrent.CompletableFuture;
@@ -13,7 +14,8 @@ import java.util.stream.IntStream;
  * Erodes one square of the world.
  *
  * <p>A coarse grid reaching far past the square finds where the large valleys run. Finer
- * grids over the square itself then start from the grid before, each at half its cell.
+ * grids over the square itself then start from the grid before, each at half its cell. On the
+ * last of them rock breaks up, and the loose part slides and settles.
  *
  * <p>The result depends on the square's centre and the world alone, never on which windows
  * were solved before it or on how many threads there are.
@@ -59,6 +61,7 @@ public final class WindowSolver {
 	private final long seed;
 	private final UpliftHeight uplift;
 	private final DrainageMap drainage;
+	private final TemperatureField temperature;
 	private final ErosionSettings settings;
 	private final ErosionNoise noise;
 	private final Lookups forWindows;
@@ -67,13 +70,15 @@ public final class WindowSolver {
 	/** @param rain on a lattice fine enough to tell the two sides of a range apart */
 	public WindowSolver(
 			final long seed, final UpliftHeight uplift, final DrainageMap drainage,
-			final MoistureField rain, final ErosionSettings settings) {
+			final MoistureField rain, final TemperatureField temperature,
+			final ErosionSettings settings) {
 		this.seed = seed;
 		this.uplift = uplift;
 		this.drainage = drainage;
+		this.temperature = temperature;
 		this.settings = settings;
 		this.noise = ErosionNoise.create(seed, settings.rock());
-		StyleField styles = new StyleField(uplift, rain, noise);
+		StyleField styles = new StyleField(uplift, rain, temperature, noise);
 		this.forWindows = lookups(styles, UPLIFT_CELL, RIVER_CELL);
 		this.forRough = lookups(styles, settings.coarse().cell(), settings.coarse().cell());
 	}
@@ -117,15 +122,20 @@ public final class WindowSolver {
 		CompletableFuture<DrownedMouths> mouths = CompletableFuture.supplyAsync(() ->
 				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable));
 		ErosionSettings.Stage fine = settings.fine();
-		ErosionGrid grid = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin());
+		Eroded eroded = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin());
 
 		for (double cell = settings.coarse().cell() / 2.0; cell >= fine.cell(); cell /= 2.0) {
-			grid = erode(around, grid,
+			eroded = erode(around, eroded.grid(),
 					new ErosionGrid(seed, cell, centreX, centreZ, fineHalf), fine);
 		}
 
+		ErosionGrid grid = eroded.grid();
+		DebrisStage debris = new DebrisStage(grid, eroded.ground(), settings.debris());
+		debris.run(climate(around, grid));
+
 		return new ErodedWindow(
-				KeptHeights.of(grid, seed, centreX, centreZ, usable), mouths.join());
+				KeptHeights.of(grid, seed, centreX, centreZ, usable),
+				KeptDebris.of(grid, debris, seed, centreX, centreZ, usable), mouths.join());
 	}
 
 	/**
@@ -141,8 +151,9 @@ public final class WindowSolver {
 				forRough, centreX, centreZ, wideHalf);
 
 		return new ErodedWindow(
-				KeptHeights.of(erodeCoarsely(around, centreX, centreZ, wideHalf),
+				KeptHeights.of(erodeCoarsely(around, centreX, centreZ, wideHalf).grid(),
 						seed, centreX, centreZ, window.spacing()),
+				null,
 				around.rivers().mouths(settings.rivers(), centreX, centreZ, window.spacing()));
 	}
 
@@ -158,7 +169,20 @@ public final class WindowSolver {
 						shared.riverCell(), centreX, centreZ, half));
 	}
 
-	private ErosionGrid erodeCoarsely(
+	private DebrisStage.Climate climate(final Surroundings around, final ErosionGrid grid) {
+		return c -> {
+			GroundStyle style = around.styles().at(grid.x[c], grid.z[c]);
+
+			return new DebrisStage.Weather(
+					style.seaTemperature() - temperature.cooling(grid.heights[c]), style.rain());
+		};
+	}
+
+	/** A grid worn into shape, and what its nodes are made of. */
+	private record Eroded(ErosionGrid grid, Ground ground) {
+	}
+
+	private Eroded erodeCoarsely(
 			final Surroundings around,
 			final double centreX, final double centreZ, final double half) {
 		ErosionSettings.Stage coarse = settings.coarse();
@@ -177,7 +201,7 @@ public final class WindowSolver {
 	}
 
 	/** @param before the grid to start from, or null for the first */
-	private ErosionGrid erode(
+	private Eroded erode(
 			final Surroundings around, final ErosionGrid before,
 			final ErosionGrid grid, final ErosionSettings.Stage stage) {
 		Ground ground = new Ground(grid.nodes());
@@ -185,7 +209,7 @@ public final class WindowSolver {
 				setUp(around, before, grid, ground, c));
 		new StreamPowerSolver(grid, ground).run(stage.steps(), stage.dt());
 
-		return grid;
+		return new Eroded(grid, ground);
 	}
 
 	private void setUp(
