@@ -3,12 +3,14 @@ package com.fury.terramax.biome;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.data.worldgen.BiomeDefaultFeatures;
 import net.minecraft.data.worldgen.biome.OverworldBiomes;
+import net.minecraft.data.worldgen.placement.CavePlacements;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.carver.WorldCarver;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
@@ -54,12 +56,13 @@ public final class BiomeFactory {
 			final HolderGetter<WorldCarver> carvers) {
 		BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder(placedFeatures, carvers);
 
-		// Everything vanilla gives every overworld biome except its carvers and lava lakes.
-		// Those cut the terrain's surface, and below the sea a carved cave would be flooded
-		// to its ceiling.
+		// Everything vanilla gives every overworld biome except its carvers, lava lakes and
+		// blobs of other stone, dirt and gravel. Carvers and lakes cut the terrain's surface,
+		// and below the sea a carved cave would be flooded to its ceiling. The blobs would lie
+		// across the beds of rock.
 		BiomeDefaultFeatures.addDefaultCrystalFormations(generation);
 		BiomeDefaultFeatures.addDefaultMonsterRoom(generation);
-		BiomeDefaultFeatures.addDefaultUndergroundVariety(generation);
+		generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, CavePlacements.GLOW_LICHEN);
 		BiomeDefaultFeatures.addDefaultSprings(generation);
 		BiomeDefaultFeatures.addSurfaceFreezing(generation);
 

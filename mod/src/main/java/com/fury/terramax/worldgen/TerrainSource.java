@@ -1,11 +1,11 @@
 package com.fury.terramax.worldgen;
 
 /**
- * Where a density function finds the terrain of the world it is compiled for.
+ * Where a density function or material rule finds the terrain of the world it is compiled for.
  *
- * <p>Mixed into {@code RandomState}, which owns the terrain, and into the compile context
- * it hands to density functions. Neither offers the world seed to a density function
- * otherwise.
+ * <p>Mixed into {@code RandomState}, which owns the terrain, and into the contexts
+ * that density functions and material rules are compiled in. None of them offers the world
+ * seed otherwise.
  */
 public interface TerrainSource {
 	/** The terrain for this world's seed. The same instance every time for one version. */

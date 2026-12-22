@@ -7,13 +7,14 @@ import java.util.Optional;
 
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.NoiseSettings;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunctions;
 import net.minecraft.world.level.levelgen.material.MaterialRules;
+import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 
 /**
  * The noise settings of a new Terramax world: rock up to the terrain's surface, water up to
@@ -28,11 +29,8 @@ public final class TerramaxNoiseSettings {
 	 */
 	private static final float TRANSITION_BLOCKS = 8.0F;
 
-	/** From a block's lowest corner, which its coordinates name, to its middle. */
-	private static final float BLOCK_CENTRE = 0.5F;
-
-	/** Everything solid. The material rule repeats it, so the surface is bare rock too. */
-	private static final BlockState ROCK = Blocks.STONE.defaultBlockState();
+	/** Blocks from the bottom of the world to the lowest layer free of bedrock. */
+	private static final int BEDROCK_THICKNESS = 5;
 
 	private TerramaxNoiseSettings() {
 	}
@@ -43,10 +41,10 @@ public final class TerramaxNoiseSettings {
 
 		return new NoiseGeneratorSettings(
 				NoiseSettings.create(DimensionBounds.MIN_Y, DimensionBounds.HEIGHT),
-				ROCK,
+				RockBlocks.FILL,
 				Blocks.WATER.defaultBlockState(),
 				router(surface),
-				Holder.direct(MaterialRules.state(ROCK)),
+				Holder.direct(MaterialRules.sequence(bedrockFloor(), RockRule.current())),
 				List.of(),
 				DimensionBounds.SEA_LEVEL,
 				false,
@@ -55,6 +53,14 @@ public final class TerramaxNoiseSettings {
 				new NoiseGeneratorSettings.DebugFunctions(List.of(
 						new NoiseGeneratorSettings.DebugFunctionEntry("Surface", surface),
 						new NoiseGeneratorSettings.DebugFunctionEntry("Water", waterLevel))));
+	}
+
+	/** Solid at the bottom, thinning out over a few blocks. */
+	private static MaterialRule bedrockFloor() {
+		return MaterialRules.ifTrue(
+				MaterialRules.verticalGradient("bedrock_floor",
+						VerticalAnchor.bottom(), VerticalAnchor.aboveBottom(BEDROCK_THICKNESS)),
+				MaterialRules.state(Blocks.BEDROCK.defaultBlockState()));
 	}
 
 	private static NoiseRouter router(final DensityFunction surface) {
@@ -75,7 +81,8 @@ public final class TerramaxNoiseSettings {
 	private static DensityFunction blockCentreHeight() {
 		return DensityFunctions.yClampedGradient(
 				DimensionBounds.MIN_Y, DimensionBounds.TOP_Y,
-				DimensionBounds.MIN_Y + BLOCK_CENTRE, DimensionBounds.TOP_Y + BLOCK_CENTRE);
+				DimensionBounds.MIN_Y + TerrainColumns.BLOCK_CENTRE,
+				DimensionBounds.TOP_Y + TerrainColumns.BLOCK_CENTRE);
 	}
 
 	/** Terrain is measured from the sea, the game from its own zero. */

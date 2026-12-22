@@ -1,10 +1,15 @@
 package com.fury.terramax.command;
 
 import com.fury.terramax.Terramax;
+import com.fury.terramax.core.geology.Rock;
+import com.fury.terramax.core.terrain.RangeType;
+import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.world.DimensionBounds;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.core.world.WorldSettings;
+import com.fury.terramax.worldgen.RockBlocks;
+import com.fury.terramax.worldgen.TerrainColumns;
 import com.fury.terramax.worldgen.TerrainFunction;
 import com.fury.terramax.worldgen.TerrainSource;
 
@@ -14,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.DoubleFunction;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -29,9 +35,10 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 
 /**
- * Compares the ground in generated chunks with the terrain {@code core} describes.
+ * Compares the ground in generated chunks, and the rocks down to the bottom of the world, with
+ * the terrain {@code core} describes.
  *
- * <p>The expected heights come from a world built here from the level's seed, not from the one
+ * <p>The expected terrain comes from a world built here from the level's seed, not from the one
  * the generator uses, so a generator given the wrong seed or version shows as a difference.
  *
  * <p>Both worlds solve their own erosion, which takes a minute or more a place. A thread of
@@ -54,6 +61,8 @@ final class TerrainProbe {
 			new Place("trench wall", -40_100, 21_407),
 			new Place("plain", 28_643, 17_185),
 			new Place("coast", 17_185, -60_000),
+			new Place("rift", -36_196, -206_920),
+			new Place("volcano", 193_940, 209_088),
 			new Place("origin", 0, 0),
 			new Place("a million blocks out", 1_000_000, 0),
 			new Place("near the world border", 29_000_000, 0));
@@ -66,12 +75,38 @@ final class TerrainProbe {
 	private record Place(String name, int blockX, int blockZ) {
 	}
 
-	/** One generated chunk's columns: the highest solid block, and whether the right thing is above it. */
-	private record Ground(ChunkPos pos, int[] topSolid, boolean[] fluidRight) {
+	/**
+	 * One generated chunk's columns.
+	 *
+	 * @param topSolid   the highest solid block
+	 * @param fluidRight whether the right thing is above it
+	 * @param blocks     every block from the bottom of the world up to it
+	 */
+	private record Ground(ChunkPos pos, int[] topSolid, boolean[] fluidRight, BlockState[][] blocks) {
 	}
 
-	/** One chunk's columns: ground minus terrain in blocks, and columns with a wrong fluid. */
-	private record Measured(double[] differences, int wrongFluids, double lowest, double highest) {
+	/** One chunk's columns: ground minus terrain in blocks, columns with a wrong fluid, and rocks. */
+	private record Measured(
+			double[] differences, int wrongFluids, RockCount rocks, double lowest, double highest) {
+	}
+
+	/**
+	 * Blocks compared with the rock expected there.
+	 *
+	 * @param wrong   another rock's block
+	 * @param covered no rock's block, such as ore or bedrock, so nothing to compare
+	 */
+	private record RockCount(long right, long wrong, long covered) {
+		static final RockCount NONE = new RockCount(0, 0, 0);
+
+		RockCount plus(final RockCount other) {
+			return new RockCount(right + other.right, wrong + other.wrong, covered + other.covered);
+		}
+
+		@Override
+		public String toString() {
+			return String.format(Locale.ROOT, "rocks %d right, %d wrong, %d covered", right, wrong, covered);
+		}
 	}
 
 	/** Starts a probe of the fixed places. False if the level is not a Terramax world. */
@@ -126,19 +161,22 @@ final class TerrainProbe {
 
 		List<double[]> all = new ArrayList<>();
 		int wrongFluids = 0;
+		RockCount rocks = RockCount.NONE;
 
 		for (Place place : places) {
 			Measured measured = measure(generated(level, place).join(), expected);
 			all.add(measured.differences());
 			wrongFluids += measured.wrongFluids();
-			report(source, "%-22s %10d %8d  ground y %7.1f to %7.1f  %s  wrong fluid %d",
+			rocks = rocks.plus(measured.rocks());
+			report(source, "%-22s %10d %8d  ground y %7.1f to %7.1f  %s  wrong fluid %d  %s",
 					place.name(), place.blockX(), place.blockZ(),
 					measured.lowest(), measured.highest(),
-					summary(measured.differences()), measured.wrongFluids());
+					summary(measured.differences()), measured.wrongFluids(), measured.rocks());
 		}
 
 		double[] every = all.stream().flatMapToDouble(Arrays::stream).toArray();
-		report(source, "All %d columns: %s  wrong fluid %d", every.length, summary(every), wrongFluids);
+		report(source, "All %d columns: %s  wrong fluid %d  %s",
+				every.length, summary(every), wrongFluids, rocks);
 	}
 
 	private static void report(final CommandSourceStack source, final String format, final Object... values) {
@@ -162,6 +200,7 @@ final class TerrainProbe {
 		ChunkPos pos = chunk.getPos();
 		int[] topSolid = new int[SectionPos.SECTION_SIZE * SectionPos.SECTION_SIZE];
 		boolean[] fluidRight = new boolean[topSolid.length];
+		BlockState[][] blocks = new BlockState[topSolid.length][];
 
 		for (int i = 0; i < topSolid.length; i++) {
 			int blockX = blockX(pos, i);
@@ -169,9 +208,22 @@ final class TerrainProbe {
 			topSolid[i] = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, blockX, blockZ);
 			int above = topSolid[i] + 1;
 			fluidRight[i] = fluidIsRight(chunk.getBlockState(new BlockPos(blockX, above, blockZ)), above);
+			blocks[i] = column(chunk, blockX, blockZ, topSolid[i]);
 		}
 
-		return new Ground(pos, topSolid, fluidRight);
+		return new Ground(pos, topSolid, fluidRight, blocks);
+	}
+
+	private static BlockState[] column(
+			final ChunkAccess chunk, final int blockX, final int blockZ, final int topY) {
+		BlockState[] blocks = new BlockState[topY - DimensionBounds.MIN_Y + 1];
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(blockX, 0, blockZ);
+
+		for (int i = 0; i < blocks.length; i++) {
+			blocks[i] = chunk.getBlockState(pos.setY(DimensionBounds.MIN_Y + i));
+		}
+
+		return blocks;
 	}
 
 	private static Measured measure(final Ground ground, final TerrainHeight expected) {
@@ -179,10 +231,15 @@ final class TerrainProbe {
 		double lowest = Double.POSITIVE_INFINITY;
 		double highest = Double.NEGATIVE_INFINITY;
 		int wrongFluids = 0;
+		RockCount rocks = RockCount.NONE;
 
 		for (int i = 0; i < differences.length; i++) {
-			double terrain = expected.heightAt(blockX(ground.pos(), i), blockZ(ground.pos(), i))
-					+ DimensionBounds.SEA_LEVEL;
+			int blockX = blockX(ground.pos(), i);
+			int blockZ = blockZ(ground.pos(), i);
+			TerrainColumn column = expected.columnAt(blockX, blockZ);
+			double terrain = column.surface() + DimensionBounds.SEA_LEVEL;
+			rocks = rocks.plus(compare(
+					ground.blocks()[i], expected.rocksAt(blockX, blockZ), column.rangeType()));
 
 			// The ground is the top face of its highest block.
 			differences[i] = ground.topSolid()[i] + 1 - terrain;
@@ -194,7 +251,29 @@ final class TerrainProbe {
 			}
 		}
 
-		return new Measured(differences, wrongFluids, lowest, highest);
+		return new Measured(differences, wrongFluids, rocks, lowest, highest);
+	}
+
+	private static RockCount compare(
+			final BlockState[] blocks, final DoubleFunction<Rock> rocks, final RangeType landform) {
+		long right = 0;
+		long wrong = 0;
+
+		for (int i = 0; i < blocks.length; i++) {
+			if (!RockBlocks.isRock(blocks[i])) {
+				continue;
+			}
+
+			Rock rock = rocks.apply(TerrainColumns.middleOf(DimensionBounds.MIN_Y + i));
+
+			if (blocks[i] == RockBlocks.of(rock, landform)) {
+				right++;
+			} else {
+				wrong++;
+			}
+		}
+
+		return new RockCount(right, wrong, blocks.length - right - wrong);
 	}
 
 	private static int blockX(final ChunkPos pos, final int column) {

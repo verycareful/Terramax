@@ -1,7 +1,9 @@
 package com.fury.terramax.worldgen;
 
 import com.fury.terramax.Terramax;
+import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.terrain.TerrainColumn;
+import com.fury.terramax.core.world.DimensionBounds;
 import com.fury.terramax.core.world.SpawnSearch;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.core.world.WorldSettings;
@@ -9,6 +11,7 @@ import com.fury.terramax.core.world.WorldSettings;
 import com.google.common.base.Suppliers;
 
 import java.util.Optional;
+import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
 
 import net.minecraft.core.BlockPos;
@@ -25,6 +28,9 @@ public final class TerrainColumns {
 	private static final int SLOTS_PER_AXIS = 16;
 
 	private static final int SLOT_MASK = SLOTS_PER_AXIS - 1;
+
+	/** From a block's lowest corner, which its coordinates name, to its middle. */
+	static final float BLOCK_CENTRE = 0.5F;
 
 	private final TerramaxWorld world;
 	private final int generationVersion;
@@ -78,6 +84,16 @@ public final class TerrainColumns {
 		}
 
 		return column;
+	}
+
+	/** The rock at each height of a column, in blocks above the sea. Not remembered. */
+	public DoubleFunction<Rock> rocksAt(final int blockX, final int blockZ) {
+		return world.terrain().rocksAt(blockX, blockZ);
+	}
+
+	/** Height of a block's middle above the sea, as terrain is measured. */
+	public static double middleOf(final int blockY) {
+		return blockY + BLOCK_CENTRE - DimensionBounds.SEA_LEVEL;
 	}
 
 	private static final class Slots {
