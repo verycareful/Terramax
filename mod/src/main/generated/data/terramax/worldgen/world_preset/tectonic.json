@@ -1,0 +1,119 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "terramax:overworld",
+      "generator": {
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "terramax:tectonic"
+        },
+        "settings": {
+          "debug_functions": [
+            {
+              "function": {
+                "type": "minecraft:add",
+                "left": {
+                  "type": "terramax:surface",
+                  "generation_version": 1
+                },
+                "right": 63.0
+              },
+              "label": "Surface"
+            },
+            {
+              "function": {
+                "type": "minecraft:add",
+                "left": {
+                  "type": "terramax:water_level",
+                  "generation_version": 1
+                },
+                "right": 63.0
+              },
+              "label": "Water"
+            }
+          ],
+          "default_block": "minecraft:stone",
+          "default_fluid": "minecraft:water",
+          "disable_mob_generation": false,
+          "legacy_random_source": false,
+          "material_rule": {
+            "type": "minecraft:block",
+            "result_state": "minecraft:stone"
+          },
+          "noise": {
+            "height": 2288,
+            "min_y": -256
+          },
+          "noise_router": {
+            "chunk_surface_level": {
+              "type": "minecraft:add",
+              "left": {
+                "type": "terramax:surface",
+                "generation_version": 1
+              },
+              "right": 63.0
+            },
+            "continents": 0.0,
+            "depth": 0.0,
+            "erosion": 0.0,
+            "final_density": {
+              "type": "minecraft:add",
+              "left": {
+                "type": "minecraft:div",
+                "left": {
+                  "type": "minecraft:sub",
+                  "left": {
+                    "type": "minecraft:add",
+                    "left": {
+                      "type": "terramax:surface",
+                      "generation_version": 1
+                    },
+                    "right": 63.0
+                  },
+                  "right": {
+                    "type": "minecraft:gradient",
+                    "axis": "y",
+                    "from_coordinate": -256,
+                    "from_value": -255.5,
+                    "to_coordinate": 2032,
+                    "to_value": 2032.5
+                  }
+                },
+                "right": 8.0
+              },
+              "right": {
+                "type": "minecraft:beardifier"
+              }
+            },
+            "ridges": 0.0,
+            "temperature": 0.0,
+            "vegetation": 0.0
+          },
+          "sea_level": 63,
+          "spawn_target": []
+        }
+      }
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": {
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "minecraft:the_end"
+        },
+        "settings": "minecraft:end"
+      }
+    },
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": {
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:nether"
+        },
+        "settings": "minecraft:nether"
+      }
+    }
+  }
+}

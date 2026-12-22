@@ -54,7 +54,15 @@ public final class BiomeFactory {
 			final HolderGetter<WorldCarver> carvers) {
 		BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder(placedFeatures, carvers);
 
-		OverworldBiomes.globalOverworldGeneration(generation);
+		// Everything vanilla gives every overworld biome except its carvers and lava lakes.
+		// Those cut the terrain's surface, and below the sea a carved cave would be flooded
+		// to its ceiling.
+		BiomeDefaultFeatures.addDefaultCrystalFormations(generation);
+		BiomeDefaultFeatures.addDefaultMonsterRoom(generation);
+		BiomeDefaultFeatures.addDefaultUndergroundVariety(generation);
+		BiomeDefaultFeatures.addDefaultSprings(generation);
+		BiomeDefaultFeatures.addSurfaceFreezing(generation);
+
 		BiomeDefaultFeatures.addDefaultOres(generation);
 		BiomeDefaultFeatures.addDefaultSoftDisks(generation);
 

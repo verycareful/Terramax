@@ -2,6 +2,10 @@ package com.fury.terramax.client;
 
 import com.fury.terramax.biome.TerramaxBiomes;
 import com.fury.terramax.client.datagen.BiomeProvider;
+import com.fury.terramax.client.datagen.WorldPresetTagsProvider;
+import com.fury.terramax.client.datagen.WorldgenProvider;
+import com.fury.terramax.worldgen.TerramaxDimensionTypes;
+import com.fury.terramax.worldgen.TerramaxWorldPresets;
 
 import net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataGenerator;
@@ -15,10 +19,14 @@ public class TerramaxDataGenerator implements DataGeneratorEntrypoint {
 		FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
 
 		pack.addProvider(BiomeProvider::new);
+		pack.addProvider(WorldgenProvider::new);
+		pack.addProvider(WorldPresetTagsProvider::new);
 	}
 
 	@Override
 	public void buildRegistry(final RegistrySetBuilder registryBuilder) {
 		registryBuilder.add(Registries.BIOME, TerramaxBiomes::bootstrap);
+		registryBuilder.add(Registries.DIMENSION_TYPE, TerramaxDimensionTypes::bootstrap);
+		registryBuilder.add(Registries.WORLD_PRESET, TerramaxWorldPresets::bootstrap);
 	}
 }

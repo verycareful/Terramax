@@ -6,6 +6,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 
+import java.util.List;
+
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 import net.minecraft.commands.CommandSourceStack;
@@ -26,6 +28,9 @@ import net.minecraft.world.level.biome.Biome;
  * way to raise it. That radius is far too small once biome scaling is applied:
  * at 16x, 6400 blocks covers roughly what 400 blocks covers in vanilla, so a
  * correctly placed biome is still effectively unfindable.
+ *
+ * <p>{@code /terramax probe} generates a fixed set of chunks and compares their ground with
+ * the terrain the simulator shows. It holds the server until it is done.
  */
 public final class TerramaxCommands {
 	/** Ten times vanilla's radius. Still returns in reasonable time at the default step. */
@@ -50,6 +55,7 @@ public final class TerramaxCommands {
 				dispatcher.register(Commands.literal("terramax")
 						// Same gate vanilla puts on /locate.
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.then(Commands.literal("probe").executes(TerramaxCommands::probe))
 						.then(Commands.literal("locate")
 								.then(Commands.argument("biome",
 												ResourceOrTagArgument.resourceOrTag(buildContext, Registries.BIOME))
@@ -64,6 +70,20 @@ public final class TerramaxCommands {
 														.executes(ctx -> locate(ctx,
 																IntegerArgumentType.getInteger(ctx, "radius"),
 																IntegerArgumentType.getInteger(ctx, "step")))))))));
+	}
+
+	private static int probe(final CommandContext<CommandSourceStack> ctx) {
+		CommandSourceStack source = ctx.getSource();
+		List<String> report = TerrainProbe.run(source.getLevel());
+
+		if (report.isEmpty()) {
+			source.sendFailure(Component.literal("This is not a Terramax world"));
+			return 0;
+		}
+
+		report.forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
+
+		return 1;
 	}
 
 	private static int locate(final CommandContext<CommandSourceStack> ctx, final int radius, final int step)
