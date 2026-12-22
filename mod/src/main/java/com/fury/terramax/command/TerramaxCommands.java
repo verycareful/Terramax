@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceOrTagArgument;
+import net.minecraft.commands.arguments.coordinates.ColumnPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -31,6 +32,8 @@ import net.minecraft.world.level.biome.Biome;
  *
  * <p>{@code /terramax probe} generates a fixed set of chunks and compares their ground with
  * the terrain the simulator shows. It holds the server until it is done.
+ *
+ * <p>{@code /terramax time <column>} times a square of new chunks around a block column.
  */
 public final class TerramaxCommands {
 	/** Ten times vanilla's radius. Still returns in reasonable time at the default step. */
@@ -56,6 +59,9 @@ public final class TerramaxCommands {
 						// Same gate vanilla puts on /locate.
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.then(Commands.literal("probe").executes(TerramaxCommands::probe))
+						.then(Commands.literal("time")
+								.then(Commands.argument("column", ColumnPosArgument.columnPos())
+										.executes(TerramaxCommands::time)))
 						.then(Commands.literal("locate")
 								.then(Commands.argument("biome",
 												ResourceOrTagArgument.resourceOrTag(buildContext, Registries.BIOME))
@@ -82,6 +88,12 @@ public final class TerramaxCommands {
 		}
 
 		report.forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
+
+		return 1;
+	}
+
+	private static int time(final CommandContext<CommandSourceStack> ctx) {
+		ChunkTiming.start(ctx.getSource(), ColumnPosArgument.getColumnPos(ctx, "column").toChunkPos());
 
 		return 1;
 	}
