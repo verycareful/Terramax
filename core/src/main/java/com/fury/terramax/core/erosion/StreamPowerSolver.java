@@ -1,8 +1,5 @@
 package com.fury.terramax.core.erosion;
 
-import static com.fury.terramax.core.util.Interpolation.lerp;
-import static com.fury.terramax.core.util.Interpolation.smoothstep;
-
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
@@ -32,12 +29,11 @@ final class StreamPowerSolver {
 	/** Below this the rounding is too weak to see. */
 	private static final double CREEP_MIN = 0.01;
 
-	/** Blocks from one hard layer to the next. */
-	private static final double LAYER_THICKNESS = 85.0;
+	/** Share of the height its crust carries by which ground can overshoot it. */
+	private static final double OVERSHOOT = 0.25;
 
-	/** Slope limits in soft and hard layers, as a multiple of the rock's own. */
-	private static final double SOFT_LAYER = 0.6;
-	private static final double HARD_LAYER = 5.0;
+	/** Added to the overshoot, so that ground carried at the sea's height still rises. */
+	private static final double LEAST_OVERSHOOT = 20.0;
 
 	private final ErosionGrid grid;
 	private final Ground ground;
@@ -92,27 +88,27 @@ final class StreamPowerSolver {
 			double run = routing.run[c];
 			double below = heights[routing.downstream[c]];
 			double cutting = Math.max(area[c] * HILLSIDE_AREA_SHARE, area[c] - ground.headArea[c]);
-			double pull = ground.streamPower[c] * Math.sqrt(cutting) * dt / run;
-			double cut = (heights[c] + ground.raise[c] * dt + pull * below) / (1.0 + pull);
-			double slope = Math.min(STEEPEST, ground.maxSlope[c] * layerStrength(c, below));
+			double pull = ground.streamPower[c] * ground.rocks.at(c, heights[c]).erodibility()
+					* Math.sqrt(cutting) * dt / run;
+			double raised = heights[c] + ground.raise[c] * lift(c) * dt;
+			double cut = (raised + pull * below) / (1.0 + pull);
+			double slope = Math.min(STEEPEST, ground.steepest(c, below));
 
 			heights[c] = Math.max(ground.floor[c], Math.min(cut, below + slope * run));
 		}
 	}
 
-	/** Level hard layers stand as cliffs between slopes of soft rock. */
-	private double layerStrength(final int c, final double height) {
-		if (ground.cliffs[c] == 0.0) {
-			return 1.0;
-		}
+	/**
+	 * Share of its uplift a node still gets, below 0 where it sinks.
+	 *
+	 * <p>Crust floats: a range rises only as far as the thick crust under it can carry, and
+	 * one that stands higher sinks back.
+	 */
+	private double lift(final int c) {
+		double carried = ground.carried[c];
 
-		// Three waves of unrelated length, so layers differ in thickness and spacing.
-		double t = (height + ground.layerShift[c]) / LAYER_THICKNESS;
-		double hardness = Math.sin(6.28 * t) + 0.8 * Math.sin(6.28 * t * 0.37 + 1.0)
-				+ 0.5 * Math.sin(6.28 * t * 2.3 + 2.0);
-
-		return lerp(1.0, lerp(SOFT_LAYER, HARD_LAYER, smoothstep((hardness - 0.45) / 0.5)),
-				ground.cliffs[c]);
+		return Math.clamp(((1.0 + OVERSHOOT) * carried - heights[c])
+				/ (OVERSHOOT * carried + LEAST_OVERSHOOT), -1.0, 1.0);
 	}
 
 	/** Soil moves downhill and rounds the ground. */

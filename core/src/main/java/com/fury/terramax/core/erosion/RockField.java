@@ -1,0 +1,47 @@
+package com.fury.terramax.core.erosion;
+
+import static com.fury.terramax.core.util.Interpolation.lerp;
+
+import com.fury.terramax.core.geology.Rock;
+import com.fury.terramax.core.geology.RockColumn;
+import com.fury.terramax.core.geology.RockHistory;
+import com.fury.terramax.core.terrain.UpliftHeight;
+import com.fury.terramax.core.util.CellMemo;
+import java.util.function.DoubleFunction;
+
+/** The rocks of the finished ground, the same ones that shaped it. */
+public final class RockField {
+	private final RockHistory history;
+	private final double cell;
+	private final CellMemo<Corner> corners;
+
+	private record Corner(GroundStyle style, double uplift) {
+		static Corner mix(final Corner a, final Corner b, final double t) {
+			return new Corner(GroundStyle.mix(a.style, b.style, t),
+					lerp(a.uplift, b.uplift, t));
+		}
+	}
+
+	/** @param cell blocks between looked-up places, as in the windows */
+	RockField(final RockHistory history, final StyleField styles, final UpliftHeight uplift,
+			final double cell) {
+		this.history = history;
+		this.cell = cell;
+		this.corners = new CellMemo<>((i, j) -> new Corner(
+				styles.at(i * cell, j * cell), uplift.heightAt(i * cell, j * cell)));
+	}
+
+	/** The rock at each height of a place, in blocks above the sea. */
+	public DoubleFunction<Rock> at(final double x, final double z) {
+		long i = (long) Math.floor(x / cell);
+		long j = (long) Math.floor(z / cell);
+		double east = x / cell - i;
+		Corner here = Corner.mix(
+				Corner.mix(corners.at(i, j), corners.at(i + 1, j), east),
+				Corner.mix(corners.at(i, j + 1), corners.at(i + 1, j + 1), east),
+				z / cell - j);
+		RockColumn column = history.columnAt(x, z, here.style().events(here.uplift()));
+
+		return height -> column.at(SummitEasing.undo(height));
+	}
+}

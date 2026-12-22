@@ -5,14 +5,12 @@ import com.fury.terramax.core.util.FractalNoise2D;
 /**
  * The irregularity of the ground, all of it from the world seed.
  *
- * @param rock  hard and soft patches
- * @param rough uneven uplift, and where hard layers and bands lie
+ * @param rough uneven uplift
  * @param grain small-scale variation of the hillside slope
  * @param age   how long a range has been wearing down
  */
 record ErosionNoise(
-		FractalNoise2D rock, FractalNoise2D rough, FractalNoise2D grain, FractalNoise2D age) {
-	private static final long SALT_ROCK = 0x5DEECE66DL;
+		FractalNoise2D rough, FractalNoise2D grain, FractalNoise2D age) {
 	private static final long SALT_ROUGH = 0x2545F491L;
 	private static final long SALT_GRAIN = 0x9E3779B9L;
 	private static final long SALT_AGE = 0x6A09E667L;
@@ -22,11 +20,10 @@ record ErosionNoise(
 
 	private static final double AGE_WAVELENGTH = 16_000.0;
 
-	static ErosionNoise create(final long seed, final ErosionSettings.Rock rock) {
+	static ErosionNoise create(final long seed, final ErosionSettings.Texture texture) {
 		return new ErosionNoise(
-				FractalNoise2D.standard(seed ^ SALT_ROCK, 3, rock.wavelength()),
-				FractalNoise2D.standard(seed ^ SALT_ROUGH, 4, rock.roughWavelength()),
-				new FractalNoise2D(seed ^ SALT_GRAIN, 5, rock.grainWavelength(),
+				FractalNoise2D.standard(seed ^ SALT_ROUGH, 4, texture.roughWavelength()),
+				new FractalNoise2D(seed ^ SALT_GRAIN, 5, texture.grainWavelength(),
 						2.0, GRAIN_PERSISTENCE),
 				FractalNoise2D.standard(seed ^ SALT_AGE, 2, AGE_WAVELENGTH));
 	}

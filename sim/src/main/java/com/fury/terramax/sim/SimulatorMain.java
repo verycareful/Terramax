@@ -390,6 +390,8 @@ public final class SimulatorMain {
 				column.isDry() ? "none" : String.format("%.3f", column.waterLevel()));
 		System.out.printf("  loose     %.1f blocks, %.0f%% of it rubble%n",
 				loose.depth(), 100.0 * loose.rubble());
+		System.out.printf("  rock      %s%n",
+				world.terrain().rocksAt(worldX, worldZ).apply(column.surface() - loose.depth()));
 		System.out.printf("  type      %s%n", column.rangeType());
 		System.out.printf("  uplift    %.3f = base %.1f, relief %.1f (plume %.1f, plateau %.1f),"
 						+ " region %.1f (%s)%n",

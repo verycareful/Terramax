@@ -2,9 +2,12 @@ package com.fury.terramax.core.terrain;
 
 import com.fury.terramax.core.erosion.ErodedGround;
 import com.fury.terramax.core.erosion.LooseGround;
+import com.fury.terramax.core.erosion.RockField;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
+import com.fury.terramax.core.geology.Rock;
 import java.util.OptionalDouble;
+import java.util.function.DoubleFunction;
 
 /**
  * The finished surface of a Terramax world, and the reasons for it.
@@ -19,12 +22,15 @@ public final class TerrainHeight implements HeightField {
 	private final UpliftHeight uplift;
 	private final DrainageMap drainage;
 	private final ErodedGround ground;
+	private final RockField rocks;
 
 	public TerrainHeight(
-			final UpliftHeight uplift, final DrainageMap drainage, final ErodedGround ground) {
+			final UpliftHeight uplift, final DrainageMap drainage, final ErodedGround ground,
+			final RockField rocks) {
 		this.uplift = uplift;
 		this.drainage = drainage;
 		this.ground = ground;
+		this.rocks = rocks;
 	}
 
 	@Override
@@ -40,6 +46,11 @@ public final class TerrainHeight implements HeightField {
 	/** The soil and rubble lying on the rock here. */
 	public LooseGround looseAt(final double worldX, final double worldZ) {
 		return ground.looseAt(worldX, worldZ);
+	}
+
+	/** The rock under a place, for each height in blocks above the sea. */
+	public DoubleFunction<Rock> rocksAt(final double worldX, final double worldZ) {
+		return rocks.at(worldX, worldZ);
 	}
 
 	/** The height here with everything that explains it. */

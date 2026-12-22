@@ -103,8 +103,9 @@ public record TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,
 				uplift, basins, drainage,
 				new TerrainHeight(uplift, drainage,
-						new ErodedGround(solver::solve, erosion.window())),
+						new ErodedGround(solver::solve, erosion.window()), solver.rocks()),
 				new TerrainHeight(uplift, drainage,
-						new ErodedGround(solver::solveRoughly, erosion.rough())));
+						new ErodedGround(solver::solveRoughly, erosion.rough()),
+						solver.rocks()));
 	}
 }

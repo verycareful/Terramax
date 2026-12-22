@@ -6,6 +6,7 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.fluvial.DrainageMap;
+import com.fury.terramax.core.geology.RockHistory;
 import com.fury.terramax.core.terrain.UpliftHeight;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
@@ -47,23 +48,14 @@ public final class WindowSolver {
 	/** A river holds every node this many cells from it, so that its nodes always join up. */
 	private static final double RIVER_CELLS = 0.75;
 
-	/** Blocks of margin relief from one hard band to the next. */
-	private static final double BAND_RELIEF = 95.0;
-	private static final double BAND_SLOPE = 0.6;
-	private static final double BAND_CUT = 1.4;
-
-	/** How much further the rock noise must rise to make hard rock where a style has little. */
-	private static final double SCARCE_HARD_ROCK = 0.25;
-
-	private static final double LAYER_UNDULATION = 130.0;
-	private static final double LAYER_WAVE_SCALE = 0.3;
-
 	private final long seed;
 	private final UpliftHeight uplift;
 	private final DrainageMap drainage;
 	private final TemperatureField temperature;
 	private final ErosionSettings settings;
 	private final ErosionNoise noise;
+	private final RockHistory history;
+	private final RockField rocks;
 	private final Lookups forWindows;
 	private final Lookups forRough;
 
@@ -77,10 +69,17 @@ public final class WindowSolver {
 		this.drainage = drainage;
 		this.temperature = temperature;
 		this.settings = settings;
-		this.noise = ErosionNoise.create(seed, settings.rock());
+		this.noise = ErosionNoise.create(seed, settings.texture());
 		StyleField styles = new StyleField(uplift, rain, temperature, noise);
+		this.history = new RockHistory(seed);
+		this.rocks = new RockField(history, styles, uplift, UPLIFT_CELL);
 		this.forWindows = lookups(styles, UPLIFT_CELL, RIVER_CELL);
 		this.forRough = lookups(styles, settings.coarse().cell(), settings.coarse().cell());
+	}
+
+	/** The rocks that shape this ground. */
+	public RockField rocks() {
+		return rocks;
 	}
 
 	/** What windows of one kind look up, shared between them. */
@@ -204,7 +203,7 @@ public final class WindowSolver {
 	private Eroded erode(
 			final Surroundings around, final ErosionGrid before,
 			final ErosionGrid grid, final ErosionSettings.Stage stage) {
-		Ground ground = new Ground(grid.nodes());
+		Ground ground = new Ground(grid.nodes(), history);
 		IntStream.range(0, grid.nodes()).parallel().forEach(c ->
 				setUp(around, before, grid, ground, c));
 		new StreamPowerSolver(grid, ground).run(stage.steps(), stage.dt());
@@ -257,28 +256,18 @@ public final class WindowSolver {
 			final Ground ground, final int c, final double x, final double z,
 			final double budget, final double base, final double rough, final GroundStyle style) {
 		RangeStyle range = style.range();
-		ErosionSettings.Rock rock = settings.rock();
-		double patch = noise.rock().sample(x, z);
-		double hard = Math.min(1.0, range.hardRock())
-				* smoothstep((patch - rock.hardFrom() - SCARCE_HARD_ROCK * (1.0 - range.hardRock()))
-						/ (rock.hardTo() - rock.hardFrom()));
-		double firm = smoothstep((patch + 0.4) / 0.6);
-		double band = range.bands()
-				* Math.sin(2.0 * Math.PI * style.marginRelief() / BAND_RELIEF + 2.0 * rough);
 		double gain = lerp(settings.lowlandGain(), range.gain(),
 				smoothstep(budget / FULL_GAIN_UPLIFT));
 
 		ground.raise[c] = range.wear() * (budget - base) * gain
-				* Math.max(MIN_ROUGH, 1.0 + rock.roughness() * 2.0 * rough);
-		ground.streamPower[c] = range.wear() * range.streamPower()
-				* lerp(1.0, rock.hardCut(), hard) * Math.exp(-BAND_CUT * band);
-		ground.maxSlope[c] = lerp(lerp(range.softSlope(), range.firmSlope(), firm),
-				rock.hardSlope(), hard)
-				* Math.exp(range.grain() * 2.0 * noise.grain().sample(x, z) + BAND_SLOPE * band);
+				* Math.max(MIN_ROUGH, 1.0 + settings.texture().roughness() * 2.0 * rough);
+		ground.carried[c] = budget * range.support()
+				* (1.0 + settings.texture().roughness() * rough);
+		ground.streamPower[c] = range.wear() * range.streamPower();
+		ground.hold[c] = style.hold()
+				* Math.exp(range.grain() * 2.0 * noise.grain().sample(x, z));
 		ground.headArea[c] = range.headWidth() * range.headWidth();
 		ground.creep[c] = range.creep();
-		ground.cliffs[c] = range.cliffs();
-		ground.layerShift[c] = LAYER_UNDULATION
-				* noise.rough().sample(x * LAYER_WAVE_SCALE, z * LAYER_WAVE_SCALE);
+		ground.rocks.set(c, history.columnAt(x, z, style.events(budget)));
 	}
 }

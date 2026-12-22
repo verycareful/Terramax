@@ -34,11 +34,12 @@ final class StyleField {
 	/** Catchment width added in a desert, where only large floods cut. */
 	private static final double DESERT_HEAD_WIDTH = 50.0;
 
-	private static final double DESERT_CLIFFS = 0.4;
-	private static final double DESERT_CLIFF_CONTRAST = 1.8;
+	/** Slope that young and old ground hold, as a share of what their rock can. */
+	private static final double YOUNG_HOLD = 1.08;
+	private static final double OLD_HOLD = 0.5;
 
-	/** Moves the cliff pattern off the rock pattern it shares a noise with. */
-	private static final double CLIFF_OFFSET = 50_000.0;
+	/** How far ground worn all its life can age, as a share of what rounded hills have. */
+	private static final double WORN_AGE_SHARE = 0.8;
 
 	private static final double AGED_CREEP = 0.6;
 
@@ -96,31 +97,32 @@ final class StyleField {
 
 		double falling = rain.at(x, z).precipitation();
 
-		return new GroundStyle(weathered(mixed, raised, falling, x, z),
-				tectonic.relief() - tectonic.hotspot(), falling, temperature.at(x, z, SEA_HEIGHT));
+		double erupted = margins.of(RangeType.SUBDUCTION_ARC) + margins.of(RangeType.ISLAND_ARC);
+		double old = smoothstep(0.5 + AGE_CONTRAST * noise.age().sample(x, z));
+
+		return new GroundStyle(weathered(mixed, old, falling),
+				tectonic.relief() - tectonic.hotspot(), falling, temperature.at(x, z, SEA_HEIGHT),
+				raised * lerp(erupted / total, 1.0, plume), hold(mixed, old));
 	}
 
-	/** Old ground is lower, gentler and rounder; dry ground is steeper, with fewer streams. */
-	private RangeStyle weathered(
-			final RangeStyle s, final double raised, final double falling,
-			final double x, final double z) {
-		double old = smoothstep(0.5 + AGE_CONTRAST * noise.age().sample(x, z))
-				* lerp(UNWORN_AGE_SHARE, 1.0, s.wear());
+	/** Slope the ground holds after its age. Ground rounded by soil has had the longest. */
+	private static double hold(final RangeStyle s, final double old) {
+		return lerp(YOUNG_HOLD, OLD_HOLD, Math.max(s.creep(),
+				old * lerp(UNWORN_AGE_SHARE, WORN_AGE_SHARE, s.wear())));
+	}
+
+	/** Old ground is lower and rounder; dry ground has fewer streams. */
+	private static RangeStyle weathered(
+			final RangeStyle s, final double age, final double falling) {
+		double old = age * lerp(UNWORN_AGE_SHARE, 1.0, s.wear());
 		double wet = smoothstep((falling - DRY_RAIN) / WET_RAIN_RANGE);
-		double desertCliffs = DESERT_CLIFFS * (1.0 - wet) * raised * smoothstep(
-				0.5 + DESERT_CLIFF_CONTRAST * noise.rock().sample(x + CLIFF_OFFSET, z));
 
 		return new RangeStyle(
 				s.gain() * (lerp(1.1, 0.65, old) * lerp(0.85, 1.15, wet)),
 				s.streamPower() * lerp(0.7, 1.3, wet),
-				s.softSlope() * lerp(1.08, 0.65, old),
-				s.firmSlope() * lerp(1.08, 0.65, old),
-				s.hardRock() * (1.0 - old),
 				s.grain() * lerp(1.0, 0.5, old),
 				Math.min(1.0, s.creep() + AGED_CREEP * old),
 				s.headWidth() + DESERT_HEAD_WIDTH * (1.0 - wet),
-				s.wear(),
-				Math.max(s.cliffs(), desertCliffs),
-				s.bands());
+				s.wear(), s.support());
 	}
 }

@@ -17,7 +17,7 @@ package com.fury.terramax.core.erosion;
  *                     turn gentle country into hills
  */
 public record ErosionSettings(
-		Window window, Window rough, Stage coarse, Stage fine, Rivers rivers, Rock rock,
+		Window window, Window rough, Stage coarse, Stage fine, Rivers rivers, Texture texture,
 		Debris debris, double lowlandGain) {
 
 	/**
@@ -51,17 +51,11 @@ public record ErosionSettings(
 	}
 
 	/**
-	 * @param wavelength      size of patches of hard and soft rock
-	 * @param hardFrom        rock noise at which hard rock begins
-	 * @param hardTo          rock noise at which it is fully hard
-	 * @param hardSlope       steepest slope hard rock holds
-	 * @param hardCut         stream power on hard rock, as a share of the ordinary
 	 * @param grainWavelength size of the small-scale variation in slope
 	 * @param roughWavelength size of the variation in uplift
-	 * @param roughness       strength of the variation in uplift
+	 * @param roughness       strength of the variation in uplift and in what the crust carries
 	 */
-	public record Rock(
-			double wavelength, double hardFrom, double hardTo, double hardSlope, double hardCut,
+	public record Texture(
 			double grainWavelength, double roughWavelength, double roughness) {
 	}
 
@@ -88,7 +82,7 @@ public record ErosionSettings(
 				new Stage(64.0, 80, 0.05),
 				new Stage(4.0, 16, 0.02),
 				new Rivers(0.0002, 6.0, 150.0),
-				new Rock(900.0, 0.18, 0.38, 3.0, 0.6, 220.0, 700.0, 0.35),
+				new Texture(220.0, 700.0, 0.35),
 				new Debris(5, 3, 8.0, 1.725),
 				1.4);
 	}

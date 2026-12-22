@@ -191,7 +191,7 @@ final class DebrisStage {
 	private void describe(final int c, final Weather weather) {
 		double warmth = weather.temperature();
 		double wet = smoothstep((weather.rain() - DRY_RAIN) / WET_RAIN_RANGE);
-		double hard = smoothstep((ground.maxSlope[c] - HARD_FROM) / HARD_RANGE);
+		double hard = smoothstep((ground.steepest(c, heights[c]) - HARD_FROM) / HARD_RANGE);
 		double rooted = smoothstep((warmth - ROOTS_FROM) / ROOTS_RANGE)
 				* smoothstep(wet / ROOTED_WETNESS);
 		double dry = (1.0 - smoothstep(wet / DESERT_WETNESS)) * smoothstep(warmth / DESERT_WARMTH);

@@ -1,5 +1,8 @@
 package com.fury.terramax.core.erosion;
 
+import com.fury.terramax.core.geology.RockGrid;
+import com.fury.terramax.core.geology.RockHistory;
+
 /** What the solver needs to know about each node of a grid, besides its height. */
 final class Ground {
 	/** Nodes whose height is given: sea, large rivers, and the edge of the grid. */
@@ -10,30 +13,36 @@ final class Ground {
 
 	final double[] streamPower;
 
-	/** Steepest slope the ground holds. */
-	final double[] maxSlope;
+	/** Height the crust here can carry. Raising slows as the ground gets there. */
+	final double[] carried;
+
+	/** Slope the ground holds, as a share of what its rock can. */
+	final double[] hold;
+
+	final RockGrid rocks;
 
 	/** Catchment area below which streams hardly cut, in square blocks. */
 	final double[] headArea;
 
 	final double[] creep;
-	final double[] cliffs;
-
-	/** Height by which the hard layers are shifted here, so that they undulate. */
-	final double[] layerShift;
 
 	/** Lowest height the ground may wear to. */
 	final double[] floor;
 
-	Ground(final int nodes) {
+	Ground(final int nodes, final RockHistory history) {
 		outlet = new boolean[nodes];
 		raise = new double[nodes];
 		streamPower = new double[nodes];
-		maxSlope = new double[nodes];
+		carried = new double[nodes];
+		hold = new double[nodes];
+		rocks = new RockGrid(history, nodes);
 		headArea = new double[nodes];
 		creep = new double[nodes];
-		cliffs = new double[nodes];
-		layerShift = new double[nodes];
 		floor = new double[nodes];
+	}
+
+	/** Steepest slope a node holds where its surface stands at a height. */
+	double steepest(final int node, final double height) {
+		return hold[node] * rocks.at(node, height).steepest();
 	}
 }
