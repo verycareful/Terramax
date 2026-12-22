@@ -37,10 +37,10 @@ public final class CarvedHeight implements HeightField {
 	 *
 	 * <p>Measured against this world rather than assumed: the largest trunk found
 	 * carries about 0.6 in the units accumulation produces, so a reference of 1.0 puts
-	 * the biggest rivers near the top of the curve and leaves creeks, three orders of
-	 * magnitude below, with essentially none. That spread is the point. One expression
-	 * then produces a broad flat floodplain on a trunk and a V-notch on a creek, with
-	 * discharge as the only thing that differs between them.
+	 * the biggest rivers near the top of the curve and leaves the smallest streams, three
+	 * orders of magnitude below, with essentially none. That spread is the point. One
+	 * expression then produces a broad flat floodplain on a trunk and a V-notch on a small
+	 * stream, with discharge as the only thing that differs between them.
 	 */
 	private static final double FLOODPLAIN_REFERENCE_DISCHARGE = 1.0;
 
@@ -123,7 +123,7 @@ public final class CarvedHeight implements HeightField {
 	@Override
 	public double heightAt(final double worldX, final double worldZ) {
 		return carve(worldX, worldZ, uplift.heightAt(worldX, worldZ),
-				drainage.sample(worldX, worldZ, false));
+				drainage.sample(worldX, worldZ));
 	}
 
 	/** Lowers the uplift budget to the valley its rivers cut, and roughens the result. */
@@ -165,7 +165,7 @@ public final class CarvedHeight implements HeightField {
 	 *
 	 * <p>The floodplain is a flat zone at the bottom whose width scales with discharge.
 	 * It is one term and it does two jobs, because the only difference between a
-	 * trunk's broad flat valley floor and a creek's V-notch is how much water passes
+	 * trunk's broad flat valley floor and a small stream's V-notch is how much water passes
 	 * through.
 	 */
 	private double hillslope(final double position, final double discharge) {

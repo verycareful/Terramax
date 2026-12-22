@@ -3,7 +3,7 @@ package com.fury.terramax.sim.probe;
 import com.fury.terramax.sim.TerrainModel;
 
 /**
- * Time to build one chunk's surface, single threaded.
+ * Time to describe every column of one chunk, single threaded.
  *
  * <p><b>Read the caveat before quoting a number from this.</b> Chunk timings swing
  * further between runs than between builds. The same build read 14.84, 11.43 and 11.49
@@ -15,15 +15,20 @@ import com.fury.terramax.sim.TerrainModel;
  * command line uses it, because one reading is not a measurement and seeing the spread
  * is the only honest way to read the middle of it.
  *
- * <p>There is a second reason a single reading lies, independent of the machine. A
- * column may trigger a basin solve, which is a priority flood over a province lattice
- * and orders of magnitude dearer than a column. Basins are cached by outlet, so the
- * figure partly measures how many solves landed inside the timed window rather than in
- * the warmup, and that shifts whenever terrain shape shifts.
+ * <p>Timed over ground that is already solved. The first column in a new area waits for
+ * climate, basins and erosion windows, which is reported on its own line: it is paid once
+ * for millions of columns.
  */
 public final class ChunkCostProbe implements Probe {
-	private static final int WARMUP_COLUMNS = 20_000;
-	private static final int BENCH_CHUNKS = 400;
+	/**
+	 * Corners of the squares measured: a collision range, which has margins in reach, and
+	 * a plate interior, which searches further before it finds none. Each lies inside one
+	 * group of four windows.
+	 */
+	private static final double[][] ORIGINS = {{34_900.0, 57_500.0}, {-348_100.0, 75_900.0}};
+
+	private static final int SQUARE_CHUNKS = 10;
+	private static final int BENCH_CHUNKS = 2 * SQUARE_CHUNKS * SQUARE_CHUNKS;
 	private static final double CHUNK_BUDGET_MS = 5.0;
 
 	/** Chunk edge in blocks. */
@@ -46,6 +51,8 @@ public final class ChunkCostProbe implements Probe {
 
 		ProbeResult.Builder out = ProbeResult.titled("");
 
+		prepare(world, out);
+
 		for (int pass = 0; pass < passes; pass++) {
 			measure(world, out);
 		}
@@ -53,39 +60,29 @@ public final class ChunkCostProbe implements Probe {
 		return out.build();
 	}
 
-	/**
-	 * One timed pass.
-	 *
-	 * <p>Sampled away from the origin so it does not accidentally measure only plate
-	 * interior, which is the cheap case: interiors exhaust the candidate search without
-	 * finding a differing plate, margins usually stop early.
-	 */
-	private void measure(final TerrainModel.Snapshot world, final ProbeResult.Builder out) {
-		double[] origins = {0.0, 120_000.0, -348_600.0, 75_600.0};
-
-		// Warm up first. The first few thousand calls run interpreted, and reporting
-		// those as the cost would overstate it several times over.
-		for (int i = 0; i < WARMUP_COLUMNS; i++) {
-			world.terrain().heightAt(i * 7.0, i * 13.0);
-		}
-
+	/** Solves the ground under every square, and lets the compiler finish with the path. */
+	private static void prepare(final TerrainModel.Snapshot world, final ProbeResult.Builder out) {
 		long start = System.nanoTime();
-		int columns = 0;
 
 		for (int chunk = 0; chunk < BENCH_CHUNKS; chunk++) {
-			double baseX = origins[chunk % 2 * 2] + (chunk / 2) * (double) CHUNK;
-			double baseZ = origins[chunk % 2 * 2 + 1] + (chunk / 2) * (double) CHUNK;
+			buildChunk(world, chunk);
+		}
 
-			for (int cz = 0; cz < CHUNK; cz++) {
-				for (int cx = 0; cx < CHUNK; cx++) {
-					world.terrain().heightAt(baseX + cx, baseZ + cz);
-					columns++;
-				}
-			}
+		out.blank();
+		out.row("Solving the ground under %d squares, and warming up: %.1f s",
+				ORIGINS.length, (System.nanoTime() - start) / 1e9);
+	}
+
+	private static void measure(final TerrainModel.Snapshot world, final ProbeResult.Builder out) {
+		long start = System.nanoTime();
+
+		for (int chunk = 0; chunk < BENCH_CHUNKS; chunk++) {
+			buildChunk(world, chunk);
 		}
 
 		double elapsedMs = (System.nanoTime() - start) / 1_000_000.0;
 		double perChunk = elapsedMs / BENCH_CHUNKS;
+		int columns = BENCH_CHUNKS * CHUNK * CHUNK;
 
 		out.blank();
 		out.row("Generation cost, single-threaded:");
@@ -98,6 +95,20 @@ public final class ChunkCostProbe implements Probe {
 		// region across the whole worker pool.
 		if (perChunk > CHUNK_BUDGET_MS) {
 			out.row("  *** OVER BUDGET: %.2f ms against a %.0f ms target", perChunk, CHUNK_BUDGET_MS);
+		}
+	}
+
+	/** Asks for every column of a chunk in full, as the game does. */
+	private static void buildChunk(final TerrainModel.Snapshot world, final int chunk) {
+		double[] origin = ORIGINS[chunk % ORIGINS.length];
+		int place = chunk / ORIGINS.length;
+		double baseX = origin[0] + place % SQUARE_CHUNKS * (double) CHUNK;
+		double baseZ = origin[1] + place / SQUARE_CHUNKS * (double) CHUNK;
+
+		for (int cz = 0; cz < CHUNK; cz++) {
+			for (int cx = 0; cx < CHUNK; cx++) {
+				world.terrain().columnAt(baseX + cx, baseZ + cz);
+			}
 		}
 	}
 }

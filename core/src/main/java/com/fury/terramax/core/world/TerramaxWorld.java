@@ -5,6 +5,7 @@ import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.WindField;
 import com.fury.terramax.core.erosion.ErodedGround;
+import com.fury.terramax.core.erosion.ErosionSettings;
 import com.fury.terramax.core.erosion.WindowSolver;
 import com.fury.terramax.core.fluvial.BasinIndex;
 import com.fury.terramax.core.fluvial.DrainageMap;
@@ -25,13 +26,17 @@ import com.fury.terramax.core.terrain.UpliftHeight;
  * <p>Immutable, and safe to share between threads.
  *
  * @param gatingMoisture the coarse moisture lattice that regions and rivers read
+ * @param terrain        the finished surface
+ * @param roughTerrain   the same ground eroded on the coarsest grid alone. For searches over
+ *                       wide areas: it can be tens of blocks off, so check what it finds
  */
 public record TerramaxWorld(
 		long seed, WorldSettings settings,
 		PlateMap plates, TectonicHeight tectonic,
 		TemperatureField temperature, WindField wind, MoistureField gatingMoisture,
 		RegionMap regions, UpliftHeight uplift,
-		BasinIndex basins, DrainageMap drainage, TerrainHeight terrain) {
+		BasinIndex basins, DrainageMap drainage,
+		TerrainHeight terrain, TerrainHeight roughTerrain) {
 
 	/**
 	 * Rain at or below which the ground counts as fully arid.
@@ -81,22 +86,24 @@ public record TerramaxWorld(
 		// drag in the whole moisture field at province scale.
 		BasinIndex basins = new BasinIndex(tectonic, settings.drainage());
 
-		// Tiers 2 and 3, which route the full uplift surface, where a plateau does
-		// redirect a river.
-		DrainageMap drainage = new DrainageMap(seed, uplift, gating, basins, settings.drainage());
+		// Tier 2, which routes the full uplift surface, where a plateau does redirect a
+		// river.
+		DrainageMap drainage = new DrainageMap(uplift, gating, basins, settings.drainage());
 
 		// Erosion wears the two sides of a range differently, so it reads rain on the ordinary
 		// lattice: the gating one is too coarse to tell them apart.
 		MoistureField rain = new MoistureField(
 				settings.climate(), moisture, temperature, wind, tectonic,
 				settings.plates().seaLevel());
-		ErodedGround ground = new ErodedGround(
-				new WindowSolver(seed, uplift, drainage, rain, settings.erosion()),
-				settings.erosion().window());
+		ErosionSettings erosion = settings.erosion();
+		WindowSolver solver = new WindowSolver(seed, uplift, drainage, rain, erosion);
 
 		return new TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,
 				uplift, basins, drainage,
-				new TerrainHeight(uplift, drainage, ground));
+				new TerrainHeight(uplift, drainage,
+						new ErodedGround(solver::solve, erosion.window())),
+				new TerrainHeight(uplift, drainage,
+						new ErodedGround(solver::solveRoughly, erosion.rough())));
 	}
 }

@@ -29,7 +29,6 @@ public final class DrainageMap {
 	private final MoistureField moisture;
 	private final BasinIndex basins;
 	private final DrainageSettings settings;
-	private final CreekTrees creeks;
 
 	/**
 	 * Basin solves, guarded so only one thread builds any given basin.
@@ -64,17 +63,12 @@ public final class DrainageMap {
 	private final ThreadLocal<long[]> reach = ThreadLocal.withInitial(() -> new long[9]);
 
 	public DrainageMap(
-			final long seed, final HeightField uplift, final MoistureField moisture,
+			final HeightField uplift, final MoistureField moisture,
 			final BasinIndex basins, final DrainageSettings settings) {
 		this.uplift = uplift;
 		this.moisture = moisture;
 		this.basins = basins;
 		this.settings = settings;
-		this.creeks = new CreekTrees(seed, uplift, settings);
-	}
-
-	public CreekTrees creeks() {
-		return creeks;
 	}
 
 	public DrainageSettings settings() {
@@ -138,40 +132,13 @@ public final class DrainageMap {
 		}
 	}
 
-	/**
-	 * Everything the carve needs to know about drainage at one column.
-	 *
-	 * <p>Both tiers feed one search rather than being merged afterwards. That matters
-	 * for the divide: standing between a trunk and one of its own creeks, the two
-	 * nearest streams come from different tiers, and searching them separately would
-	 * never see that pair.
-	 */
+	/** Everything the terrain needs to know about drainage at one column. */
 	public DrainageSample sample(final double worldX, final double worldZ) {
-		return sample(worldX, worldZ, true);
-	}
-
-	/**
-	 * The same lookup, with tier 3 optionally left out.
-	 *
-	 * <p><b>A viewing concern, not a world one.</b> The game always asks for creeks; this
-	 * exists so the simulator does not have to build them for a picture that cannot show
-	 * them. At continental scale a pixel is 820 blocks and a creek is a few blocks wide,
-	 * so every creek in view is sub-pixel, and building them cost seven minutes for one
-	 * render that displayed none of them.
-	 *
-	 * <p>Same reasoning as {@code MoistureScale.forResolution}, which already solves
-	 * moisture no finer than the screen can show. Both cases are the renderer choosing
-	 * a resolution, never the world changing what it contains.
-	 */
-	public DrainageSample sample(
-			final double worldX, final double worldZ, final boolean withCreeks) {
 		BasinNetwork network = networkAt(worldX, worldZ);
 		BasinNetwork.Nearest nearest = scratch.get();
 
 		nearest.reset();
-		nearest.fallbackHalfSpacing(withCreeks
-				? settings.creekSpacingBlocks() * 0.5
-				: settings.channelSpacingTargetBlocks() * 0.5);
+		nearest.fallbackHalfSpacing(settings.channelSpacingTargetBlocks() * 0.5);
 
 		long[] basinsInReach = reach.get();
 		int found = gatherReach(worldX, worldZ, network.outletKey(), basinsInReach);
@@ -182,11 +149,6 @@ public final class DrainageMap {
 					: network(basinsInReach[i]);
 
 			other.offerNear(worldX, worldZ, nearest);
-
-			if (withCreeks) {
-				creeks.mergeNear(worldX, worldZ, other,
-						settings.creekSpacingBlocks() * 0.5, nearest);
-			}
 		}
 
 		if (!nearest.found()) {
@@ -267,35 +229,15 @@ public final class DrainageMap {
 	}
 
 	/**
-	 * Blocks per pixel below which creeks are worth building.
+	 * Above this many blocks per pixel, the valley a channel cuts cannot be drawn.
 	 *
-	 * <p>A tenth of the creek spacing, not half of it. Half put the threshold at 1,000
-	 * blocks per pixel and a continental view is 820, so it passed and built every creek
-	 * in view to draw none of them. Individual creeks only resolve when a pixel is small
-	 * against the distance between them, and a creek channel is a few blocks wide
-	 * regardless.
-	 */
-	public double creekVisibleBelowBlocks() {
-		return settings.creekSpacingBlocks() * 0.1;
-	}
-
-	/**
-	 * Above this many blocks per pixel, the tier 2 carve cannot be drawn either.
+	 * <p>A view wider than that would still solve every basin it passes over, which means
+	 * running a priority flood per basin to produce a carve no pixel can resolve. At 840,000
+	 * blocks across 96 pixels the carved surface took 88.9 seconds, against 11.5 for a layer
+	 * that asks for no drainage.
 	 *
-	 * <p>The companion to {@link #creekVisibleBelowBlocks}, and the rung that was
-	 * missing. Creeks stop being drawable once a pixel is wider than a creek; channels
-	 * stop being drawable once a pixel is wider than the valley a channel cuts. Between
-	 * those two thresholds a render still solves every basin it passes over, which
-	 * means running a priority flood per basin to produce a carve no pixel can resolve.
-	 *
-	 * <p><b>Measured, and it is not a small effect.</b> At 840,000 blocks across 96
-	 * pixels, one pixel covers 8,750 blocks. The same window took 88.9 seconds for the
-	 * carved surface against 11.5 for a layer that asks for no drainage at all, so the
-	 * invisible carve was 87 percent of the work. Sample count was identical.
-	 *
-	 * <p>Same tenth-of-a-spacing rule the creek threshold uses, applied to channel
-	 * spacing. A channel's valley is wider than the channel, so this is conservative:
-	 * the carve is already hard to see well before it is dropped.
+	 * <p>A tenth of the channel spacing. A channel's valley is wider than the channel, so
+	 * this is conservative: the carve is already hard to see well before it is dropped.
 	 */
 	public double channelVisibleBelowBlocks() {
 		return settings.channelSpacingTargetBlocks() * 0.1;

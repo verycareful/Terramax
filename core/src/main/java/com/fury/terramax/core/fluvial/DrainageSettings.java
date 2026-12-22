@@ -3,7 +3,7 @@ package com.fury.terramax.core.fluvial;
 /**
  * Tuning for the drainage subsystem.
  *
- * <p>Three groups, matching the three tiers, plus the carve and the query.
+ * <p>Two groups, matching the two tiers, plus the carve and the query.
  *
  * <p><b>{@code provinceMarginBlocks} is the assumption the whole design rests on.</b>
  * Basins are keyed by outlet cell rather than by tile, which is what makes them
@@ -49,26 +49,6 @@ package com.fury.terramax.core.fluvial;
  * incision, and those are the basins the design is after: Caspian, Tarim, Great Basin,
  * Lake Eyre.
  *
- * <p><b>{@code bifurcationRatio} is children attempted, not the ratio that results.</b>
- * A creek stops where it meets the uplift budget, and a branch spawned further up a
- * hillside has less room left to climb, so deeper branches die more often than shallow
- * ones. Attempting Horton's 4 therefore measured 1.88 on the network that survived.
- * Attempting 8 measures 3.85, which is Horton's number where it is actually observable:
- * on the ground.
- *
- * <p><b>{@code gradientScale} depends on how much headroom a creek starts with, and
- * that changed.</b> A creek climbs at this rate and terminates where it meets the uplift
- * budget. While channel beds were read off the uplift surface a creek began level with
- * the ground, so anything steeper than the broad hillslope gradient of about 0.017
- * killed it at its first step, and 0.06 produced almost no creek length at all.
- *
- * <p>With channels incising, a creek now starts below the ground and has room to climb.
- * Re-swept on that footing, 0.06 gives 1,590 blocks of channel spacing where 0.010 gives
- * 814, far denser than intended. 0.06 is also the more realistic figure on its own
- * terms: six percent is an ordinary headwater stream gradient, and the 0.017 measured
- * earlier was the uplift surface averaged over 1,000 blocks, which is a landscape-scale
- * number rather than the slope beside a creek.
- *
  * <p><b>{@code channelGradientScale} is what makes rivers cut.</b> Channel beds are not
  * read off the uplift surface. They are integrated upstream from each outlet by adding
  * the slope-area relation at every step, and the bed is then the lower of that profile
@@ -86,8 +66,8 @@ package com.fury.terramax.core.fluvial;
  * large and the profile meets the ground a short way upstream, so only coasts incise.
  * Too small and it stays near sea level far inland, giving canyons everywhere.
  *
- * <p>Five values here have no defensible starting guess and are found in the simulator
- * against the drainage statistics: {@code gradientScale},
+ * <p>Four values here have no defensible starting guess and are found in the simulator
+ * against the drainage statistics:
  * {@code floodplainWidthFactor}, {@code hillslopeExponent},
  * {@code detailFloorFraction} and {@code evaporationFactor}. The numbers below are a
  * place to begin measuring from, not claims about what is right.
@@ -98,16 +78,8 @@ package com.fury.terramax.core.fluvial;
  * @param basinLatticeBlocks         tier 2 node spacing
  * @param baseLevelY                 elevation rivers grade to, the low glacial stand
  * @param channelSpacingTargetBlocks tier 2 channel density, set by quantile not constant
- * @param creekSpacingBlocks         tier 3 target spacing between headwater creeks
- * @param creekLevels                tier 3 recursion depth
- * @param bifurcationRatio           children <i>attempted</i> per tier 3 branch; see the note above
- * @param lengthRatio                how much shorter each tier 3 level is; Horton's is near 2
- * @param junctionAngleMinDegrees    narrowest tributary junction, facing upstream
- * @param junctionAngleMaxDegrees    widest tributary junction
- * @param hackExponent               exponent in Hack's law, length against area
  * @param slopeAreaExponent          exponent in the slope-area relation; makes headwaters steep
- * @param gradientScale              constant in the slope-area relation for tier 3 creeks
- * @param channelGradientScale       the same constant for tier 2 channels; sets how deeply rivers incise
+ * @param channelGradientScale       constant in the slope-area relation for channels; sets how deeply rivers incise
  * @param floodplainWidthFactor      how far a floodplain reaches toward the divide, per unit discharge
  * @param hillslopeExponent          skew on the channel-to-divide profile; 1.0 is pure smoothstep
  * @param detailFloorFraction        detail amplitude at a channel, as a share of its amplitude at a divide
@@ -115,7 +87,6 @@ package com.fury.terramax.core.fluvial;
  * @param closedBasinMinDepthBlocks  sill depth below which a depression is incised through, not closed
  * @param bucketSizeBlocks           spatial index cell for the nearest-channel search
  * @param basinCacheLimit            tier 2 solves held resident; sized for wide renders, not for play
- * @param creekCacheLimit            tier 3 patches held resident
  */
 public record DrainageSettings(
 		double provinceLatticeBlocks,
@@ -124,15 +95,7 @@ public record DrainageSettings(
 		double basinLatticeBlocks,
 		double baseLevelY,
 		double channelSpacingTargetBlocks,
-		double creekSpacingBlocks,
-		int creekLevels,
-		double bifurcationRatio,
-		double lengthRatio,
-		double junctionAngleMinDegrees,
-		double junctionAngleMaxDegrees,
-		double hackExponent,
 		double slopeAreaExponent,
-		double gradientScale,
 		double channelGradientScale,
 		double floodplainWidthFactor,
 		double hillslopeExponent,
@@ -140,8 +103,7 @@ public record DrainageSettings(
 		double evaporationFactor,
 		double closedBasinMinDepthBlocks,
 		double bucketSizeBlocks,
-		int basinCacheLimit,
-		int creekCacheLimit) {
+		int basinCacheLimit) {
 
 	public DrainageSettings {
 		if (provinceMarginBlocks < provinceTileBlocks * 0.25) {
@@ -163,15 +125,7 @@ public record DrainageSettings(
 				1_000.0,      // basinLatticeBlocks
 				-35.0,        // baseLevelY
 				6_000.0,      // channelSpacingTargetBlocks
-				2_000.0,      // creekSpacingBlocks
-				3,            // creekLevels
-				8.0,          // bifurcationRatio
-				2.0,          // lengthRatio
-				45.0,         // junctionAngleMinDegrees
-				75.0,         // junctionAngleMaxDegrees
-				0.57,         // hackExponent
 				0.5,          // slopeAreaExponent
-				0.060,        // gradientScale
 				0.0005,       // channelGradientScale
 				0.35,         // floodplainWidthFactor
 				1.0,          // hillslopeExponent
@@ -179,49 +133,30 @@ public record DrainageSettings(
 				1.0,          // evaporationFactor
 				75.0,         // closedBasinMinDepthBlocks
 				2_000.0,      // bucketSizeBlocks
-				1_024,        // basinCacheLimit
-				4_096);       // creekCacheLimit
+				1_024);       // basinCacheLimit
 	}
 
 	/**
-	 * A copy with one value changed, so a sweep does not have to restate the other
-	 * twenty-two. Restating them is how a swept constant quietly ends up applied to the
+	 * A copy with one value changed, so a sweep does not have to restate the
+	 * others. Restating them is how a swept constant quietly ends up applied to the
 	 * wrong field.
 	 */
 	public DrainageSettings withChannelGradient(final double scale) {
 		return new DrainageSettings(
 				provinceLatticeBlocks, provinceTileBlocks, provinceMarginBlocks,
 				basinLatticeBlocks, baseLevelY, channelSpacingTargetBlocks,
-				creekSpacingBlocks, creekLevels, bifurcationRatio, lengthRatio,
-				junctionAngleMinDegrees, junctionAngleMaxDegrees, hackExponent,
-				slopeAreaExponent, gradientScale, scale, floodplainWidthFactor,
+				slopeAreaExponent, scale, floodplainWidthFactor,
 				hillslopeExponent, detailFloorFraction, evaporationFactor,
-				closedBasinMinDepthBlocks, bucketSizeBlocks, basinCacheLimit,
-				creekCacheLimit);
-	}
-
-	public DrainageSettings withCreekGradient(final double scale) {
-		return new DrainageSettings(
-				provinceLatticeBlocks, provinceTileBlocks, provinceMarginBlocks,
-				basinLatticeBlocks, baseLevelY, channelSpacingTargetBlocks,
-				creekSpacingBlocks, creekLevels, bifurcationRatio, lengthRatio,
-				junctionAngleMinDegrees, junctionAngleMaxDegrees, hackExponent,
-				slopeAreaExponent, scale, channelGradientScale, floodplainWidthFactor,
-				hillslopeExponent, detailFloorFraction, evaporationFactor,
-				closedBasinMinDepthBlocks, bucketSizeBlocks, basinCacheLimit,
-				creekCacheLimit);
+				closedBasinMinDepthBlocks, bucketSizeBlocks, basinCacheLimit);
 	}
 
 	public DrainageSettings withClosedBasinDepth(final double blocks) {
 		return new DrainageSettings(
 				provinceLatticeBlocks, provinceTileBlocks, provinceMarginBlocks,
 				basinLatticeBlocks, baseLevelY, channelSpacingTargetBlocks,
-				creekSpacingBlocks, creekLevels, bifurcationRatio, lengthRatio,
-				junctionAngleMinDegrees, junctionAngleMaxDegrees, hackExponent,
-				slopeAreaExponent, gradientScale, channelGradientScale,
-				floodplainWidthFactor, hillslopeExponent, detailFloorFraction,
-				evaporationFactor, blocks, bucketSizeBlocks, basinCacheLimit,
-				creekCacheLimit);
+				slopeAreaExponent, channelGradientScale, floodplainWidthFactor,
+				hillslopeExponent, detailFloorFraction, evaporationFactor,
+				blocks, bucketSizeBlocks, basinCacheLimit);
 	}
 
 	/** Province lattice cells across one tile plus both margins. */

@@ -3,6 +3,7 @@ package com.fury.terramax.core.terrain;
 import com.fury.terramax.core.erosion.ErodedGround;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
+import java.util.OptionalDouble;
 
 /**
  * The finished surface of a Terramax world, and the reasons for it.
@@ -30,11 +31,16 @@ public final class TerrainHeight implements HeightField {
 		return ground.heightAt(worldX, worldZ);
 	}
 
+	/** The height here if it can be read at once, or empty where it is yet to be solved. */
+	public OptionalDouble heightIfSolved(final double worldX, final double worldZ) {
+		return ground.heightIfSolved(worldX, worldZ);
+	}
+
 	/** The height here with everything that explains it. */
 	public TerrainColumn columnAt(final double worldX, final double worldZ) {
 		MarginWeights margins = new MarginWeights();
 		UpliftHeight.Sample built = uplift.sample(worldX, worldZ, margins);
-		DrainageSample drain = drainage.sample(worldX, worldZ, false);
+		DrainageSample drain = drainage.sample(worldX, worldZ);
 		double surface = heightAt(worldX, worldZ);
 
 		return new TerrainColumn(surface, waterLevel(surface, drain), built, margins);
@@ -42,7 +48,8 @@ public final class TerrainHeight implements HeightField {
 
 	/** A lake where the drainage left one, the sea where the ground is below it. */
 	private double waterLevel(final double surface, final DrainageSample drain) {
-		if (drain.underLake(surface)) {
+		// A lake lower than the sea is part of the sea.
+		if (drain.underLake(surface) && drain.lakeSurface() > uplift.seaLevel()) {
 			return drain.lakeSurface();
 		}
 

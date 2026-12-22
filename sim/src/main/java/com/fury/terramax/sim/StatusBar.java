@@ -3,6 +3,7 @@ package com.fury.terramax.sim;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
+import java.util.OptionalDouble;
 
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -57,14 +58,16 @@ public final class StatusBar extends JPanel {
 	/**
 	 * Reports what sits under the cursor.
 	 *
-	 * <p>Evaluates the terrain once per mouse move. That is one height lookup at
-	 * roughly mouse-event rate, which is negligible beside a render, and it is the
-	 * whole reason the bar is useful rather than decorative.
+	 * <p>Evaluates the terrain once per mouse move, on the window's own thread. The height
+	 * is the finished one where erosion is already solved. Elsewhere it is the ground
+	 * before erosion, marked with a tilde.
 	 */
 	public void showPoint(final TerrainModel.Snapshot world, final double worldX, final double worldZ) {
 		var plate = world.plates().sample(worldX, worldZ);
 		var region = world.regions().sample(worldX, worldZ, plate.crust().crustType()).region();
-		double height = world.terrain().heightAt(worldX, worldZ);
+		// Never waits for erosion, which would freeze the window for seconds.
+		OptionalDouble finished = world.terrain().heightIfSolved(worldX, worldZ);
+		double height = finished.orElseGet(() -> world.coarse().heightAt(worldX, worldZ));
 
 		// The canonical lattice, not the render's coarsened one, so the readout is
 		// the number the game would produce rather than the number the picture shows.
@@ -75,9 +78,9 @@ public final class StatusBar extends JPanel {
 		double anomaly = surface.airAnomaly(worldX, worldZ);
 
 		cursor.setText(String.format(
-				"x %,.0f   z %,.0f   y %,.0f   %.1f C%s   lat %.2f   rain %.2f   rh %.0f%%"
+				"x %,.0f   z %,.0f   y %s%,.0f   %.1f C%s   lat %.2f   rain %.2f   rh %.0f%%"
 						+ "   %s   %s   plate %d,%d",
-				worldX, worldZ, height, celsius,
+				worldX, worldZ, finished.isPresent() ? "" : "~", height, celsius,
 				Math.abs(anomaly) < 0.5 ? "" : String.format(" (%+.1f foehn)", anomaly),
 				world.temperature().latitude(worldZ),
 				air.precipitation(), air.humidity() * 100,
@@ -93,28 +96,19 @@ public final class StatusBar extends JPanel {
 	 * ladder means most frames on screen are intermediate, and "3 of 5" tells you the
 	 * picture is still coming where "draft" only tells you it is not the final one.
 	 *
-	 * <p>Also says <b>which surface</b> is on screen. The renderer drops creeks once a
-	 * pixel is wider than a creek, and drops the river carve entirely once a pixel is
+	 * <p>Also says <b>which surface</b> is on screen. The renderer drops erosion once a
+	 * pixel is wider than its grid, and drops the river carve entirely once a pixel is
 	 * wider than the valley a river cuts. Both are correct and both are invisible, and
 	 * a substitution nobody can see is how a render ends up lying about what it shows.
 	 * It matters more here than it looks: the ladder can cross a threshold partway up,
-	 * so a picture can gain rivers as it sharpens rather than merely getting crisper.
+	 * so a picture can gain valleys as it sharpens rather than merely getting crisper.
 	 */
 	public void showRender(
 			final TerrainModel.Snapshot world, final MapView view,
 			final long elapsedMs, final int level, final int levels) {
 		render.setText(String.format("%,.0f blocks   %,.2f blocks/px   level %d of %d   %d ms   %s",
 				view.spanBlocks(), view.blocksPerPixel(), level, levels, elapsedMs,
-				surfaceName(world, view.blocksPerPixel())));
-	}
-
-	private static String surfaceName(
-			final TerrainModel.Snapshot world, final double blocksPerPixel) {
-		if (blocksPerPixel <= world.drainage().creekVisibleBelowBlocks()) {
-			return "rivers and creeks";
-		}
-
-		return world.carveVisibleAt(blocksPerPixel) ? "rivers, no creeks" : "uncarved, no rivers";
+				world.surfaceName(view.blocksPerPixel())));
 	}
 
 	private static final long serialVersionUID = 1L;

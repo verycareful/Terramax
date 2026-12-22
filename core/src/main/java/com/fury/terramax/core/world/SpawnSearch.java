@@ -72,14 +72,21 @@ public final class SpawnSearch {
 				double z = Math.rint(radius * Math.sin(angle));
 
 				if (!besideMountains(world.tectonic(), x, z)
-						|| !highGroundInView(world.tectonic(), x, z)) {
+						|| !highGroundInView(world.tectonic(), x, z)
+						// Erosion raises no land where the uplift makes none.
+						|| world.uplift().heightAt(x, z) <= world.tectonic().seaLevel()) {
+					continue;
+				}
+
+				// The rough ground settles most candidates. The finished ground, which is far
+				// slower to solve, is asked only about a place that already looks right.
+				if (!isDryLand(world, world.roughTerrain().columnAt(x, z))) {
 					continue;
 				}
 
 				TerrainColumn column = world.terrain().columnAt(x, z);
 
-				if (column.isDry()
-						&& column.surface() >= world.tectonic().seaLevel() + MIN_ABOVE_SEA) {
+				if (isDryLand(world, column)) {
 					return Optional.of(new Spawn(x, z, Math.hypot(x, z), column));
 				}
 			}
@@ -110,6 +117,11 @@ public final class SpawnSearch {
 		}
 
 		return false;
+	}
+
+	private static boolean isDryLand(final TerramaxWorld world, final TerrainColumn column) {
+		return column.isDry()
+				&& column.surface() >= world.tectonic().seaLevel() + MIN_ABOVE_SEA;
 	}
 
 	/** Combined weight of every mountain-building margin. */

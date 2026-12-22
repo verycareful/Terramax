@@ -17,14 +17,14 @@ import java.util.stream.IntStream;
  * <p>The dimension's floor and ceiling are fixed when a world is made, so what they must
  * hold has to be measured rather than guessed.
  *
- * <p>Sweeps the uplift surface, which needs no river solve. Rivers only lower it, and
- * only on land, and detail adds at most its own amplitude, so the finished surface stays
- * inside these extremes give or take that amplitude. A grid steps over the very top of a peak, so the most extreme columns
- * of each world are then climbed to the nearest summit or trench floor, and the finished
- * surface is read there.
+ * <p>Sweeps the uplift surface, which needs no erosion. A grid steps over the very top of a
+ * peak, so the most extreme columns of each world are then climbed to the nearest summit or
+ * trench floor. The sea floor is not eroded, so the lowest uplift is the lowest ground.
+ * Erosion does move and raise summits, so the finished ground is searched around the
+ * highest one, which takes minutes a world.
  *
  * <p>It samples: an extreme between grid columns whose neighbourhood was not among those
- * climbed is missed.
+ * climbed is missed, and so is a finished summit that stands higher over a lower uplift.
  */
 public final class ExtremesProbe implements Probe {
 	private static final int DEFAULT_WORLDS = 8;
@@ -33,6 +33,11 @@ public final class ExtremesProbe implements Probe {
 
 	/** Extreme columns climbed from, at each end of each world. */
 	private static final int CLIMBS = 24;
+
+	/** How far around the highest uplift to look for the highest finished ground. */
+	private static final int SUMMIT_REACH = 512;
+
+	private static final int SUMMIT_STEP = 4;
 
 	private static final String ALL = "all";
 
@@ -51,10 +56,6 @@ public final class ExtremesProbe implements Probe {
 	private record Column(double x, double z, double height) {
 	}
 
-	/** One end of one world: the summit or floor the climb reached. */
-	private record Extreme(long seed, Column uplift, double finished) {
-	}
-
 	@Override
 	public ProbeResult run(final TerrainModel model, final ProbeContext context) {
 		int worlds = context.has(0) ? context.intArg(0) : DEFAULT_WORLDS;
@@ -68,18 +69,17 @@ public final class ExtremesProbe implements Probe {
 				worlds, model.seed(), (long) grid * grid, step));
 
 		out.row("  climbed from the %d most extreme columns at each end", CLIMBS);
-		out.row("  %6s %10s %10s   %-24s %10s %10s   %s",
-				"seed", "lowest", "finished", "at", "highest", "finished", "at");
+		out.row("  %6s %10s   %-24s %10s %10s   %s",
+				"seed", "lowest", "at", "highest", "finished", "at");
 
 		for (int i = 0; i < worlds; i++) {
 			TerramaxWorld world = TerramaxWorld.create(model.seed() + i, model.settings());
 			Sweep sweep = sweep(world.uplift(), view, grid, step);
-			Extreme low = climb(world, sweep.lowest, step, -1);
-			Extreme high = climb(world, sweep.highest, step, 1);
+			Column low = climb(world, sweep.lowest, step, -1);
+			Column high = climb(world, sweep.highest, step, 1);
 
-			out.row("  %6d %10.1f %10.1f   %-24s %10.1f %10.1f   %s", world.seed(),
-					low.uplift().height(), low.finished(), at(low),
-					high.uplift().height(), high.finished(), at(high));
+			out.row("  %6d %10.1f   %-24s %10.1f %10.1f   %s", world.seed(),
+					low.height(), at(low), high.height(), finishedSummit(world, high), at(high));
 			total.merge(sweep);
 		}
 
@@ -97,8 +97,8 @@ public final class ExtremesProbe implements Probe {
 		return out.blank().build();
 	}
 
-	private static String at(final Extreme extreme) {
-		return String.format("%.0f, %.0f", extreme.uplift().x(), extreme.uplift().z());
+	private static String at(final Column column) {
+		return String.format("%.0f, %.0f", column.x(), column.z());
 	}
 
 	private static Sweep sweep(
@@ -124,15 +124,24 @@ public final class ExtremesProbe implements Probe {
 	 *
 	 * @param sign 1 to climb, -1 to descend
 	 */
-	private static Extreme climb(
+	private static Column climb(
 			final TerramaxWorld world, final List<Column> starts, final double stride,
 			final int sign) {
-		Column best = starts.parallelStream()
+		return starts.parallelStream()
 				.map(start -> climbFrom(world.uplift(), start, stride, sign))
 				.max(Comparator.comparingDouble(column -> sign * column.height()))
 				.orElseThrow();
+	}
 
-		return new Extreme(world.seed(), best, world.terrain().heightAt(best.x(), best.z()));
+	/** Highest eroded ground around a summit of the uplift. */
+	private static double finishedSummit(final TerramaxWorld world, final Column summit) {
+		int steps = 2 * SUMMIT_REACH / SUMMIT_STEP;
+
+		return IntStream.rangeClosed(0, steps).parallel().mapToDouble(iz ->
+				IntStream.rangeClosed(0, steps).mapToDouble(ix -> world.terrain().heightAt(
+						summit.x() - SUMMIT_REACH + ix * SUMMIT_STEP,
+						summit.z() - SUMMIT_REACH + iz * SUMMIT_STEP)).max().orElseThrow())
+				.max().orElseThrow();
 	}
 
 	private static Column climbFrom(

@@ -12,8 +12,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
-import com.fury.terramax.core.terrain.HeightField;
-
 /**
  * The cross section, docked along the bottom rather than opening its own window.
  *
@@ -45,11 +43,11 @@ public final class SectionPanel extends JPanel {
 	/**
 	 * Plots a profile between two points, off the event thread.
 	 *
-	 * <p>A section across several plates is thousands of height evaluations, each now
-	 * costing three lattice lookups. Doing that inline would freeze the viewer.
+	 * <p>A long section is thousands of height evaluations, and a short one waits for
+	 * erosion to be solved. Either would freeze the viewer.
 	 */
 	public void plot(
-			final HeightField field,
+			final TerrainModel.Snapshot world,
 			final double startX, final double startZ,
 			final double endX, final double endZ) {
 		if (pending != null) {
@@ -63,12 +61,13 @@ public final class SectionPanel extends JPanel {
 		int width = Math.max(200, getWidth() - 16);
 		int height = Math.max(80, PANEL_HEIGHT - 40);
 
+		double length = Math.hypot(endX - startX, endZ - startZ);
+		double blocksPerPixel = length / width;
+
 		pending = new Thread(() -> {
 			BufferedImage image = CrossSectionPlotter.plot(
-					field, startX, startZ, endX, endZ,
+					world.terrainFor(blocksPerPixel), startX, startZ, endX, endZ,
 					WorldBounds.MIN_Y, WorldBounds.MAX_Y, WorldBounds.SEA_LEVEL, width, height);
-
-			double length = Math.hypot(endX - startX, endZ - startZ);
 
 			if (Thread.currentThread().isInterrupted()) {
 				return;
@@ -76,8 +75,9 @@ public final class SectionPanel extends JPanel {
 
 			SwingUtilities.invokeLater(() -> {
 				plot = image;
-				caption = String.format("%,.0f, %,.0f   to   %,.0f, %,.0f      %,.0f blocks",
-						startX, startZ, endX, endZ, length);
+				caption = String.format("%,.0f, %,.0f   to   %,.0f, %,.0f      %,.0f blocks   %s",
+						startX, startZ, endX, endZ, length,
+						world.erosionVisibleAt(blocksPerPixel) ? "eroded" : "not eroded");
 				repaint();
 			});
 		}, "terramax-section");

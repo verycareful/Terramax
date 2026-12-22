@@ -67,66 +67,66 @@ public final class TerrainModel {
 	 * <p>A render thread takes one of these and holds it. Without that, a settings
 	 * change mid-render would leave the plate map and the terrain disagreeing about
 	 * what world they are describing.
+	 *
+	 * @param erosionCell blocks between nodes of the finest erosion grid
 	 */
 	public record Snapshot(
 			PlateMap plates, RegionMap regions, TerrainHeight terrain,
 			TemperatureField temperature, WindField wind, MoistureScale moisture,
 			UpliftHeight uplift, BasinIndex basins, DrainageMap drainage,
-			long seedForCreeks, CarvedHeight coarseTerrain) {
+			CarvedHeight coarseTerrain, double erosionCell) {
 
 		/**
 		 * The surface at a resolution suited to the view.
 		 *
-		 * <p>Wide views get a surface without tier 3 creeks, because a creek is a few
-		 * blocks across and a continental pixel is 820, so none of them can be drawn.
-		 * Building them anyway cost seven minutes for one render.
-		 *
-		 * <p>Exactly what {@code MoistureScale.forResolution} does, and for the same
-		 * reason. The world does not change; the question asked of it does.
+		 * <p>Erosion is solved in windows that take seconds each, so only a view fine
+		 * enough to show its smallest grid cell asks for it. Such a view spans a few
+		 * windows; one pixel per hundred blocks would span thousands.
 		 */
 		public HeightField terrainFor(final double blocksPerPixel) {
-			return blocksPerPixel <= drainage.creekVisibleBelowBlocks() ? terrain : coarseTerrain;
+			return erosionVisibleAt(blocksPerPixel) ? terrain : coarseTerrain;
 		}
 
 		/**
 		 * The surface for a view that wants elevation rather than drainage.
 		 *
-		 * <p>Three rungs where {@link #terrainFor} has two, and the third is the one
-		 * that matters for a wide view. Creeks go once a pixel is wider than a creek.
-		 * Channels go once a pixel is wider than the valley a channel cuts, and what is
-		 * left is the uncarved uplift surface, which costs no basin solves at all.
-		 *
-		 * <p><b>The carve was 87 percent of a continental render's cost and none of its
-		 * content.</b> At 840,000 blocks across 96 pixels a pixel covers 8,750 blocks:
-		 * the same window took 88.9 seconds carved against 11.5 for a layer asking for
-		 * no drainage, at identical sample count. That work produced valleys far too
+		 * <p>Like {@link #terrainFor}, with a third rung for the widest views: once a pixel
+		 * is wider than the valley a channel cuts, what is left is the uncarved uplift
+		 * surface, which costs no basin solves at all. At 840,000 blocks across 96 pixels
+		 * the carved surface took 88.9 seconds against 11.5 without, for valleys far too
 		 * narrow to occupy a pixel.
 		 *
-		 * <p>Not for the drainage layers. Basins, discharge, lakes and incision are
-		 * about the carve, so they keep asking {@link #terrainFor} and keep paying for
-		 * it. A render of the basin map at continental scale is slow because that is
-		 * genuinely the question, which is the opposite of this case.
+		 * <p>Not for the drainage layers. Basins, discharge, lakes and incision are about
+		 * the carve, so they ask {@link #terrainFor} and pay for it at every scale.
 		 */
 		public HeightField surfaceFor(final double blocksPerPixel) {
-			if (blocksPerPixel <= drainage.creekVisibleBelowBlocks()) {
+			if (erosionVisibleAt(blocksPerPixel)) {
 				return terrain;
 			}
 
 			return blocksPerPixel <= drainage.channelVisibleBelowBlocks() ? coarseTerrain : uplift;
 		}
 
-		/** True where {@link #surfaceFor} would return ground no river has touched. */
-		public boolean carveVisibleAt(final double blocksPerPixel) {
-			return blocksPerPixel <= drainage.channelVisibleBelowBlocks();
+		/** True where {@link #terrainFor} returns the finished, eroded ground. */
+		public boolean erosionVisibleAt(final double blocksPerPixel) {
+			return blocksPerPixel <= erosionCell;
+		}
+
+		/** Names what {@link #surfaceFor} returns, so that a picture can say what it shows. */
+		public String surfaceName(final double blocksPerPixel) {
+			if (erosionVisibleAt(blocksPerPixel)) {
+				return "eroded";
+			}
+
+			return blocksPerPixel <= drainage.channelVisibleBelowBlocks()
+					? "rivers only, not eroded" : "uplift only, no rivers";
 		}
 
 		/**
-		 * The surface without tier 3 creeks.
+		 * The surface without erosion.
 		 *
-		 * <p>For anything that walks a wide area at coarse spacing: statistics grids,
-		 * feature searches, transects. Those step thousands of blocks between samples, so
-		 * a creek a few blocks wide cannot affect what they measure, but building every
-		 * creek they pass over dominates their cost.
+		 * <p>For anything that walks a wide area: statistics grids, feature searches,
+		 * transects. Each sample would otherwise wait for erosion windows of its own.
 		 */
 		public CarvedHeight coarse() {
 			return coarseTerrain;
@@ -208,7 +208,8 @@ public final class TerrainModel {
 		this.snapshot = new Snapshot(
 				world.plates(), world.regions(), world.terrain(),
 				world.temperature(), world.wind(), moisture,
-				world.uplift(), world.basins(), world.drainage(), seed,
-				new CarvedHeight(seed, world.uplift(), world.drainage(), terrainSettings));
+				world.uplift(), world.basins(), world.drainage(),
+				new CarvedHeight(seed, world.uplift(), world.drainage(), terrainSettings),
+				erosionSettings.fine().cell());
 	}
 }

@@ -521,7 +521,6 @@ public final class MapRenderer {
 		// there the carve is the content rather than an invisible detail.
 		HeightField surface = world.surfaceFor(view.blocksPerPixel());
 		HeightField field = world.terrainFor(view.blocksPerPixel());
-		boolean creeks = view.blocksPerPixel() <= world.drainage().creekVisibleBelowBlocks();
 		PlateMap plates = world.plates();
 		RegionMap regions = world.regions();
 		TemperatureField climate = world.temperature();
@@ -534,6 +533,10 @@ public final class MapRenderer {
 		// snowline sits higher on a sheltered lee than on the windward face opposite.
 		SurfaceClimate climateSurface = world.moisture().surfaceFor(view.blocksPerPixel());
 
+		if (world.erosionVisibleAt(view.blocksPerPixel()) && readsGround(layer)) {
+			solveErosion(world, view, cancelled);
+		}
+
 		return TileRenderer.render(view, (worldX, worldZ) -> switch (layer) {
 			case ELEVATION_MAGMA ->
 					magmaColour(surface.heightAt(worldX, worldZ), minY, maxY).getRGB();
@@ -544,10 +547,10 @@ public final class MapRenderer {
 			case REGION_TYPE -> regionTypeColour(plates, regions, worldX, worldZ);
 			case REGION_ID -> regionIdColour(plates, regions, worldX, worldZ);
 			case BASIN_ID -> basinIdColour(world.basins(), field, worldX, worldZ, seaLevel);
-			case DRAINAGE -> drainageColour(world, field, worldX, worldZ, minY, maxY, seaLevel, creeks);
-			case DISCHARGE -> dischargeColour(world, field, worldX, worldZ, seaLevel, creeks);
-			case HILLSLOPE -> hillslopeColour(world, field, worldX, worldZ, seaLevel, creeks);
-			case LAKES -> lakeColour(world, field, worldX, worldZ, minY, maxY, seaLevel, creeks);
+			case DRAINAGE -> drainageColour(world, field, worldX, worldZ, minY, maxY, seaLevel);
+			case DISCHARGE -> dischargeColour(world, field, worldX, worldZ, seaLevel);
+			case HILLSLOPE -> hillslopeColour(world, field, worldX, worldZ, seaLevel);
+			case LAKES -> lakeColour(world, field, worldX, worldZ, minY, maxY, seaLevel);
 			case INCISION -> incisionColour(world, field, worldX, worldZ, seaLevel);
 			case TEMPERATURE -> temperatureColour(surface, climateSurface, worldX, worldZ);
 			case LIFE_ZONE -> lifeZoneColour(surface, climateSurface, worldX, worldZ, seaLevel);
@@ -556,6 +559,38 @@ public final class MapRenderer {
 			case HUMIDITY -> humidityColour(moisture, worldX, worldZ);
 			case FOEHN_WARMING -> foehnColour(moisture, worldX, worldZ);
 		}, listener, cancelled);
+	}
+
+	private static boolean readsGround(final TerrainLayer layer) {
+		return switch (layer) {
+			case REGION_TYPE, REGION_ID, WIND, PRECIPITATION, HUMIDITY, FOEHN_WARMING -> false;
+			default -> true;
+		};
+	}
+
+	/**
+	 * Solves the erosion under a view, a few windows at a time.
+	 *
+	 * <p>The tiles would ask for all of them at once, and an abandoned view would then hold
+	 * up the next one until every window it had asked for was done.
+	 */
+	private static void solveErosion(
+			final TerrainModel.Snapshot world, final MapView view,
+			final TileRenderer.Cancelled cancelled) {
+		int steps = (int) Math.ceil(view.spanBlocks() / EROSION_STEP_BLOCKS);
+		double step = view.spanBlocks() / steps;
+
+		for (int iz = 0; iz <= steps; iz++) {
+			for (int ix = 0; ix <= steps; ix++) {
+				if (cancelled.isCancelled()) {
+					return;
+				}
+
+				world.terrain().heightAt(
+						view.centreX() - view.spanBlocks() * 0.5 + ix * step,
+						view.centreZ() - view.spanBlocks() * 0.5 + iz * step);
+			}
+		}
 	}
 
 	private static int regionTypeColour(
@@ -581,17 +616,20 @@ public final class MapRenderer {
 		return Math.max(blocksPerPixel * 0.7, 60.0 * Math.pow(1.5, Math.max(0, order - 1)));
 	}
 
+	/** Blocks between the points asked about ahead of a render, well under a window's width. */
+	private static final double EROSION_STEP_BLOCKS = 1_024.0;
+
 	private static int drainageColour(
 			final TerrainModel.Snapshot world, final HeightField field,
 			final double worldX, final double worldZ,
-			final int minY, final int maxY, final int seaLevel, final boolean creeks) {
+			final int minY, final int maxY, final int seaLevel) {
 		double height = field.heightAt(worldX, worldZ);
 
 		if (height <= seaLevel) {
 			return OCEAN.getRGB();
 		}
 
-		var drain = world.drainage().sample(worldX, worldZ, creeks);
+		var drain = world.drainage().sample(worldX, worldZ);
 		double halfWidth = channelHalfWidth(drain.order(), 1.0);
 
 		if (drain.hasChannel() && drain.distance() <= halfWidth) {
@@ -609,12 +647,12 @@ public final class MapRenderer {
 
 	private static int dischargeColour(
 			final TerrainModel.Snapshot world, final HeightField field,
-			final double worldX, final double worldZ, final int seaLevel, final boolean creeks) {
+			final double worldX, final double worldZ, final int seaLevel) {
 		if (field.heightAt(worldX, worldZ) <= seaLevel) {
 			return OCEAN.getRGB();
 		}
 
-		var drain = world.drainage().sample(worldX, worldZ, creeks);
+		var drain = world.drainage().sample(worldX, worldZ);
 
 		if (!drain.hasChannel()) {
 			return Color.BLACK.getRGB();
@@ -629,12 +667,12 @@ public final class MapRenderer {
 
 	private static int hillslopeColour(
 			final TerrainModel.Snapshot world, final HeightField field,
-			final double worldX, final double worldZ, final int seaLevel, final boolean creeks) {
+			final double worldX, final double worldZ, final int seaLevel) {
 		if (field.heightAt(worldX, worldZ) <= seaLevel) {
 			return OCEAN.getRGB();
 		}
 
-		float t = (float) world.drainage().sample(worldX, worldZ, creeks).hillslope();
+		float t = (float) world.drainage().sample(worldX, worldZ).hillslope();
 
 		return new Color(t, t, t).getRGB();
 	}
@@ -668,7 +706,7 @@ public final class MapRenderer {
 	private static int lakeColour(
 			final TerrainModel.Snapshot world, final HeightField field,
 			final double worldX, final double worldZ,
-			final int minY, final int maxY, final int seaLevel, final boolean creeks) {
+			final int minY, final int maxY, final int seaLevel) {
 		double height = field.heightAt(worldX, worldZ);
 
 		if (height <= seaLevel) {
@@ -676,7 +714,7 @@ public final class MapRenderer {
 		}
 
 		var drainage = world.drainage();
-		double surface = drainage.sample(worldX, worldZ, creeks).lakeSurface();
+		double surface = drainage.sample(worldX, worldZ).lakeSurface();
 
 		if (surface > height) {
 			// Shaded by depth so a deep rift lake reads differently from a shallow pan.

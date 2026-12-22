@@ -12,10 +12,11 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
  *
  * @param away      distance to the nearest such river
  * @param bed       height of its bed
+ * @param lakes     lakes nearby, whose rims stay whole
  * @param halfWidth half the width of the bed
  * @param reach     width of the slope from the bed up to the solved ground
  */
-record DrownedMouths(Lattice away, Lattice bed, double halfWidth, double reach) {
+record DrownedMouths(Lattice away, Lattice bed, LakeGrid lakes, double halfWidth, double reach) {
 	double lower(final double height, final double x, final double z) {
 		double distance = away.at(x, z);
 
@@ -23,7 +24,8 @@ record DrownedMouths(Lattice away, Lattice bed, double halfWidth, double reach) 
 			return height;
 		}
 
-		return Math.min(height, lerp(bed.at(x, z), height,
-				smoothstep((distance - halfWidth) / reach)));
+		double lowered = lerp(bed.at(x, z), height, smoothstep((distance - halfWidth) / reach));
+
+		return Math.min(height, Math.max(lowered, lakes.lowestAt(x, z)));
 	}
 }

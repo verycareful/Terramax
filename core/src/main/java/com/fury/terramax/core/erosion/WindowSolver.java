@@ -21,7 +21,10 @@ public final class WindowSolver {
 	/** Height of the sea, where cutting stops. */
 	static final double SHORE = 0.0;
 
-	/** Finer than this the uplift has no shape of its own. */
+	/** Blocks between the nodes rivers are looked up at for the finished ground. */
+	private static final double RIVER_CELL = 16.0;
+
+	/** Finer than this the uplift has no shape of its own, nor does the way ground wears. */
 	private static final double UPLIFT_CELL = 32.0;
 	private static final double UPLIFT_BORDER = 128.0;
 
@@ -80,31 +83,67 @@ public final class WindowSolver {
 		ErosionSettings.Window window = settings.window();
 		double usable = window.spacing();
 		double fineHalf = usable + window.fineMargin();
-		double wideHalf = fineHalf + window.wideMargin();
-
-		ErosionGrid raised = upliftGrid(centreX, centreZ, wideHalf + UPLIFT_BORDER);
-		Surroundings around = new Surroundings(
-				raised,
-				new StyleGrid(styles, centreX, centreZ, wideHalf),
-				new RiverGrid(drainage, settings.rivers(), raised, centreX, centreZ, wideHalf));
-
-		ErosionSettings.Stage coarse = settings.coarse();
+		Surroundings around = surroundings(
+				RIVER_CELL, UPLIFT_CELL, centreX, centreZ, fineHalf + window.wideMargin());
 		ErosionSettings.Stage fine = settings.fine();
-		ErosionGrid grid = erode(around, null,
-				new ErosionGrid(seed, coarse.cell(), centreX, centreZ, wideHalf), coarse);
+		ErosionGrid grid = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin());
 
-		for (double cell = coarse.cell() / 2.0; cell >= fine.cell(); cell /= 2.0) {
+		for (double cell = settings.coarse().cell() / 2.0; cell >= fine.cell(); cell /= 2.0) {
 			grid = erode(around, grid,
 					new ErosionGrid(seed, cell, centreX, centreZ, fineHalf), fine);
 		}
 
+		return window(grid, around, centreX, centreZ, usable);
+	}
+
+	/**
+	 * Solves a much larger window by the first stage alone.
+	 *
+	 * <p>It shows where the land, the ranges and the large valleys are, to within tens of
+	 * blocks of height.
+	 */
+	public ErodedWindow solveRoughly(final double centreX, final double centreZ) {
+		ErosionSettings.Window window = settings.rough();
+		double wideHalf = window.spacing() + window.fineMargin() + window.wideMargin();
+		Surroundings around = surroundings(
+				settings.coarse().cell(), settings.coarse().cell(), centreX, centreZ, wideHalf);
+
+		return window(erodeCoarsely(around, centreX, centreZ, wideHalf),
+				around, centreX, centreZ, window.spacing());
+	}
+
+	private Surroundings surroundings(
+			final double riverCell, final double upliftCell,
+			final double centreX, final double centreZ, final double half) {
+		ErosionGrid raised = upliftGrid(upliftCell, centreX, centreZ, half + UPLIFT_BORDER);
+
+		return new Surroundings(
+				raised,
+				new StyleGrid(styles, upliftCell, centreX, centreZ, half),
+				new RiverGrid(drainage, settings.rivers(), raised, noise.rough(),
+						riverCell, centreX, centreZ, half));
+	}
+
+	private ErosionGrid erodeCoarsely(
+			final Surroundings around,
+			final double centreX, final double centreZ, final double half) {
+		ErosionSettings.Stage coarse = settings.coarse();
+
+		return erode(around, null,
+				new ErosionGrid(seed, coarse.cell(), centreX, centreZ, half), coarse);
+	}
+
+	private ErodedWindow window(
+			final ErosionGrid grid, final Surroundings around,
+			final double centreX, final double centreZ, final double usable) {
 		return new ErodedWindow(
 				KeptHeights.of(grid, seed, centreX, centreZ, usable),
 				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable));
 	}
 
-	private ErosionGrid upliftGrid(final double centreX, final double centreZ, final double half) {
-		ErosionGrid grid = new ErosionGrid(seed, UPLIFT_CELL, centreX, centreZ, half);
+	private ErosionGrid upliftGrid(
+			final double cell, final double centreX, final double centreZ, final double half) {
+		ErosionGrid grid = new ErosionGrid(seed, cell, centreX, centreZ, half);
 		IntStream.range(0, grid.nodes()).parallel().forEach(c ->
 				grid.heights[c] = uplift.heightAt(grid.x[c], grid.z[c]));
 
@@ -136,26 +175,30 @@ public final class WindowSolver {
 				Math.max(settings.rivers().halfWidth(), RIVER_CELLS * grid.cell), x, z);
 		int i = c % grid.size;
 		int j = c / grid.size;
+		double lakeFloor = around.rivers().lakes().lowestAt(x, z);
 		boolean edge = i == 0 || j == 0 || i == grid.size - 1 || j == grid.size - 1;
 
-		if (!Double.isNaN(bed)) {
+		if (around.rivers().lakes().covers(x, z)) {
 			ground.outlet[c] = true;
-			grid.heights[c] = Math.min(Math.min(budget, Math.max(SHORE, bed)),
-					Math.max(SHORE, floor + BED_ABOVE_FLOOR));
+			grid.heights[c] = lakeFloor;
+		} else if (!Double.isNaN(bed)) {
+			ground.outlet[c] = true;
+			grid.heights[c] = Math.max(lakeFloor, Math.min(Math.min(budget, Math.max(SHORE, bed)),
+					Math.max(SHORE, floor + BED_ABOVE_FLOOR)));
 		} else if (edge) {
 			ground.outlet[c] = true;
 			grid.heights[c] = before == null ? base : before.heightAt(x, z);
 		} else if (budget <= SHORE) {
 			ground.outlet[c] = true;
-			grid.heights[c] = budget;
+			grid.heights[c] = Math.max(lakeFloor, budget);
 		} else {
-			grid.heights[c] = before == null
+			grid.heights[c] = Math.max(lakeFloor, before == null
 					? Math.max(START_MIN_HEIGHT, budget + START_ROUGHNESS * rough)
-					: before.heightAt(x, z);
+					: before.heightAt(x, z));
 		}
 
 		GroundStyle style = around.styles().at(x, z);
-		ground.floor[c] = Math.min(budget, floor);
+		ground.floor[c] = Math.max(lakeFloor, Math.min(budget, floor));
 		describe(ground, c, x, z, budget, base, rough, style);
 	}
 

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -37,14 +38,20 @@ public final class ErodedGround implements HeightField {
 	 */
 	private static final ExecutorService SOLVERS = createSolvers();
 
-	private final WindowSolver solver;
+	private final Solve solve;
 	private final double spacing;
 
 	/** Most recently used last. Guarded by itself. */
 	private final Map<Long, CompletableFuture<ErodedWindow>> windows;
 
-	public ErodedGround(final WindowSolver solver, final ErosionSettings.Window settings) {
-		this.solver = solver;
+	/** Solves the window around a centre. */
+	@FunctionalInterface
+	public interface Solve {
+		ErodedWindow window(double centreX, double centreZ);
+	}
+
+	public ErodedGround(final Solve solve, final ErosionSettings.Window settings) {
+		this.solve = solve;
 		this.spacing = settings.spacing();
 		this.windows = new LinkedHashMap<>(16, 0.75f, true) {
 			private static final long serialVersionUID = 1L;
@@ -73,34 +80,83 @@ public final class ErodedGround implements HeightField {
 
 	@Override
 	public double heightAt(final double worldX, final double worldZ) {
+		Fade fade = fadeAt(worldX, worldZ);
+		List<CompletableFuture<ErodedWindow>> asked = new ArrayList<>(Fade.WINDOWS);
+
+		// All are asked for before any is waited for, so they are solved side by side.
+		for (int i = 0; i < Fade.WINDOWS; i++) {
+			asked.add(fade.shares()[i] > 0.0 ? window(fade.indexX(i), fade.indexZ(i)) : null);
+		}
+
+		return fade.blend(asked, worldX, worldZ);
+	}
+
+	/** The height here if every window it needs is solved, or empty. Never starts a solve. */
+	public OptionalDouble heightIfSolved(final double worldX, final double worldZ) {
+		Fade fade = fadeAt(worldX, worldZ);
+		List<CompletableFuture<ErodedWindow>> solved = new ArrayList<>(Fade.WINDOWS);
+
+		synchronized (windows) {
+			for (int i = 0; i < Fade.WINDOWS; i++) {
+				CompletableFuture<ErodedWindow> known = fade.shares()[i] > 0.0
+						? windows.get(key(fade.indexX(i), fade.indexZ(i))) : null;
+
+				if (fade.shares()[i] > 0.0 && (known == null || !known.isDone()
+						|| known.isCompletedExceptionally())) {
+					return OptionalDouble.empty();
+				}
+
+				solved.add(known);
+			}
+		}
+
+		return OptionalDouble.of(fade.blend(solved, worldX, worldZ));
+	}
+
+	/** The four windows around a column, and how much each counts there. */
+	private record Fade(long west, long north, double[] shares) {
+		private static final int WINDOWS = 4;
+
+		long indexX(final int i) {
+			return west + i % 2;
+		}
+
+		long indexZ(final int i) {
+			return north + i / 2;
+		}
+
+		double blend(
+				final List<CompletableFuture<ErodedWindow>> windows,
+				final double worldX, final double worldZ) {
+			double height = 0.0;
+
+			for (int i = 0; i < WINDOWS; i++) {
+				if (shares[i] > 0.0) {
+					height += shares[i] * windows.get(i).join().heightAt(worldX, worldZ);
+				}
+			}
+
+			return height;
+		}
+	}
+
+	private Fade fadeAt(final double worldX, final double worldZ) {
 		long west = (long) Math.floor(worldX / spacing);
 		long north = (long) Math.floor(worldZ / spacing);
 		double east = smoothstep(worldX / spacing - west);
 		double south = smoothstep(worldZ / spacing - north);
 
-		double[] shares = {
+		return new Fade(west, north, new double[] {
 				(1.0 - east) * (1.0 - south), east * (1.0 - south),
-				(1.0 - east) * south, east * south};
-		List<CompletableFuture<ErodedWindow>> asked = new ArrayList<>(shares.length);
+				(1.0 - east) * south, east * south});
+	}
 
-		// All are asked for before any is waited for, so they are solved side by side.
-		for (int i = 0; i < shares.length; i++) {
-			asked.add(shares[i] > 0.0 ? window(west + i % 2, north + i / 2) : null);
-		}
-
-		double height = 0.0;
-
-		for (int i = 0; i < shares.length; i++) {
-			if (shares[i] > 0.0) {
-				height += shares[i] * asked.get(i).join().heightAt(worldX, worldZ);
-			}
-		}
-
-		return height;
+	private static long key(final long indexX, final long indexZ) {
+		return (indexX & 0xFFFFFFFFL) << 32 | (indexZ & 0xFFFFFFFFL);
 	}
 
 	private CompletableFuture<ErodedWindow> window(final long indexX, final long indexZ) {
-		Long key = (indexX & 0xFFFFFFFFL) << 32 | (indexZ & 0xFFFFFFFFL);
+		Long key = key(indexX, indexZ);
 
 		synchronized (windows) {
 			CompletableFuture<ErodedWindow> known = windows.get(key);
@@ -111,7 +167,7 @@ public final class ErodedGround implements HeightField {
 			}
 
 			CompletableFuture<ErodedWindow> fresh = CompletableFuture.supplyAsync(
-					() -> solver.solve(indexX * spacing, indexZ * spacing), SOLVERS);
+					() -> solve.window(indexX * spacing, indexZ * spacing), SOLVERS);
 			windows.put(key, fresh);
 
 			return fresh;

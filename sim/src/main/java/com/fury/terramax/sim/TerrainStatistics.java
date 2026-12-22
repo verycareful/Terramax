@@ -97,9 +97,8 @@ public record TerrainStatistics(
 								.region().type(),
 						1, Integer::sum);
 
-				// Coarse on purpose. This grid steps thousands of blocks, so creeks
-				// cannot change any statistic it produces, but building them across a
-				// 400 by 400 grid over a continent costs minutes.
+				// The ground before erosion: this grid steps thousands of blocks, and every
+				// column of it would need erosion windows of its own.
 				double height = world.coarse().heightAt(worldX, worldZ);
 
 				min = Math.min(min, height);

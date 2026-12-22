@@ -236,7 +236,7 @@ public final class ViewerFrame extends JFrame {
 		@Override
 		public void sectionDrawn(
 				final double startX, final double startZ, final double endX, final double endZ) {
-			section.plot(model.snapshot().terrain(), startX, startZ, endX, endZ);
+			section.plot(model.snapshot(), startX, startZ, endX, endZ);
 		}
 
 		@Override

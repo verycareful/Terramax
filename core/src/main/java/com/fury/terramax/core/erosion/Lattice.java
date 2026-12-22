@@ -15,6 +15,12 @@ record Lattice(double originX, double originZ, double cell, int size, double[] v
 				lerp(values[c + size], values[c + size + 1], a - i), b - j);
 	}
 
+	/** The value of the node closest to a point. */
+	double nearest(final double x, final double z) {
+		return values[(int) Math.round((z - originZ) / cell) * size
+				+ (int) Math.round((x - originX) / cell)];
+	}
+
 	/** The part covering a square, so that the rest can be let go. */
 	Lattice crop(final double centreX, final double centreZ, final double half) {
 		int fromX = (int) ((centreX - half - originX) / cell);

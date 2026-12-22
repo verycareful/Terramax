@@ -7,6 +7,7 @@ package com.fury.terramax.core.erosion;
  * uplift, times a gain, in one unit.
  *
  * @param window       how the world is cut into separately solved squares
+ * @param rough        larger squares solved by the coarse stage alone, for searches
  * @param coarse       the first solve, which decides where the large valleys run
  * @param fine         every later solve, each on a grid of half the cell before it
  * @param rivers       how the drainage network holds the ground
@@ -15,7 +16,7 @@ package com.fury.terramax.core.erosion;
  *                     turn gentle country into hills
  */
 public record ErosionSettings(
-		Window window, Stage coarse, Stage fine, Rivers rivers, Rock rock, double lowlandGain) {
+		Window window, Window rough, Stage coarse, Stage fine, Rivers rivers, Rock rock, double lowlandGain) {
 
 	/**
 	 * @param spacing    distance between window centres. A window is usable this far to
@@ -72,6 +73,7 @@ public record ErosionSettings(
 	public static ErosionSettings defaults() {
 		return new ErosionSettings(
 				new Window(2_048.0, 2_048.0, 12_288.0, 48),
+				new Window(8_192.0, 0.0, 4_096.0, 16),
 				new Stage(64.0, 80, 0.05),
 				new Stage(4.0, 16, 0.02),
 				new Rivers(0.0002, 6.0, 150.0),

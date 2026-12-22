@@ -216,8 +216,8 @@ public final class BasinNetwork {
 	 *
 	 * <p>Packing the outlet cell alongside the local number is exact rather than hashed.
 	 * Twenty bits per axis covers cells out to plus or minus 4.2 billion blocks and
-	 * twenty-two bits covers four million streams in one basin, which leaves bit 62 free
-	 * for tier 3 to mark its own and bit 63 clear so every id is positive.
+	 * twenty-two bits covers four million streams in one basin, which leaves bit 63
+	 * clear so every id is positive.
 	 */
 	public long streamKey(final int localStream) {
 		long cellX = BasinIndex.unpackCellX(outletKey) & 0xFFFFFL;
@@ -884,6 +884,9 @@ public final class BasinNetwork {
 	 * <p>Discharge is floored at the channel threshold. Without a floor the relation
 	 * sends slope to infinity as drainage area goes to zero, and a hillslope cell with
 	 * almost no flow would be assigned a profile kilometres above its own ground.
+	 *
+	 * <p>A lake sets the profile to its water level, so the rivers above it grade to its
+	 * surface. Graded to the sea instead, they would cut below the lake they run into.
 	 */
 	private void computeChannelProfile() {
 		int size = flow.size();
@@ -910,7 +913,7 @@ public final class BasinNetwork {
 			double slope = settings.channelGradientScale()
 					* Math.pow(area, -settings.slopeAreaExponent());
 
-			channelProfile[i] = channelProfile[next] + run * slope;
+			channelProfile[i] = Math.max(channelProfile[next] + run * slope, lakeLevel[i]);
 		}
 	}
 
@@ -1227,8 +1230,8 @@ public final class BasinNetwork {
 	/**
 	 * Offers this basin's channels into a result the caller already owns.
 	 *
-	 * <p>Separate from {@link #nearestTwo} so tier 3 can add its creeks to the same
-	 * search rather than running its own and merging the answers.
+	 * <p>Separate from {@link #nearestTwo} so that several basins can offer into one
+	 * search rather than each running its own and merging the answers.
 	 */
 	public void offerNear(final double worldX, final double worldZ, final Nearest out) {
 		if (segments == 0) {
@@ -1346,46 +1349,6 @@ public final class BasinNetwork {
 	}
 
 	/**
-	 * Visits every channel segment overlapping a rectangle.
-	 *
-	 * <p>Tier 3 hangs its creeks off these, and needs a margin beyond the patch it is
-	 * building so a tributary reaching in from a trunk just outside still appears. The
-	 * bucket grid makes that a local walk rather than a scan of the whole basin.
-	 */
-	public void forEachSegmentNear(
-			final double minX, final double minZ, final double maxX, final double maxZ,
-			final SegmentVisitor visitor) {
-		int loX = bucketIndex(minX - originX, bucketsX);
-		int hiX = bucketIndex(maxX - originX, bucketsX);
-		int loZ = bucketIndex(minZ - originZ, bucketsZ);
-		int hiZ = bucketIndex(maxZ - originZ, bucketsZ);
-
-		boolean[] seen = new boolean[segments];
-
-		for (int bz = loZ; bz <= hiZ; bz++) {
-			for (int bx = loX; bx <= hiX; bx++) {
-				for (int s : buckets[bz * bucketsX + bx]) {
-					if (seen[s]) {
-						continue;
-					}
-
-					seen[s] = true;
-					visitor.accept(
-							segX0[s], segZ0[s], segX1[s], segZ1[s],
-							segE0[s], segE1[s], segDischarge[s], segOrder[s]);
-				}
-			}
-		}
-	}
-
-	/** Receives one channel segment. */
-	@FunctionalInterface
-	public interface SegmentVisitor {
-		void accept(double x0, double z0, double x1, double z1,
-				double e0, double e1, double discharge, int order);
-	}
-
-	/**
 	 * The result of a nearest-channel search, reused rather than allocated.
 	 *
 	 * <p>Two channels rather than one, because the second is what gives the divide.
@@ -1432,11 +1395,8 @@ public final class BasinNetwork {
 		/**
 		 * Offers one candidate channel, keeping the nearest two <i>distinct streams</i>.
 		 *
-		 * <p>Shared by both tiers on purpose, so a trunk and a creek compete on equal
-		 * terms and the divide falls out of whichever two streams are genuinely closest.
-		 * Running them separately and merging afterwards would lose the case that
-		 * matters most: standing between a river and its own tributary, where the two
-		 * nearest streams come from different tiers.
+		 * <p>Shared by every basin in reach, so the divide falls out of whichever two
+		 * streams are genuinely closest, even where they belong to different basins.
 		 *
 		 * <p>Only demotes the current best into second place when the newcomer belongs
 		 * to a different stream. Otherwise second place would fill with the next segment

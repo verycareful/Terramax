@@ -61,8 +61,7 @@ public final class DrainageCostProbe implements Probe {
 		out.row("DRAINAGE COST");
 		out.row("  %,d columns over %d chunks in %,.0f ms", columns, BENCH_CHUNKS, elapsedMs);
 		out.row("  %.3f ms per chunk from drainage alone", elapsedMs / BENCH_CHUNKS);
-		out.row("  basins solved %,d, creek patches %,d",
-				world.drainage().solvedBasins(), world.drainage().creeks().cachedPatches());
+		out.row("  basins solved %,d", world.drainage().solvedBasins());
 
 		out.row("  channel above column %,d, mean %.2f blocks, worst %.1f"
 						+ "   [steep ground, not a defect]",
