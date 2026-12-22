@@ -33,7 +33,7 @@ record RangeStyle(
 
 	private static final Map<RangeType, RangeStyle> BY_TYPE = new EnumMap<>(Map.of(
 			RangeType.CONTINENTAL_COLLISION,
-			new RangeStyle(4.0, 5, 1.05, 1.6, 1, 0.65, 0, 0, 1, 0, 0),
+			new RangeStyle(4.0, 5, 1.6, 2.4, 1, 0.65, 0, 0, 1, 0, 0),
 			RangeType.SUBDUCTION_ARC,
 			new RangeStyle(2.6, 7, 0.8, 1.15, 0.6, 0.5, 0.1, 0, 1, 0, 0),
 			RangeType.ISLAND_ARC,
