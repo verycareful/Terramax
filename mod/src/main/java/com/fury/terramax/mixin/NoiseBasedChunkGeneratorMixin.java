@@ -1,27 +1,44 @@
 package com.fury.terramax.mixin;
 
+import com.fury.terramax.worldgen.FilledHeight;
+import com.fury.terramax.worldgen.TerrainColumns;
+import com.fury.terramax.worldgen.TerrainFunction;
+import com.fury.terramax.worldgen.TerrainSource;
 import com.fury.terramax.worldgen.TerramaxBiomeSource;
 import com.fury.terramax.worldgen.TerramaxFluids;
 
 import com.google.common.base.Suppliers;
 
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Supplier;
 
 import net.minecraft.core.Holder;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.levelgen.Aquifer;
+import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Fills a Terramax world's open space by its own rule. No data file can set the lava level. */
+/**
+ * What a Terramax world needs from its generator that no data file can set: the lava level,
+ * a spawn beside mountains, and no work on the empty air above the ground.
+ */
 @Mixin(NoiseBasedChunkGenerator.class)
 abstract class NoiseBasedChunkGeneratorMixin {
 	@Shadow
@@ -29,13 +46,50 @@ abstract class NoiseBasedChunkGeneratorMixin {
 	@Mutable
 	private Supplier<Aquifer.FluidPicker> globalFluidPicker;
 
+	/** The world's terrain version, or empty if this is not a Terramax world. */
+	@Unique
+	private Supplier<OptionalInt> terramax$generationVersion = OptionalInt::empty;
+
 	@Inject(method = "<init>", at = @At("TAIL"))
-	private void terramax$useTerramaxFluids(
+	private void terramax$recogniseTerramax(
 			final BiomeSource biomeSource, final Holder<NoiseGeneratorSettings> settings,
 			final CallbackInfo callback) {
 		if (biomeSource instanceof TerramaxBiomeSource) {
 			// The settings may not be bound yet while the world is still loading.
 			globalFluidPicker = Suppliers.memoize(() -> TerramaxFluids.picker(settings.value()));
+			terramax$generationVersion = Suppliers.memoize(() ->
+					TerrainFunction.generationVersionOf(settings.value().noiseRouter().finalDensity()));
 		}
+	}
+
+	@Inject(method = "getOrigin", at = @At("HEAD"), cancellable = true)
+	private void terramax$startBesideMountains(
+			final RandomState randomState, final CallbackInfoReturnable<ChunkPos> callback) {
+		terramax$columns(randomState).flatMap(TerrainColumns::spawn).ifPresent(callback::setReturnValue);
+	}
+
+	@ModifyArg(method = "createNoiseChunk", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/level/levelgen/NoiseChunk;<init>(Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/Beardifier;Lnet/minecraft/world/level/levelgen/NoiseGeneratorSettings;Lnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;Lnet/minecraft/world/level/levelgen/blending/Blender;Lnet/minecraft/world/level/levelgen/densityfunction/DensityVolume;)V"))
+	private DensityVolume terramax$skipEmptyAir(
+			final RandomState randomState, final Beardifier beardifier, final NoiseGeneratorSettings settings,
+			final Aquifer.FluidPicker fluidPicker, final Blender blender, final DensityVolume volume) {
+		// Blending with chunks from an older version can raise ground anywhere.
+		if (!blender.isEmpty()) {
+			return volume;
+		}
+
+		return terramax$columns(randomState)
+				.map(columns -> FilledHeight.trim(volume, columns, settings.seaLevel(),
+						((BeardifierAccessor) beardifier).terramax$affectedBox()))
+				.orElse(volume);
+	}
+
+	@Unique
+	private Optional<TerrainColumns> terramax$columns(final RandomState randomState) {
+		OptionalInt version = terramax$generationVersion.get();
+
+		return version.isPresent()
+				? Optional.of(((TerrainSource) (Object) randomState).terramax$columns(version.getAsInt()))
+				: Optional.empty();
 	}
 }

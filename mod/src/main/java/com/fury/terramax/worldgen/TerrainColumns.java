@@ -1,8 +1,18 @@
 package com.fury.terramax.worldgen;
 
+import com.fury.terramax.Terramax;
 import com.fury.terramax.core.terrain.TerrainColumn;
+import com.fury.terramax.core.world.SpawnSearch;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.core.world.WorldSettings;
+
+import com.google.common.base.Suppliers;
+
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * A world's terrain, remembering the columns each thread asked about last.
@@ -18,6 +28,7 @@ public final class TerrainColumns {
 
 	private final TerramaxWorld world;
 	private final int generationVersion;
+	private final Supplier<Optional<ChunkPos>> spawn = Suppliers.memoize(this::findSpawn);
 	private final ThreadLocal<Slots> slots = ThreadLocal.withInitial(Slots::new);
 
 	public TerrainColumns(final long seed, final int generationVersion) {
@@ -31,6 +42,27 @@ public final class TerrainColumns {
 
 	public int generationVersion() {
 		return generationVersion;
+	}
+
+	/**
+	 * The chunk a new player starts in, or empty if the world has no suitable land.
+	 *
+	 * <p>The first call takes seconds: it solves the climate and rivers around the spawn,
+	 * which generating the chunks there then reuses.
+	 */
+	public Optional<ChunkPos> spawn() {
+		return spawn.get();
+	}
+
+	private Optional<ChunkPos> findSpawn() {
+		Optional<ChunkPos> found = SpawnSearch.find(world).map(place ->
+				ChunkPos.containing(BlockPos.containing(place.worldX(), 0.0, place.worldZ())));
+
+		if (found.isEmpty()) {
+			Terramax.LOGGER.warn("No land beside mountains for seed {}, starting at the origin", world.seed());
+		}
+
+		return found;
 	}
 
 	public TerrainColumn at(final int blockX, final int blockZ) {
