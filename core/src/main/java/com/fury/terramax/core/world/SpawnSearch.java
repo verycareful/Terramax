@@ -34,6 +34,20 @@ public final class SpawnSearch {
 	/** Smallest combined margin weight that counts as beside the mountains. */
 	private static final double MIN_MARGIN_WEIGHT = 0.25;
 
+	/**
+	 * Height above the sea that some ground near the spawn must reach.
+	 *
+	 * <p>A margin whose plates barely close carries full weight and builds almost nothing,
+	 * so its weight alone does not promise a mountain.
+	 */
+	private static final double HIGH_GROUND_BLOCKS = 400.0;
+
+	/** How far from the spawn that high ground may lie, along each axis. */
+	private static final int VIEW_BLOCKS = 3_000;
+
+	/** Blocks between samples when looking for it. Ranges are thousands of blocks wide. */
+	private static final int VIEW_STEP_BLOCKS = 300;
+
 	/** Blocks the ground must stand above the sea, so the spawn is not a beach at the waterline. */
 	private static final double MIN_ABOVE_SEA = 2.0;
 
@@ -57,7 +71,8 @@ public final class SpawnSearch {
 				double x = Math.rint(radius * Math.cos(angle));
 				double z = Math.rint(radius * Math.sin(angle));
 
-				if (!besideMountains(world.tectonic(), x, z)) {
+				if (!besideMountains(world.tectonic(), x, z)
+						|| !highGroundInView(world.tectonic(), x, z)) {
 					continue;
 				}
 
@@ -80,6 +95,21 @@ public final class SpawnSearch {
 		tectonic.sample(x, z, margins);
 
 		return mountainWeight(margins) >= MIN_MARGIN_WEIGHT;
+	}
+
+	private static boolean highGroundInView(
+			final TectonicHeight tectonic, final double x, final double z) {
+		double wanted = tectonic.seaLevel() + HIGH_GROUND_BLOCKS;
+
+		for (int dz = -VIEW_BLOCKS; dz <= VIEW_BLOCKS; dz += VIEW_STEP_BLOCKS) {
+			for (int dx = -VIEW_BLOCKS; dx <= VIEW_BLOCKS; dx += VIEW_STEP_BLOCKS) {
+				if (tectonic.heightAt(x + dx, z + dz) >= wanted) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	/** Combined weight of every mountain-building margin. */

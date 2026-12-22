@@ -56,11 +56,11 @@ public enum RangeType {
 	 * relative motion instead, which is a property of the pair and so agrees from both
 	 * sides.
 	 *
-	 * <p>Two of the five are not finished. The foreland basin is the tectonic downwarp
+	 * <p>One of the five is not finished. The foreland basin is the tectonic downwarp
 	 * only; filling it flat is deposition, which does not exist yet, so for now it is a
-	 * shallow trough rather than the best ground in the world. And the plateau is not
-	 * built at all: it is too deep to hang off one margin, so it waits on a slice that
-	 * raises the crust cells on the riding-over side instead.
+	 * shallow trough rather than the best ground in the world. The plateau is
+	 * not part of the margin's profile, because it is too deep to hang off one:
+	 * {@link CollisionPlateau} raises the crust cells on the riding-over side.
 	 */
 	CONTINENTAL_COLLISION,
 

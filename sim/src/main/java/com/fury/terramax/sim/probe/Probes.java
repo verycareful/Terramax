@@ -67,12 +67,10 @@ public final class Probes {
 			return plate.isOverridingPlate() ? "subduction, arc" : "subduction, trench";
 		}
 
-		// Split by side for the same reason the arcs are, now that a collision is a
-		// sequence rather than one dome. The front, on the plate going under, carries
-		// the foothills and the foreland basin; the back carries nothing yet, and will
-		// carry the plateau once the cells behind a collision are raised. Averaging the
-		// two reports the range as if it were still symmetric, which is exactly the
-		// thing that needs checking.
+		// Split by side for the same reason the arcs are: a collision is a sequence, not
+		// one dome. The front, on the plate going under, carries the foothills and the
+		// foreland basin; the back carries the wall's back slope and the plateau.
+		// Averaging the two would report the range as if it were symmetric.
 		if (type == RangeType.CONTINENTAL_COLLISION) {
 			return plate.across() * plate.underthrustSign() >= 0.0
 					? "collision, back"
