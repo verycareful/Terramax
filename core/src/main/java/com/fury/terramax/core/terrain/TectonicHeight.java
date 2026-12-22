@@ -120,7 +120,13 @@ public final class TectonicHeight implements HeightField {
 	 * amount is carried separately for anything that needs to weigh rather than name.
 	 */
 	public Sample sample(final double worldX, final double worldZ) {
-		MountainRidge.Result ridged = ridge.evaluate(plates, plateau, worldX, worldZ);
+		return sample(worldX, worldZ, MarginListener.NONE);
+	}
+
+	/** {@link #sample(double, double)}, also reporting every margin that built something. */
+	public Sample sample(
+			final double worldX, final double worldZ, final MarginListener listener) {
+		MountainRidge.Result ridged = ridge.evaluate(plates, plateau, worldX, worldZ, listener);
 		PlateSample plate = ridged.nearest();
 
 		double interiority = smoothstep(plate.boundaryDistance() / blendWidthBlocks);

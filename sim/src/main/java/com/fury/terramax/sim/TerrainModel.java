@@ -9,14 +9,14 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSettings;
 import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.plate.PlateMapSettings;
-import com.fury.terramax.core.region.RegionClimate;
 import com.fury.terramax.core.region.RegionMap;
 import com.fury.terramax.core.region.RegionSettings;
 import com.fury.terramax.core.terrain.HeightField;
-import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.terrain.TerrainSettings;
 import com.fury.terramax.core.terrain.UpliftHeight;
+import com.fury.terramax.core.world.TerramaxWorld;
+import com.fury.terramax.core.world.WorldSettings;
 
 /**
  * Owns the simulator's settings and the world built from them.
@@ -35,19 +35,6 @@ import com.fury.terramax.core.terrain.UpliftHeight;
  * settings object would leave that calibration stale and silently wrong.
  */
 public final class TerrainModel {
-	/**
-	 * Rain at or below which the ground counts as fully arid.
-	 *
-	 * <p>Both thresholds are read off the climate transect rather than chosen. The
-	 * subtropical dry belt sits at or near zero and a wet windward slope reaches past
-	 * 0.02, so this pair spans the range that actually occurs and puts the mixed band
-	 * where most of the world is not.
-	 */
-	private static final double DRY_RAIN_RATE = 0.002;
-
-	/** Rain at or above which the ground counts as fully humid. */
-	private static final double WET_RAIN_RATE = 0.014;
-
 	private long seed;
 	private PlateMapSettings plateSettings;
 	private RegionSettings regionSettings;
@@ -200,57 +187,24 @@ public final class TerrainModel {
 		rebuild();
 	}
 
-	/**
-	 * Builds the world in dependency order, which is also causal order.
-	 *
-	 * <p>Tectonics, then the climate they drive, then the regions that climate
-	 * decides, then the finished surface. Every arrow points one way. Wind and
-	 * moisture read {@link TectonicHeight} rather than the finished surface, which is
-	 * what keeps it that way once drainage lands: terrain will depend on rivers,
-	 * rivers on moisture, moisture on wind, and wind on terrain.
-	 */
-	private void rebuild() {
-		PlateMap plates = new PlateMap(seed, plateSettings);
-		TectonicHeight tectonic = new TectonicHeight(seed, plates, terrainSettings);
+	public WorldSettings settings() {
+		return new WorldSettings(
+				plateSettings, regionSettings, terrainSettings,
+				climateSettings, moistureSettings, drainageSettings);
+	}
 
-		TemperatureField temperature = new TemperatureField(seed, climateSettings);
-		WindField wind = new WindField(climateSettings, tectonic);
+	/** Builds the world through {@code core}, then adds what only a viewer needs. */
+	private void rebuild() {
+		TerramaxWorld world = TerramaxWorld.create(seed, settings());
 
 		MoistureScale moisture = new MoistureScale(
-				climateSettings, moistureSettings, temperature, wind,
-				tectonic, plateSettings.seaLevel());
-
-		// Regions are gated on how much rain actually reaches them, read from the
-		// coarse gating lattice. Fixed, never view-dependent: what the ground is made
-		// of must not change according to how far the simulator is zoomed out.
-		RegionMap regions = new RegionMap(seed, regionSettings,
-				RegionClimate.fromPrecipitation(
-						moisture.gating(), DRY_RAIN_RATE, WET_RAIN_RATE));
-
-		// Uplift is the budget: crust base, boundary relief and region relief, with
-		// nothing eroded away yet. Drainage will route over this, which is why it is
-		// its own field rather than something TerrainHeight computes privately.
-		UpliftHeight uplift = new UpliftHeight(seed, tectonic, regions, terrainSettings);
-
-		// Tier 1 of drainage: a canonical basin for every point, keyed by the outlet
-		// it drains to rather than by the tile that resolved it.
-		//
-		// Routes tectonics rather than the full uplift surface. At 8,000 blocks it
-		// cannot represent region relief anyway, measurement showed the basins come
-		// out the same either way, and reading uplift here would drag in the whole
-		// moisture field at province scale. Tier 2 routes uplift, where it counts.
-		BasinIndex basins = new BasinIndex(tectonic, drainageSettings);
-
-		// Tiers 2 and 3, behind one lookup. Reads the full uplift surface, where a
-		// plateau does redirect a river, and the coarse gating moisture, because
-		// precipitation varies over tens of thousands of blocks.
-		DrainageMap drainage = new DrainageMap(
-				seed, uplift, moisture.gating(), basins, drainageSettings);
+				climateSettings, moistureSettings, world.temperature(), world.wind(),
+				world.tectonic(), plateSettings.seaLevel(), world.gatingMoisture());
 
 		this.snapshot = new Snapshot(
-				plates, regions,
-				new TerrainHeight(seed, uplift, drainage, terrainSettings),
-				temperature, wind, moisture, uplift, basins, drainage, seed,
-				new TerrainHeight(seed, uplift, drainage, terrainSettings, false));
+				world.plates(), world.regions(), world.terrain(),
+				world.temperature(), world.wind(), moisture,
+				world.uplift(), world.basins(), world.drainage(), seed,
+				new TerrainHeight(seed, world.uplift(), world.drainage(), terrainSettings, false));
 	}
 }

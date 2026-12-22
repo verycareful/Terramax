@@ -25,6 +25,7 @@ public final class ProbeRegistry {
 			new ReliefProfileProbe(),
 			new ReliefContinuityProbe(),
 			new WallProbe(),
+			new ExtremesProbe(),
 			new HotspotProbe(),
 			new FindRangeTypeProbe(),
 			new MarginWalkProbe(),

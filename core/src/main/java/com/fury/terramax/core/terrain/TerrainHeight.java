@@ -160,9 +160,37 @@ public final class TerrainHeight implements HeightField {
 
 	@Override
 	public double heightAt(final double worldX, final double worldZ) {
-		double budget = uplift.heightAt(worldX, worldZ);
-		DrainageSample drain = drainage.sample(worldX, worldZ, withCreeks);
+		return carve(worldX, worldZ, uplift.heightAt(worldX, worldZ),
+				drainage.sample(worldX, worldZ, withCreeks));
+	}
 
+	/**
+	 * The height here with everything that explains it.
+	 *
+	 * <p>Costs one plate search and one drainage lookup, the same as {@link #heightAt}.
+	 */
+	public TerrainColumn columnAt(final double worldX, final double worldZ) {
+		MarginWeights margins = new MarginWeights();
+		UpliftHeight.Sample built = uplift.sample(worldX, worldZ, margins);
+		DrainageSample drain = drainage.sample(worldX, worldZ, withCreeks);
+		double surface = carve(worldX, worldZ, built.height(), drain);
+
+		return new TerrainColumn(surface, waterLevel(surface, drain), built, margins);
+	}
+
+	/** A lake where the drainage left one, the sea where the ground is below it. */
+	private double waterLevel(final double surface, final DrainageSample drain) {
+		if (drain.underLake(surface)) {
+			return drain.lakeSurface();
+		}
+
+		return surface < seaLevel ? seaLevel : TerrainColumn.NO_WATER;
+	}
+
+	/** Lowers the uplift budget to the valley its rivers cut, and roughens the result. */
+	private double carve(
+			final double worldX, final double worldZ,
+			final double budget, final DrainageSample drain) {
 		double floor = drain.channelElevation();
 
 		inversionSamples.increment();

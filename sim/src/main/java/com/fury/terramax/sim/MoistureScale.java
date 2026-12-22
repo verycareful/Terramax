@@ -49,13 +49,16 @@ public final class MoistureScale {
 	public MoistureScale(
 			final ClimateSettings climate, final MoistureSettings base,
 			final TemperatureField temperature, final WindField wind,
-			final HeightField uplift, final double seaLevel) {
+			final HeightField uplift, final double seaLevel, final MoistureField gating) {
 		this.climate = climate;
 		this.base = base;
 		this.temperature = temperature;
 		this.wind = wind;
 		this.uplift = uplift;
 		this.seaLevel = seaLevel;
+
+		// The world's own instance, so its solved nodes are shared rather than repeated.
+		byLattice.put(base.gatingLatticeBlocks(), gating);
 	}
 
 	/** The lattice the game generates on. Probes and statistics use this one. */

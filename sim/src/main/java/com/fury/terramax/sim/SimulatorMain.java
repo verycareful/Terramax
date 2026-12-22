@@ -19,11 +19,15 @@ import com.fury.terramax.core.plate.CrustType;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.terrain.RangeType;
 import com.fury.terramax.core.terrain.TectonicHeight;
+import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.terrain.TerrainSettings;
 import com.fury.terramax.core.terrain.UpliftHeight;
 import com.fury.terramax.core.plate.PlateBoundaryType;
 import com.fury.terramax.core.plate.PlateSample;
 import com.fury.terramax.core.region.RegionType;
+import com.fury.terramax.core.world.SpawnSearch;
+import com.fury.terramax.core.world.TerramaxWorld;
+import com.fury.terramax.core.world.WorldSettings;
 import com.fury.terramax.sim.probe.Probe;
 import com.fury.terramax.sim.probe.ProbeContext;
 import com.fury.terramax.sim.probe.ProbeRegistry;
@@ -45,7 +49,14 @@ import com.fury.terramax.sim.probe.Probes;
  * {@code :core} instead.
  */
 public final class SimulatorMain {
-	private static final long SEED = 1L;
+	/** The world every mode describes unless {@code --seed} says otherwise. */
+	private static final long DEFAULT_SEED = 1L;
+
+	/** How far around a spawn {@code --spawn} looks for its mountains, in blocks. */
+	private static final int SPAWN_VIEW_BLOCKS = 3_000;
+
+	/** Blocks between samples in that look. */
+	private static final int SPAWN_VIEW_STEP = 100;
 	private static final int IMAGE_PIXELS = 1024;
 
 	/** Wide enough to hold several plates. */
@@ -158,19 +169,39 @@ public final class SimulatorMain {
 	private SimulatorMain() {
 	}
 
+	/** Reads {@code --seed <n>}, which any mode accepts in front of its own arguments. */
 	public static void main(final String[] args) throws IOException {
+		if (args.length > 1 && args[0].equals("--seed")) {
+			run(Long.parseLong(args[1]), tail(args, 2));
+		} else {
+			run(DEFAULT_SEED, args);
+		}
+	}
+
+	private static void run(final long seed, final String[] args) throws IOException {
+		if (args.length > 1 && args[0].equals("--spawn")) {
+			printSpawn(Long.parseLong(args[1]));
+			return;
+		}
+
+		if (args.length > 2 && args[0].equals("--column")) {
+			printColumn(TerramaxWorld.create(seed, WorldSettings.defaults()),
+					Double.parseDouble(args[1]), Double.parseDouble(args[2]));
+			return;
+		}
+
 		if (args.length > 0 && args[0].equals("--viewer")) {
-			ViewerFrame.launch(SEED);
+			ViewerFrame.launch(seed);
 			return;
 		}
 
 		if (args.length > 0 && args[0].equals("--climate-transect")) {
-			printClimateTransect(new TerrainModel(SEED).snapshot());
+			printClimateTransect(new TerrainModel(seed).snapshot());
 			return;
 		}
 
 		if (args.length > 0 && args[0].equals("--drainage-probe")) {
-			printDrainageProbe(new TerrainModel(SEED).snapshot());
+			printDrainageProbe(new TerrainModel(seed).snapshot());
 			return;
 		}
 
@@ -180,7 +211,7 @@ public final class SimulatorMain {
 		}
 
 		if (args.length > 1 && args[0].equals("--probe")) {
-			runProbes(new TerrainModel(SEED), List.of(args[1]), tail(args, 2));
+			runProbes(new TerrainModel(seed), List.of(args[1]), tail(args, 2));
 			return;
 		}
 
@@ -188,7 +219,7 @@ public final class SimulatorMain {
 		// identical code differed by 27 percent across a change that could only have
 		// made the work larger, which is how this mode came to exist.
 		if (args.length > 0 && args[0].equals("--cost")) {
-			TerrainModel costModel = new TerrainModel(SEED);
+			TerrainModel costModel = new TerrainModel(seed);
 
 			runProbes(costModel, List.of("chunk-cost"), new String[] {String.valueOf(COST_PASSES)});
 			runProbes(costModel, List.of("drainage-cost"), new String[0]);
@@ -196,7 +227,7 @@ public final class SimulatorMain {
 		}
 
 		if (args.length > 0 && args[0].equals("--range-probe")) {
-			TerrainModel rangeModel = new TerrainModel(SEED);
+			TerrainModel rangeModel = new TerrainModel(seed);
 
 			printRangeHeader(rangeModel);
 			runProbes(rangeModel, ProbeRegistry.RANGE_SUITE, new String[0]);
@@ -204,7 +235,7 @@ public final class SimulatorMain {
 		}
 
 		if (args.length > 1 && args[0].equals("--find")) {
-			runProbes(new TerrainModel(SEED), List.of("find"), tail(args, 1));
+			runProbes(new TerrainModel(seed), List.of("find"), tail(args, 1));
 			return;
 		}
 
@@ -213,23 +244,23 @@ public final class SimulatorMain {
 		// Endorheic share and playa share are downstream of terrain shape, so tuning
 		// terrain against them means measuring them repeatedly.
 		if (args.length > 0 && args[0].equals("--basins")) {
-			runProbes(new TerrainModel(SEED), List.of("basins"), new String[0]);
+			runProbes(new TerrainModel(seed), List.of("basins"), new String[0]);
 			return;
 		}
 
 		if (args.length > 3 && args[0].equals("--margins")) {
-			runProbes(new TerrainModel(SEED), List.of("margins"), tail(args, 1));
+			runProbes(new TerrainModel(seed), List.of("margins"), tail(args, 1));
 			return;
 		}
 
 		if (args.length > 3 && args[0].equals("--inspect")) {
-			inspect(new TerrainModel(SEED).snapshot(),
+			inspect(new TerrainModel(seed).snapshot(),
 					Double.parseDouble(args[1]), Double.parseDouble(args[2]),
 					Double.parseDouble(args[3]), args.length > 4 ? args[4] : "inspect");
 			return;
 		}
 
-		TerrainModel model = new TerrainModel(SEED);
+		TerrainModel model = new TerrainModel(seed);
 		TerrainModel.Snapshot world = model.snapshot();
 
 		printConfiguration(model);
@@ -323,6 +354,52 @@ public final class SimulatorMain {
 
 		System.out.println();
 		System.out.println("Wrote to " + OUTPUT_DIR.toAbsolutePath());
+	}
+
+	/** Where a new player starts, and whether there is a mountain to see from there. */
+	private static void printSpawn(final long seed) {
+		TerramaxWorld world = TerramaxWorld.create(seed, WorldSettings.defaults());
+
+		SpawnSearch.find(world).ifPresentOrElse(spawn -> {
+			double highest = Double.NEGATIVE_INFINITY;
+
+			for (int dz = -SPAWN_VIEW_BLOCKS; dz <= SPAWN_VIEW_BLOCKS; dz += SPAWN_VIEW_STEP) {
+				for (int dx = -SPAWN_VIEW_BLOCKS; dx <= SPAWN_VIEW_BLOCKS; dx += SPAWN_VIEW_STEP) {
+					highest = Math.max(highest, world.uplift().heightAt(
+							spawn.worldX() + dx, spawn.worldZ() + dz));
+				}
+			}
+
+			System.out.printf("SPAWN seed %d at %.0f, %.0f: %,.0f blocks out, highest ground"
+							+ " within %,d blocks %.0f%n",
+					seed, spawn.worldX(), spawn.worldZ(), spawn.distance(),
+					SPAWN_VIEW_BLOCKS, highest);
+			printColumn(world, spawn.worldX(), spawn.worldZ());
+		}, () -> System.out.printf("SPAWN seed %d: none within the search limit%n", seed));
+	}
+
+	private static void printColumn(
+			final TerramaxWorld world, final double worldX, final double worldZ) {
+		TerrainColumn column = world.terrain().columnAt(worldX, worldZ);
+		TectonicHeight.Sample tectonic = column.uplift().tectonic();
+
+		System.out.printf("COLUMN seed %d at %.0f, %.0f%n", world.seed(), worldX, worldZ);
+		System.out.printf("  surface   %.3f%n", column.surface());
+		System.out.printf("  water     %s%n",
+				column.isDry() ? "none" : String.format("%.3f", column.waterLevel()));
+		System.out.printf("  type      %s%n", column.rangeType());
+		System.out.printf("  uplift    %.3f = base %.1f, relief %.1f (plume %.1f, plateau %.1f),"
+						+ " region %.1f (%s)%n",
+				column.uplift().height(), tectonic.base(), tectonic.relief(),
+				tectonic.hotspot(), tectonic.plateau(),
+				column.uplift().height() - tectonic.height(),
+				column.uplift().region().region().type());
+
+		for (RangeType type : RangeType.values()) {
+			if (column.margins().of(type) > 0.0) {
+				System.out.printf("  margin    %-22s %.3f%n", type, column.margins().of(type));
+			}
+		}
 	}
 
 	/** The window every probe measures over unless told otherwise. */

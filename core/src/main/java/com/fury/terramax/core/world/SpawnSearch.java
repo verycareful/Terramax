@@ -1,0 +1,95 @@
+package com.fury.terramax.core.world;
+
+import com.fury.terramax.core.terrain.MarginWeights;
+import com.fury.terramax.core.terrain.RangeType;
+import com.fury.terramax.core.terrain.TectonicHeight;
+import com.fury.terramax.core.terrain.TerrainColumn;
+import java.util.EnumSet;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Finds where a new player should start: dry land beside mountains, nearest the origin.
+ *
+ * <p>Most random points lie deep in a plate interior, with gentle ground to every
+ * horizon, so an unbiased spawn hides what the world is for.
+ */
+public final class SpawnSearch {
+	/** Margins that raise mountains on land. A fault block province is a rift spread wide. */
+	private static final Set<RangeType> MOUNTAIN_BUILDING = EnumSet.of(
+			RangeType.CONTINENTAL_COLLISION, RangeType.SUBDUCTION_ARC,
+			RangeType.CONTINENTAL_RIFT, RangeType.FAULT_BLOCK);
+
+	/** Blocks between candidates, along a ring and between rings. */
+	private static final double STEP_BLOCKS = 256.0;
+
+	/**
+	 * How far to look before giving up.
+	 *
+	 * <p>Many times the crust spacing, so reaching it means the settings make no such
+	 * land rather than that the search was unlucky.
+	 */
+	private static final double MAX_RADIUS_BLOCKS = 200_000.0;
+
+	/** Smallest combined margin weight that counts as beside the mountains. */
+	private static final double MIN_MARGIN_WEIGHT = 0.25;
+
+	/** Blocks the ground must stand above the sea, so the spawn is not a beach at the waterline. */
+	private static final double MIN_ABOVE_SEA = 2.0;
+
+	private SpawnSearch() {
+	}
+
+	/** @param distance blocks from the origin */
+	public record Spawn(double worldX, double worldZ, double distance, TerrainColumn column) {
+	}
+
+	/** The nearest suitable column to the origin, or empty if none lies within the limit. */
+	public static Optional<Spawn> find(final TerramaxWorld world) {
+		int rings = (int) (MAX_RADIUS_BLOCKS / STEP_BLOCKS);
+
+		for (int ring = 0; ring <= rings; ring++) {
+			double radius = ring * STEP_BLOCKS;
+			int points = Math.max(1, (int) Math.ceil(2.0 * Math.PI * radius / STEP_BLOCKS));
+
+			for (int i = 0; i < points; i++) {
+				double angle = 2.0 * Math.PI * i / points;
+				double x = Math.rint(radius * Math.cos(angle));
+				double z = Math.rint(radius * Math.sin(angle));
+
+				if (!besideMountains(world.tectonic(), x, z)) {
+					continue;
+				}
+
+				TerrainColumn column = world.terrain().columnAt(x, z);
+
+				if (column.isDry()
+						&& column.surface() >= world.tectonic().seaLevel() + MIN_ABOVE_SEA) {
+					return Optional.of(new Spawn(x, z, Math.hypot(x, z), column));
+				}
+			}
+		}
+
+		return Optional.empty();
+	}
+
+	/** Asks the tectonic layer alone, which costs no river solve, before the full column. */
+	private static boolean besideMountains(
+			final TectonicHeight tectonic, final double x, final double z) {
+		MarginWeights margins = new MarginWeights();
+		tectonic.sample(x, z, margins);
+
+		return mountainWeight(margins) >= MIN_MARGIN_WEIGHT;
+	}
+
+	/** Combined weight of every mountain-building margin. */
+	public static double mountainWeight(final MarginWeights margins) {
+		double total = 0.0;
+
+		for (RangeType type : MOUNTAIN_BUILDING) {
+			total += margins.of(type);
+		}
+
+		return total;
+	}
+}

@@ -74,7 +74,13 @@ public final class UpliftHeight implements HeightField {
 	}
 
 	public Sample sample(final double worldX, final double worldZ) {
-		TectonicHeight.Sample base = tectonic.sample(worldX, worldZ);
+		return sample(worldX, worldZ, MarginListener.NONE);
+	}
+
+	/** {@link #sample(double, double)}, also reporting every margin that built something. */
+	public Sample sample(
+			final double worldX, final double worldZ, final MarginListener listener) {
+		TectonicHeight.Sample base = tectonic.sample(worldX, worldZ, listener);
 
 		RegionSample region = regions.sample(
 				worldX, worldZ, base.plate().crust().crustType());

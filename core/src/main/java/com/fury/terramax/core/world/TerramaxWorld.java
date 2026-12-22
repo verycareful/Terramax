@@ -1,0 +1,91 @@
+package com.fury.terramax.core.world;
+
+import com.fury.terramax.core.climate.MoistureField;
+import com.fury.terramax.core.climate.MoistureSettings;
+import com.fury.terramax.core.climate.TemperatureField;
+import com.fury.terramax.core.climate.WindField;
+import com.fury.terramax.core.fluvial.BasinIndex;
+import com.fury.terramax.core.fluvial.DrainageMap;
+import com.fury.terramax.core.plate.PlateMap;
+import com.fury.terramax.core.region.RegionClimate;
+import com.fury.terramax.core.region.RegionMap;
+import com.fury.terramax.core.terrain.TectonicHeight;
+import com.fury.terramax.core.terrain.TerrainHeight;
+import com.fury.terramax.core.terrain.UpliftHeight;
+
+/**
+ * One world, assembled from a seed and its settings.
+ *
+ * <p>The only place the layers are wired together, so the game and the simulator
+ * describe the same world for the same seed. The seed is the world seed itself: nothing
+ * derives a second one from it.
+ *
+ * <p>Immutable, and safe to share between threads.
+ *
+ * @param gatingMoisture the coarse moisture lattice that regions and rivers read
+ */
+public record TerramaxWorld(
+		long seed, WorldSettings settings,
+		PlateMap plates, TectonicHeight tectonic,
+		TemperatureField temperature, WindField wind, MoistureField gatingMoisture,
+		RegionMap regions, UpliftHeight uplift,
+		BasinIndex basins, DrainageMap drainage, TerrainHeight terrain) {
+
+	/**
+	 * Rain at or below which the ground counts as fully arid.
+	 *
+	 * <p>Both thresholds are read off the climate transect rather than chosen. The
+	 * subtropical dry belt sits at or near zero and a wet windward slope reaches past
+	 * 0.02, so this pair spans the range that actually occurs and puts the mixed band
+	 * where most of the world is not.
+	 */
+	private static final double DRY_RAIN_RATE = 0.002;
+
+	/** Rain at or above which the ground counts as fully humid. */
+	private static final double WET_RAIN_RATE = 0.014;
+
+	/**
+	 * Builds the world in dependency order, which is also causal order.
+	 *
+	 * <p>Tectonics, then the climate they drive, then the regions that climate
+	 * decides, then the rivers, then the finished surface. Every arrow points one way:
+	 * wind and moisture read {@link TectonicHeight} rather than the finished surface,
+	 * because the finished surface depends on rivers and rivers on moisture.
+	 */
+	public static TerramaxWorld create(final long seed, final WorldSettings settings) {
+		PlateMap plates = new PlateMap(seed, settings.plates());
+		TectonicHeight tectonic = new TectonicHeight(seed, plates, settings.terrain());
+
+		TemperatureField temperature = new TemperatureField(seed, settings.climate());
+		WindField wind = new WindField(settings.climate(), tectonic);
+
+		// Regions are gated on how much rain reaches them, read from one fixed coarse
+		// lattice: what the ground is made of must not depend on who is asking.
+		MoistureSettings moisture = settings.moisture();
+		MoistureField gating = new MoistureField(
+				settings.climate(), moisture.withLatticeSpacing(moisture.gatingLatticeBlocks()),
+				temperature, wind, tectonic, settings.plates().seaLevel());
+
+		RegionMap regions = new RegionMap(seed, settings.regions(),
+				RegionClimate.fromPrecipitation(gating, DRY_RAIN_RATE, WET_RAIN_RATE));
+
+		// Uplift is the budget: crust base, boundary relief and region relief, with
+		// nothing eroded away. Drainage routes over it.
+		UpliftHeight uplift = new UpliftHeight(seed, tectonic, regions, settings.terrain());
+
+		// Tier 1 of drainage: a canonical basin for every point, keyed by the outlet it
+		// drains to. Routes tectonics rather than the full uplift surface, because its
+		// 8,000-block lattice cannot represent region relief and reading uplift would
+		// drag in the whole moisture field at province scale.
+		BasinIndex basins = new BasinIndex(tectonic, settings.drainage());
+
+		// Tiers 2 and 3, which route the full uplift surface, where a plateau does
+		// redirect a river.
+		DrainageMap drainage = new DrainageMap(seed, uplift, gating, basins, settings.drainage());
+
+		return new TerramaxWorld(
+				seed, settings, plates, tectonic, temperature, wind, gating, regions,
+				uplift, basins, drainage,
+				new TerrainHeight(seed, uplift, drainage, settings.terrain()));
+	}
+}

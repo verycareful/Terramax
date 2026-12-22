@@ -406,10 +406,12 @@ public final class MountainRidge {
 	 * lookup and asking for them separately ran it twice: {@code plates.sample} and
 	 * {@code forEachBoundary} resolve the same 25 candidate cells through the same
 	 * weighted nuclei search.
+	 *
+	 * @param listener hears the weight of every margin that builds something here
 	 */
 	public Result evaluate(
 			final PlateMap plates, final CollisionPlateau plateau,
-			final double worldX, final double worldZ) {
+			final double worldX, final double worldZ, final MarginListener listener) {
 		// An array because a lambda cannot close over mutable locals: weighted relief,
 		// total weight, weighted falloff, and how much of the plateau survives here.
 		double[] acc = {0.0, 0.0, 0.0, 1.0};
@@ -439,6 +441,8 @@ public final class MountainRidge {
 			if (weight <= 0.0) {
 				return;
 			}
+
+			listener.accept(type, weight);
 
 			acc[0] += weight * reliefAt(type, boundary, worldX, worldZ);
 			acc[1] += weight;
