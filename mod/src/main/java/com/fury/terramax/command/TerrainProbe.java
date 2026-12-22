@@ -1,5 +1,6 @@
 package com.fury.terramax.command;
 
+import com.fury.terramax.Terramax;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.world.DimensionBounds;
 import com.fury.terramax.core.world.TerramaxWorld;
@@ -12,10 +13,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
+import java.util.concurrent.CompletableFuture;
 
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,6 +33,10 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
  *
  * <p>The expected heights come from a world built here from the level's seed, not from the one
  * the generator uses, so a generator given the wrong seed or version shows as a difference.
+ *
+ * <p>Both worlds solve their own erosion, which takes a minute or more a place. A thread of
+ * the probe's own does the waiting: a dedicated server shuts itself down when one tick takes
+ * longer than a minute.
  */
 final class TerrainProbe {
 	/**
@@ -57,80 +66,143 @@ final class TerrainProbe {
 	private record Place(String name, int blockX, int blockZ) {
 	}
 
+	/** One generated chunk's columns: the highest solid block, and whether the right thing is above it. */
+	private record Ground(ChunkPos pos, int[] topSolid, boolean[] fluidRight) {
+	}
+
 	/** One chunk's columns: ground minus terrain in blocks, and columns with a wrong fluid. */
 	private record Measured(double[] differences, int wrongFluids, double lowest, double highest) {
 	}
 
-	/** The report, one line per entry, or empty if the level is not a Terramax world. */
-	static List<String> run(final ServerLevel level) {
+	/** Starts a probe of the fixed places. False if the level is not a Terramax world. */
+	static boolean start(final CommandSourceStack source) {
+		return start(source, PLACES);
+	}
+
+	/** Starts a probe of the chunk around one block column. False if the level is not a Terramax world. */
+	static boolean start(final CommandSourceStack source, final int blockX, final int blockZ) {
+		return start(source, List.of(new Place("chosen place", blockX, blockZ)));
+	}
+
+	private static boolean start(final CommandSourceStack source, final List<Place> places) {
+		ServerLevel level = source.getLevel();
+
 		if (!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) {
-			return List.of();
+			return false;
 		}
 
 		OptionalInt version = TerrainFunction.generationVersionOf(
 				generator.generatorSettings().value().noiseRouter().finalDensity());
 
 		if (version.isEmpty()) {
-			return List.of();
+			return false;
 		}
 
+		Thread thread = new Thread(() -> {
+			try {
+				run(source, places, version.getAsInt());
+			} catch (RuntimeException failure) {
+				Terramax.LOGGER.error("Terrain probe failed", failure);
+				source.getServer().execute(() ->
+						source.sendFailure(Component.literal("Terrain probe failed: " + failure)));
+			}
+		}, "terramax-probe");
+		thread.setDaemon(true);
+		thread.start();
+
+		return true;
+	}
+
+	/** Reports each place as soon as it is measured. */
+	private static void run(
+			final CommandSourceStack source, final List<Place> places, final int version) {
+		ServerLevel level = source.getLevel();
 		long worldSeed = level.getSeed();
 		TerrainHeight expected = TerramaxWorld.create(
-				worldSeed, WorldSettings.forGenerationVersion(version.getAsInt())).terrain();
-		TerrainSource source = (TerrainSource) (Object) level.getChunkSource().randomState();
-
-		List<String> report = new ArrayList<>();
-		report.add(String.format(Locale.ROOT, "World seed %d, core seed %d, generation version %d",
-				worldSeed, source.terramax$columns(version.getAsInt()).world().seed(), version.getAsInt()));
+				worldSeed, WorldSettings.forGenerationVersion(version)).terrain();
+		TerrainSource terrain = (TerrainSource) (Object) level.getChunkSource().randomState();
+		report(source, "World seed %d, core seed %d, generation version %d",
+				worldSeed, terrain.terramax$columns(version).world().seed(), version);
 
 		List<double[]> all = new ArrayList<>();
 		int wrongFluids = 0;
 
-		for (Place place : PLACES) {
-			Measured measured = measure(level, expected, place);
+		for (Place place : places) {
+			Measured measured = measure(generated(level, place).join(), expected);
 			all.add(measured.differences());
 			wrongFluids += measured.wrongFluids();
-			report.add(String.format(Locale.ROOT,
-					"%-22s %10d %8d  ground y %7.1f to %7.1f  %s  wrong fluid %d",
+			report(source, "%-22s %10d %8d  ground y %7.1f to %7.1f  %s  wrong fluid %d",
 					place.name(), place.blockX(), place.blockZ(),
 					measured.lowest(), measured.highest(),
-					summary(measured.differences()), measured.wrongFluids()));
+					summary(measured.differences()), measured.wrongFluids());
 		}
 
 		double[] every = all.stream().flatMapToDouble(Arrays::stream).toArray();
-		report.add(String.format(Locale.ROOT, "All %d columns: %s  wrong fluid %d",
-				every.length, summary(every), wrongFluids));
-
-		return report;
+		report(source, "All %d columns: %s  wrong fluid %d", every.length, summary(every), wrongFluids);
 	}
 
-	private static Measured measure(
-			final ServerLevel level, final TerrainHeight expected, final Place place) {
+	private static void report(final CommandSourceStack source, final String format, final Object... values) {
+		Component line = Component.literal(String.format(Locale.ROOT, format, values));
+		source.getServer().execute(() -> source.sendSuccess(() -> line, false));
+	}
+
+	/** Generates the chunk at a place and reads it on the server thread, which never waits for it. */
+	private static CompletableFuture<Ground> generated(final ServerLevel level, final Place place) {
 		ChunkPos pos = new ChunkPos(
 				SectionPos.blockToSectionCoord(place.blockX()), SectionPos.blockToSectionCoord(place.blockZ()));
-		ChunkAccess chunk = level.getChunk(pos.x(), pos.z());
-		double[] differences = new double[SectionPos.SECTION_SIZE * SectionPos.SECTION_SIZE];
+
+		return CompletableFuture
+				.supplyAsync(() -> level.getChunkSource()
+						.addTicketAndLoadWithRadius(TicketType.SPAWN_SEARCH, pos, 0), level.getServer())
+				.thenCompose(loading -> loading)
+				.thenApplyAsync(ignored -> read(level.getChunk(pos.x(), pos.z())), level.getServer());
+	}
+
+	private static Ground read(final ChunkAccess chunk) {
+		ChunkPos pos = chunk.getPos();
+		int[] topSolid = new int[SectionPos.SECTION_SIZE * SectionPos.SECTION_SIZE];
+		boolean[] fluidRight = new boolean[topSolid.length];
+
+		for (int i = 0; i < topSolid.length; i++) {
+			int blockX = blockX(pos, i);
+			int blockZ = blockZ(pos, i);
+			topSolid[i] = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, blockX, blockZ);
+			int above = topSolid[i] + 1;
+			fluidRight[i] = fluidIsRight(chunk.getBlockState(new BlockPos(blockX, above, blockZ)), above);
+		}
+
+		return new Ground(pos, topSolid, fluidRight);
+	}
+
+	private static Measured measure(final Ground ground, final TerrainHeight expected) {
+		double[] differences = new double[ground.topSolid().length];
 		double lowest = Double.POSITIVE_INFINITY;
 		double highest = Double.NEGATIVE_INFINITY;
 		int wrongFluids = 0;
 
 		for (int i = 0; i < differences.length; i++) {
-			int blockX = pos.getBlockX(i % SectionPos.SECTION_SIZE);
-			int blockZ = pos.getBlockZ(i / SectionPos.SECTION_SIZE);
-			int topSolid = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, blockX, blockZ);
-			double terrain = expected.heightAt(blockX, blockZ) + DimensionBounds.SEA_LEVEL;
+			double terrain = expected.heightAt(blockX(ground.pos(), i), blockZ(ground.pos(), i))
+					+ DimensionBounds.SEA_LEVEL;
 
 			// The ground is the top face of its highest block.
-			differences[i] = topSolid + 1 - terrain;
+			differences[i] = ground.topSolid()[i] + 1 - terrain;
 			lowest = Math.min(lowest, terrain);
 			highest = Math.max(highest, terrain);
 
-			if (!fluidIsRight(chunk.getBlockState(new BlockPos(blockX, topSolid + 1, blockZ)), topSolid + 1)) {
+			if (!ground.fluidRight()[i]) {
 				wrongFluids++;
 			}
 		}
 
 		return new Measured(differences, wrongFluids, lowest, highest);
+	}
+
+	private static int blockX(final ChunkPos pos, final int column) {
+		return pos.getBlockX(column % SectionPos.SECTION_SIZE);
+	}
+
+	private static int blockZ(final ChunkPos pos, final int column) {
+		return pos.getBlockZ(column / SectionPos.SECTION_SIZE);
 	}
 
 	/** Water on ground below the sea, and nothing but air or plants on ground above it. */

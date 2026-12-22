@@ -6,8 +6,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
 
-import java.util.List;
-
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 import net.minecraft.commands.CommandSourceStack;
@@ -18,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ColumnPos;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.biome.Biome;
 
@@ -30,8 +29,9 @@ import net.minecraft.world.level.biome.Biome;
  * at 16x, 6400 blocks covers roughly what 400 blocks covers in vanilla, so a
  * correctly placed biome is still effectively unfindable.
  *
- * <p>{@code /terramax probe} generates a fixed set of chunks and compares their ground with
- * the terrain the simulator shows. It holds the server until it is done.
+ * <p>{@code /terramax probe [column]} generates a fixed set of chunks, or the one around a block
+ * column, and compares their ground with the terrain the simulator shows. It reports each as it
+ * is done, which takes minutes, while the server keeps ticking.
  *
  * <p>{@code /terramax time <column>} times a square of new chunks around a block column.
  */
@@ -58,7 +58,9 @@ public final class TerramaxCommands {
 				dispatcher.register(Commands.literal("terramax")
 						// Same gate vanilla puts on /locate.
 						.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-						.then(Commands.literal("probe").executes(TerramaxCommands::probe))
+						.then(Commands.literal("probe").executes(TerramaxCommands::probe)
+								.then(Commands.argument("column", ColumnPosArgument.columnPos())
+										.executes(TerramaxCommands::probeColumn)))
 						.then(Commands.literal("time")
 								.then(Commands.argument("column", ColumnPosArgument.columnPos())
 										.executes(TerramaxCommands::time)))
@@ -79,15 +81,20 @@ public final class TerramaxCommands {
 	}
 
 	private static int probe(final CommandContext<CommandSourceStack> ctx) {
-		CommandSourceStack source = ctx.getSource();
-		List<String> report = TerrainProbe.run(source.getLevel());
+		return started(ctx, TerrainProbe.start(ctx.getSource()));
+	}
 
-		if (report.isEmpty()) {
-			source.sendFailure(Component.literal("This is not a Terramax world"));
+	private static int probeColumn(final CommandContext<CommandSourceStack> ctx) {
+		ColumnPos column = ColumnPosArgument.getColumnPos(ctx, "column");
+
+		return started(ctx, TerrainProbe.start(ctx.getSource(), column.x(), column.z()));
+	}
+
+	private static int started(final CommandContext<CommandSourceStack> ctx, final boolean started) {
+		if (!started) {
+			ctx.getSource().sendFailure(Component.literal("This is not a Terramax world"));
 			return 0;
 		}
-
-		report.forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
 
 		return 1;
 	}

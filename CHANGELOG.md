@@ -15,10 +15,12 @@ Version `0.1.0` is in development. Nothing has been released yet, and the mod is
 - Datagen pipeline emitting biome definitions to `src/main/generated`.
 - `/terramax locate <biome> [radius] [step]`, a biome search that reaches far beyond vanilla's `/locate biome`. Vanilla hardcodes `MAX_BIOME_SEARCH_RADIUS = 6400` with no way to raise it, which is unusable at the scales Terramax targets. Defaults to 64000 blocks at step 64, and takes a radius up to 10,000,000.
 - `terramax:tectonic` world type: tectonic plates, mountain ranges, collision plateaus, volcanic hotspots and rivers, from y=-256 to y=2032 with the sea at 63. The ground is bare stone and water for now, with the steppe as its only biome.
-- New worlds start on dry land beside mountains, with ground at least 400 blocks above the sea within 3,000 blocks. Finding the place adds 4 to 9 seconds to creating a world, and nothing to loading one.
+- Mountains shaped by simulated erosion: rivers cut the ground while it rises, which leaves branching ridges and valleys that join. Each kind of range wears in its own way, and old ranges are lower and rounder than young ones. High lakes sit in basins with raised rims.
+- New worlds start on dry land beside mountains, with ground at least 400 blocks above the sea within 3,000 blocks. Creating a world takes about two minutes, nearly all of it eroding the ground around the start. Loading one takes seconds.
+- Ground is eroded in squares of 2,048 blocks the first time it is needed, so new chunks in an area not visited since the world was loaded can take two minutes or more to appear. The game keeps running meanwhile, and chunks after the first are as fast as any.
 - Chunk generation skips the empty air above the ground, which makes a chunk about a tenth faster. The blocks are identical with and without it.
 - Each world stores the version of the terrain it was created with, so a later release can change the terrain without cutting through existing worlds.
-- `/terramax probe`, which compares the generated ground with the terrain model, and `/terramax time <column>`, which times a square of new chunks in any world.
+- `/terramax probe [column]`, which compares the generated ground with the terrain model while the server keeps running, and `/terramax time <column>`, which times a square of new chunks in any world.
 - GitHub Actions workflow building on Ubuntu with JDK 25.
 
 ### Notes
