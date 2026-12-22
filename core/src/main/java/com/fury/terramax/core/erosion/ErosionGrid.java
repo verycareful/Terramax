@@ -11,8 +11,13 @@ final class ErosionGrid extends JitteredNodes {
 	ErosionGrid(
 			final long seed, final double cell,
 			final double centreX, final double centreZ, final double half) {
-		super(seed, cell, (int) (2.0 * half / cell) + 1,
+		this(seed, cell, (int) (2.0 * half / cell) + 1,
 				Math.round((centreX - half) / cell), Math.round((centreZ - half) / cell));
+	}
+
+	ErosionGrid(
+			final long seed, final double cell, final int size, final long firstX, final long firstZ) {
+		super(seed, cell, size, firstX, firstZ);
 
 		int nodes = size * size;
 		this.x = new double[nodes];

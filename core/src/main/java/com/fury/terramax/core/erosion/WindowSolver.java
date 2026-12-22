@@ -6,6 +6,7 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.terrain.UpliftHeight;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 
 /**
@@ -60,7 +61,8 @@ public final class WindowSolver {
 	private final DrainageMap drainage;
 	private final ErosionSettings settings;
 	private final ErosionNoise noise;
-	private final StyleField styles;
+	private final Lookups forWindows;
+	private final Lookups forRough;
 
 	/** @param rain on a lattice fine enough to tell the two sides of a range apart */
 	public WindowSolver(
@@ -71,7 +73,34 @@ public final class WindowSolver {
 		this.drainage = drainage;
 		this.settings = settings;
 		this.noise = ErosionNoise.create(seed, settings.rock());
-		this.styles = new StyleField(uplift, rain, noise);
+		StyleField styles = new StyleField(uplift, rain, noise);
+		this.forWindows = lookups(styles, UPLIFT_CELL, RIVER_CELL);
+		this.forRough = lookups(styles, settings.coarse().cell(), settings.coarse().cell());
+	}
+
+	/** What windows of one kind look up, shared between them. */
+	private record Lookups(
+			double upliftCell, double riverCell, SharedTiles<double[]> uplift,
+			SharedTiles<GroundStyle[]> styles, SharedTiles<RiverGrid.RiverTile> rivers) {
+	}
+
+	private Lookups lookups(
+			final StyleField styles, final double upliftCell, final double riverCell) {
+		return new Lookups(upliftCell, riverCell, upliftTiles(upliftCell),
+				StyleGrid.tiles(styles, upliftCell),
+				RiverGrid.tiles(drainage, settings.rivers(), riverCell));
+	}
+
+	private SharedTiles<double[]> upliftTiles(final double cell) {
+		return new SharedTiles<>(cell, (firstX, firstZ, side) -> {
+			ErosionGrid tile = new ErosionGrid(seed, cell, side, firstX, firstZ);
+
+			for (int c = 0; c < tile.nodes(); c++) {
+				tile.heights[c] = uplift.heightAt(tile.x[c], tile.z[c]);
+			}
+
+			return tile.heights;
+		});
 	}
 
 	/** Everything a window's grids read while they are being set up. */
@@ -84,7 +113,9 @@ public final class WindowSolver {
 		double usable = window.spacing();
 		double fineHalf = usable + window.fineMargin();
 		Surroundings around = surroundings(
-				RIVER_CELL, UPLIFT_CELL, centreX, centreZ, fineHalf + window.wideMargin());
+				forWindows, centreX, centreZ, fineHalf + window.wideMargin());
+		CompletableFuture<DrownedMouths> mouths = CompletableFuture.supplyAsync(() ->
+				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable));
 		ErosionSettings.Stage fine = settings.fine();
 		ErosionGrid grid = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin());
 
@@ -93,7 +124,8 @@ public final class WindowSolver {
 					new ErosionGrid(seed, cell, centreX, centreZ, fineHalf), fine);
 		}
 
-		return window(grid, around, centreX, centreZ, usable);
+		return new ErodedWindow(
+				KeptHeights.of(grid, seed, centreX, centreZ, usable), mouths.join());
 	}
 
 	/**
@@ -106,22 +138,24 @@ public final class WindowSolver {
 		ErosionSettings.Window window = settings.rough();
 		double wideHalf = window.spacing() + window.fineMargin() + window.wideMargin();
 		Surroundings around = surroundings(
-				settings.coarse().cell(), settings.coarse().cell(), centreX, centreZ, wideHalf);
+				forRough, centreX, centreZ, wideHalf);
 
-		return window(erodeCoarsely(around, centreX, centreZ, wideHalf),
-				around, centreX, centreZ, window.spacing());
+		return new ErodedWindow(
+				KeptHeights.of(erodeCoarsely(around, centreX, centreZ, wideHalf),
+						seed, centreX, centreZ, window.spacing()),
+				around.rivers().mouths(settings.rivers(), centreX, centreZ, window.spacing()));
 	}
 
 	private Surroundings surroundings(
-			final double riverCell, final double upliftCell,
+			final Lookups shared,
 			final double centreX, final double centreZ, final double half) {
-		ErosionGrid raised = upliftGrid(upliftCell, centreX, centreZ, half + UPLIFT_BORDER);
+		ErosionGrid raised = upliftGrid(shared, centreX, centreZ, half + UPLIFT_BORDER);
 
 		return new Surroundings(
 				raised,
-				new StyleGrid(styles, upliftCell, centreX, centreZ, half),
-				new RiverGrid(drainage, settings.rivers(), raised, noise.rough(),
-						riverCell, centreX, centreZ, half));
+				new StyleGrid(shared.styles(), shared.upliftCell(), centreX, centreZ, half),
+				new RiverGrid(drainage, shared.rivers(), settings.rivers(), raised, noise.rough(),
+						shared.riverCell(), centreX, centreZ, half));
 	}
 
 	private ErosionGrid erodeCoarsely(
@@ -133,19 +167,11 @@ public final class WindowSolver {
 				new ErosionGrid(seed, coarse.cell(), centreX, centreZ, half), coarse);
 	}
 
-	private ErodedWindow window(
-			final ErosionGrid grid, final Surroundings around,
-			final double centreX, final double centreZ, final double usable) {
-		return new ErodedWindow(
-				KeptHeights.of(grid, seed, centreX, centreZ, usable),
-				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable));
-	}
-
 	private ErosionGrid upliftGrid(
-			final double cell, final double centreX, final double centreZ, final double half) {
-		ErosionGrid grid = new ErosionGrid(seed, cell, centreX, centreZ, half);
-		IntStream.range(0, grid.nodes()).parallel().forEach(c ->
-				grid.heights[c] = uplift.heightAt(grid.x[c], grid.z[c]));
+			final Lookups shared, final double centreX, final double centreZ, final double half) {
+		ErosionGrid grid = new ErosionGrid(seed, shared.upliftCell(), centreX, centreZ, half);
+		shared.uplift().read(grid.firstX, grid.firstZ, grid.size,
+				(tile, from, to) -> grid.heights[to] = tile[from]);
 
 		return grid;
 	}

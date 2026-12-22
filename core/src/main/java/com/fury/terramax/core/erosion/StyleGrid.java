@@ -1,7 +1,5 @@
 package com.fury.terramax.core.erosion;
 
-import java.util.stream.IntStream;
-
 /** Ground styles on a plain grid, which need only be finer than they change. */
 final class StyleGrid {
 
@@ -14,7 +12,7 @@ final class StyleGrid {
 	private final int size;
 	private final GroundStyle[] styles;
 
-	StyleGrid(final StyleField field, final double cell,
+	StyleGrid(final SharedTiles<GroundStyle[]> shared, final double cell,
 			final double centreX, final double centreZ, final double half) {
 		this.cell = cell;
 		this.size = (int) (2.0 * (half + BORDER) / cell) + 1;
@@ -22,8 +20,20 @@ final class StyleGrid {
 		this.originZ = centreZ - half - BORDER;
 		this.styles = new GroundStyle[size * size];
 
-		IntStream.range(0, styles.length).parallel().forEach(c ->
-				styles[c] = field.at(originX + c % size * cell, originZ + c / size * cell));
+		shared.read(Math.round(originX / cell), Math.round(originZ / cell), size,
+				(tile, from, to) -> styles[to] = tile[from]);
+	}
+
+	static SharedTiles<GroundStyle[]> tiles(final StyleField field, final double cell) {
+		return new SharedTiles<>(cell, (firstX, firstZ, side) -> {
+			GroundStyle[] tile = new GroundStyle[side * side];
+
+			for (int c = 0; c < tile.length; c++) {
+				tile[c] = field.at((firstX + c % side) * cell, (firstZ + c / side) * cell);
+			}
+
+			return tile;
+		});
 	}
 
 	GroundStyle at(final double x, final double z) {

@@ -1,5 +1,6 @@
 package com.fury.terramax.core.plate;
 
+import com.fury.terramax.core.util.CellMemo;
 import com.fury.terramax.core.util.DomainWarp;
 import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.Hashing;
@@ -14,14 +15,11 @@ import java.util.function.IntToDoubleFunction;
  * Resolves world positions to plates, and classifies what happens where plates
  * meet.
  *
- * <p><b>No cache, deliberately.</b> The design document specified a
- * {@code PlateMapCache} persisting 512x512 regions to save data, because it
- * assumed Bridson's Poisson disk sampling, which has to generate a whole region
- * in sequence. This uses a stateless jittered grid instead, so a lookup is a few
- * dozen hashes with no allocation and no ordering dependency. Caching that would
- * cost more in memory and save-format compatibility than it saves in arithmetic.
- * If profiling later disagrees, a cache can be added in front of this class
- * without changing anything that calls it.
+ * <p><b>Only whole cells are remembered, and never saved.</b> Positions are looked up with a
+ * stateless jittered grid, so a lookup needs nothing generated around it and no order. What a
+ * crust cell is and which plate owns it is asked for again by every column within reach, and
+ * finding the plate is a search of its own, so {@link CellMemo} keeps recent answers. They are
+ * pure functions of the cell: forgetting one costs time and changes nothing.
  *
  * <p><b>On warped space.</b> Queries are displaced by {@link DomainWarp} before
  * the lattice is consulted, which is what turns straight Voronoi edges into
@@ -104,6 +102,8 @@ public final class PlateMap {
 	private final FractalNoise2D continentField;
 	private final double continentThreshold;
 	private final ThreadLocal<Window> scratch;
+	private final CellMemo<CrustCell> crustCells = new CellMemo<>(this::findCrustCell);
+	private final CellMemo<Plate> plates = new CellMemo<>(this::findPlate);
 
 	public PlateMap(final long seed, final PlateMapSettings settings) {
 		this.seed = seed;
@@ -187,6 +187,10 @@ public final class PlateMap {
 	 * seas ringed by land instead of continents and oceans.
 	 */
 	public CrustCell crustCellAt(final long cellX, final long cellZ) {
+		return crustCells.at(cellX, cellZ);
+	}
+
+	private CrustCell findCrustCell(final long cellX, final long cellZ) {
 		double siteX = voronoi.sites().pointX(cellX, cellZ);
 		double siteZ = voronoi.sites().pointZ(cellX, cellZ);
 
@@ -219,6 +223,10 @@ public final class PlateMap {
 	 * cell in a plate its own velocity, which is not a plate at all.
 	 */
 	public Plate plateOf(final long crustCellX, final long crustCellZ) {
+		return plates.at(crustCellX, crustCellZ);
+	}
+
+	private Plate findPlate(final long crustCellX, final long crustCellZ) {
 		double siteX = voronoi.sites().pointX(crustCellX, crustCellZ);
 		double siteZ = voronoi.sites().pointZ(crustCellX, crustCellZ);
 

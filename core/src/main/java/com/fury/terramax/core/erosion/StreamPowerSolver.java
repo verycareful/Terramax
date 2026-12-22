@@ -3,14 +3,16 @@ package com.fury.terramax.core.erosion;
 import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
-import java.util.Arrays;
+import java.util.function.IntConsumer;
+import java.util.stream.IntStream;
 
 /**
  * Raises the ground while streams cut it.
  *
  * <p>Streams cut in proportion to their slope and the square root of the area they drain
  * (Cordonnier et al. 2016). Each step solves every node from the already solved node it
- * drains to, which stays stable at any step length.
+ * drains to, which stays stable at any step length. Catchments are solved side by side, and
+ * the result does not depend on how many threads there are.
  */
 final class StreamPowerSolver {
 	/** No ground stands steeper than this, whatever its rock. */
@@ -42,18 +44,9 @@ final class StreamPowerSolver {
 	private final double[] heights;
 	private final int size;
 
-	/** Water level of the flood, which stands above the ground in a pit. */
-	private final double[] filled;
+	private final double[] scratch;
 	private final double[] area;
-
-	/** The node each node drains to, -1 for an outlet, and the distance to it. */
-	private final int[] downstream;
-	private final double[] run;
-
-	/** Nodes from the outlets upward: each comes after the node it drains to. */
-	private final int[] order;
-	private final boolean[] reached;
-	private final FloodQueue queue;
+	private final WaterRouting routing;
 
 	StreamPowerSolver(final ErosionGrid grid, final Ground ground) {
 		int nodes = grid.nodes();
@@ -61,122 +54,49 @@ final class StreamPowerSolver {
 		this.ground = ground;
 		this.heights = grid.heights;
 		this.size = grid.size;
-		this.filled = new double[nodes];
+		this.scratch = new double[nodes];
 		this.area = new double[nodes];
-		this.downstream = new int[nodes];
-		this.run = new double[nodes];
-		this.order = new int[nodes];
-		this.reached = new boolean[nodes];
-		this.queue = new FloodQueue(nodes);
+		this.routing = new WaterRouting(grid, ground.outlet, scratch);
 	}
 
 	void run(final int steps, final double dt) {
 		for (int step = 0; step < steps; step++) {
-			routeWater();
-			gatherWater();
-			raiseAndCut(dt);
+			routing.update();
+			wear(dt);
 			creep(dt);
 		}
 	}
 
-	/** Floods the grid from its outlets, which finds every node's way down and the order. */
-	private void routeWater() {
-		Arrays.fill(reached, false);
-		queue.clear();
-		int done = 0;
+	/** Adds up the water from the springs down, then cuts from the outlets up. */
+	private void wear(final double dt) {
+		IntStream.range(0, routing.blockCount()).parallel().forEach(b -> {
+			gatherWater(routing.block(b));
+			raiseAndCut(routing.block(b), dt);
+		});
+	}
 
-		for (int c = 0; c < heights.length; c++) {
-			if (ground.outlet[c]) {
-				reach(c, heights[c], -1);
-			}
+	private void gatherWater(final NodeList order) {
+		for (int q = 0; q < order.size(); q++) {
+			area[order.get(q)] = grid.cell * grid.cell;
 		}
 
-		while (!queue.isEmpty()) {
-			int c = queue.pop();
-			order[done++] = c;
-
-			if (!ground.outlet[c]) {
-				chooseWayDown(c);
-			}
-
-			int i = c % size;
-			int j = c / size;
-
-			for (int k = 0; k < Neighbours.COUNT; k++) {
-				int a = i + Neighbours.DX[k];
-				int b = j + Neighbours.DZ[k];
-
-				if (a < 0 || b < 0 || a >= size || b >= size) {
-					continue;
-				}
-
-				int next = b * size + a;
-
-				if (!reached[next]) {
-					reach(next, Math.max(heights[next], filled[c]), c);
-				}
-			}
+		for (int q = order.size() - 1; q >= 0; q--) {
+			int c = order.get(q);
+			area[routing.downstream[c]] += area[c];
 		}
 	}
 
-	private void reach(final int c, final double level, final int from) {
-		reached[c] = true;
-		filled[c] = level;
-		downstream[c] = from;
-		queue.push(level, c);
-	}
-
-	/**
-	 * The steepest way down, or the way the flood came in where the ground is a pit.
-	 *
-	 * <p>Needs no bounds check: the edge of the grid is all outlets.
-	 */
-	private void chooseWayDown(final int c) {
-		double steepest = 0.0;
-
-		for (int k = 0; k < Neighbours.COUNT; k++) {
-			int next = c + Neighbours.DZ[k] * size + Neighbours.DX[k];
-
-			if (!reached[next] || filled[next] >= filled[c]) {
-				continue;
-			}
-
-			double slope = (filled[c] - filled[next]) / grid.distance(c, next);
-
-			if (slope > steepest) {
-				steepest = slope;
-				downstream[c] = next;
-			}
-		}
-
-		run[c] = grid.distance(c, downstream[c]);
-	}
-
-	private void gatherWater() {
-		Arrays.fill(area, grid.cell * grid.cell);
-
-		for (int q = order.length - 1; q >= 0; q--) {
-			int c = order[q];
-
-			if (downstream[c] >= 0) {
-				area[downstream[c]] += area[c];
-			}
-		}
-	}
-
-	private void raiseAndCut(final double dt) {
-		for (int c : order) {
-			if (downstream[c] < 0) {
-				continue;
-			}
-
-			double below = heights[downstream[c]];
+	private void raiseAndCut(final NodeList order, final double dt) {
+		for (int q = 0; q < order.size(); q++) {
+			int c = order.get(q);
+			double run = routing.run[c];
+			double below = heights[routing.downstream[c]];
 			double cutting = Math.max(area[c] * HILLSIDE_AREA_SHARE, area[c] - ground.headArea[c]);
-			double pull = ground.streamPower[c] * Math.sqrt(cutting) * dt / run[c];
+			double pull = ground.streamPower[c] * Math.sqrt(cutting) * dt / run;
 			double cut = (heights[c] + ground.raise[c] * dt + pull * below) / (1.0 + pull);
 			double slope = Math.min(STEEPEST, ground.maxSlope[c] * layerStrength(c, below));
 
-			heights[c] = Math.max(ground.floor[c], Math.min(cut, below + slope * run[c]));
+			heights[c] = Math.max(ground.floor[c], Math.min(cut, below + slope * run));
 		}
 	}
 
@@ -200,21 +120,31 @@ final class StreamPowerSolver {
 		double share = CREEP_RATE * dt / (grid.cell * grid.cell);
 		int passes = (int) Math.min(CREEP_PASSES, Math.ceil(share / CREEP_LIMIT));
 		double each = Math.min(CREEP_LIMIT, share / passes);
-		double[] before = filled;
 
 		for (int pass = 0; pass < passes; pass++) {
-			System.arraycopy(heights, 0, before, 0, before.length);
+			forEachRow(j -> System.arraycopy(heights, j * size, scratch, j * size, size));
+			forEachRow(j -> creepRow(j, each));
+		}
+	}
 
-			for (int j = 1; j < size - 1; j++) {
-				for (int c = j * size + 1; c < (j + 1) * size - 1; c++) {
-					if (ground.outlet[c] || ground.creep[c] < CREEP_MIN) {
-						continue;
-					}
+	private void forEachRow(final IntConsumer row) {
+		IntStream.range(0, size).parallel().forEach(row);
+	}
 
-					heights[c] += each * ground.creep[c] * (before[c - 1] + before[c + 1]
-							+ before[c - size] + before[c + size] - 4.0 * before[c]);
-				}
+	private void creepRow(final int j, final double each) {
+		if (j == 0 || j == size - 1) {
+			return;
+		}
+
+		double[] before = scratch;
+
+		for (int c = j * size + 1; c < (j + 1) * size - 1; c++) {
+			if (ground.outlet[c] || ground.creep[c] < CREEP_MIN) {
+				continue;
 			}
+
+			heights[c] += each * ground.creep[c] * (before[c - 1] + before[c + 1]
+					+ before[c - size] + before[c + size] - 4.0 * before[c]);
 		}
 	}
 }

@@ -4,7 +4,7 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.util.FractalNoise2D;
 import java.util.Arrays;
-import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /** The large rivers and the lakes around a window, and how low they let the ground wear. */
 final class RiverGrid {
@@ -43,14 +43,20 @@ final class RiverGrid {
 	private final Lattice floor;
 	private final LakeGrid lakes;
 
+	/** What a tile knows of its nodes. The last two are null where there is nothing. */
+	record RiverTile(double[] distance, double[] bed, double[] lakeLevel) {
+	}
+
 	/**
+	 * @param shared rivers looked up on this grid's nodes
 	 * @param wander noise around zero that shapes the shores of lakes
-	 * @param cell   blocks between the nodes rivers are looked up at, by far the largest cost
+	 * @param cell   blocks between the nodes rivers are looked up at
 	 */
 	RiverGrid(
-			final DrainageMap drainage, final ErosionSettings.Rivers settings,
-			final ErosionGrid uplift, final FractalNoise2D wander,
-			final double cell, final double centreX, final double centreZ, final double half) {
+			final DrainageMap drainage, final SharedTiles<RiverTile> shared,
+			final ErosionSettings.Rivers settings, final ErosionGrid uplift,
+			final FractalNoise2D wander, final double cell,
+			final double centreX, final double centreZ, final double half) {
 		this.drainage = drainage;
 		this.minDischarge = settings.minDischarge();
 		this.cell = cell;
@@ -61,13 +67,10 @@ final class RiverGrid {
 		this.bed = new double[size * size];
 		double[] lakeLevel = new double[size * size];
 
-		IntStream.range(0, size * size).parallel().forEach(c -> {
-			DrainageSample river = drainage.sample(nodeX(c), nodeZ(c));
-			distance[c] = river.distance();
-			bed[c] = isLarge(river) && river.distance() < ON_RIVER_CELLS * cell
-					? river.channelElevation() : Double.NaN;
-			lakeLevel[c] = river.lakeSurface() > WindowSolver.SHORE
-					? river.lakeSurface() : DrainageSample.NO_LAKE;
+		shared.read(Math.round(originX / cell), Math.round(originZ / cell), size, (tile, from, to) -> {
+			distance[to] = tile.distance()[from];
+			bed[to] = tile.bed() == null ? Double.NaN : tile.bed()[from];
+			lakeLevel[to] = tile.lakeLevel() == null ? DrainageSample.NO_LAKE : tile.lakeLevel()[from];
 		});
 
 		this.lakes = LakeGrid.of(new Lattice(originX, originZ, cell, size, lakeLevel), uplift, wander);
@@ -78,6 +81,32 @@ final class RiverGrid {
 		}
 
 		this.floor = findFloor(uplift);
+	}
+
+	static SharedTiles<RiverTile> tiles(
+			final DrainageMap drainage, final ErosionSettings.Rivers settings, final double cell) {
+		return new SharedTiles<>(cell, (firstX, firstZ, side) -> {
+			double[] distance = new double[side * side];
+			double[] bed = new double[side * side];
+			double[] lakeLevel = new double[side * side];
+			boolean anyBed = false;
+			boolean anyLake = false;
+
+			for (int c = 0; c < distance.length; c++) {
+				DrainageSample river = drainage.sample(
+						(firstX + c % side) * cell, (firstZ + c / side) * cell);
+				boolean onRiver = isLarge(river, settings.minDischarge())
+						&& river.distance() < ON_RIVER_CELLS * cell;
+				boolean inLake = river.lakeSurface() > WindowSolver.SHORE;
+				distance[c] = river.distance();
+				bed[c] = onRiver ? river.channelElevation() : Double.NaN;
+				lakeLevel[c] = inLake ? river.lakeSurface() : DrainageSample.NO_LAKE;
+				anyBed |= onRiver;
+				anyLake |= inLake;
+			}
+
+			return new RiverTile(distance, anyBed ? bed : null, anyLake ? lakeLevel : null);
+		});
 	}
 
 	private double nodeX(final int c) {
@@ -93,7 +122,7 @@ final class RiverGrid {
 	}
 
 	/** Enough water to hold the ground at its bed. */
-	private boolean isLarge(final DrainageSample river) {
+	private static boolean isLarge(final DrainageSample river, final double minDischarge) {
 		return river.hasChannel() && river.discharge() >= minDischarge;
 	}
 
@@ -107,7 +136,7 @@ final class RiverGrid {
 
 		DrainageSample river = drainage.sample(x, z);
 
-		return isLarge(river) && river.distance() < reach ? river.channelElevation() : Double.NaN;
+		return isLarge(river, minDischarge) && river.distance() < reach ? river.channelElevation() : Double.NaN;
 	}
 
 	/**
@@ -133,10 +162,13 @@ final class RiverGrid {
 			}
 		}
 
-		GridSweep.run(size, cell, (c, from, blocks) -> {
-			falling[c] = Math.max(falling[c], falling[from] - FLOOR_FALL * blocks);
-			rising[c] = Math.min(rising[c], rising[from] + FLOOR_RISE * blocks);
-		});
+		// The two know nothing of each other, so each has a thread.
+		Stream.<GridSweep.Relaxation>of(
+				(c, from, blocks) ->
+						falling[c] = Math.max(falling[c], falling[from] - FLOOR_FALL * blocks),
+				(c, from, blocks) ->
+						rising[c] = Math.min(rising[c], rising[from] + FLOOR_RISE * blocks))
+				.parallel().forEach(relaxation -> GridSweep.run(size, cell, relaxation));
 
 		double[] lowest = new double[bed.length];
 

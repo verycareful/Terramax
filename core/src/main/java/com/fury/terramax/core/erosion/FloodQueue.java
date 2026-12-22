@@ -1,15 +1,15 @@
 package com.fury.terramax.core.erosion;
 
+import java.util.Arrays;
+
 /** Lowest node first; equal heights by node number, so the order never depends on timing. */
 final class FloodQueue {
-	private final double[] heights;
-	private final int[] nodes;
-	private int size;
+	private static final int FIRST_ROOM = 1_024;
 
-	FloodQueue(final int capacity) {
-		heights = new double[capacity + 1];
-		nodes = new int[capacity + 1];
-	}
+	/** Slot 0 stays empty. */
+	private double[] heights = new double[FIRST_ROOM];
+	private int[] nodes = new int[FIRST_ROOM];
+	private int size;
 
 	boolean isEmpty() {
 		return size == 0;
@@ -30,6 +30,11 @@ final class FloodQueue {
 
 	void push(final double height, final int node) {
 		int slot = ++size;
+
+		if (size == nodes.length) {
+			heights = Arrays.copyOf(heights, 2 * size);
+			nodes = Arrays.copyOf(nodes, 2 * size);
+		}
 
 		while (slot > 1 && isBefore(height, node, slot / 2)) {
 			place(slot, heights[slot / 2], nodes[slot / 2]);
