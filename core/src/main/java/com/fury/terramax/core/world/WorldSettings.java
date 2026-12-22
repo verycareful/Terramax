@@ -16,6 +16,25 @@ public record WorldSettings(
 		MoistureSettings moisture,
 		DrainageSettings drainage) {
 
+	/**
+	 * The generation version that new worlds are created with.
+	 *
+	 * <p>A world keeps the version it was created with, so terrain already explored never
+	 * changes under a player. Any change to the finished surface takes the next number and
+	 * leaves the earlier numbers building what they always built.
+	 */
+	public static final int CURRENT_GENERATION_VERSION = 1;
+
+	/** The settings a world of the given generation version is built from. */
+	public static WorldSettings forGenerationVersion(final int version) {
+		if (version != CURRENT_GENERATION_VERSION) {
+			throw new IllegalArgumentException("Unknown generation version " + version
+					+ ", this build knows " + CURRENT_GENERATION_VERSION);
+		}
+
+		return defaults();
+	}
+
 	public static WorldSettings defaults() {
 		return new WorldSettings(
 				PlateMapSettings.defaults(), RegionSettings.defaults(),

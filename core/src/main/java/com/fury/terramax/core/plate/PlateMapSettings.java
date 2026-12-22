@@ -91,7 +91,7 @@ public record PlateMapSettings(
 	 * Defaults for a two-lattice world with sea level at 0.
 	 *
 	 * <p><b>Sea level is 0, not 64.</b> The 64 was inherited from vanilla rather
-	 * than chosen. Oceans are not worth vertical budget here, so the whole 1,792
+	 * than chosen. Oceans are not worth vertical budget here, so the whole 1,969
 	 * blocks above zero go to land, and as a bonus y now reads directly as altitude
 	 * above sea level, which makes every number in the codebase self-explanatory.
 	 *

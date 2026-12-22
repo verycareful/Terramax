@@ -284,7 +284,7 @@ public final class MapRenderer {
 		 * How far the carve has cut below the uplift budget, on its own ramp.
 		 *
 		 * <p>Exists because the greyscale layers cannot answer this. They stretch their
-		 * ramp over the world's full 2,048-block vertical range, so a valley 60 blocks
+		 * ramp over the world's full 2,288-block vertical range, so a valley 60 blocks
 		 * deep is three percent of the ramp and invisible, whether the carve is working
 		 * or doing nothing at all. That is an instrument problem, and it hid the fact
 		 * that channel beds were being read off the uplift surface and cutting nothing.

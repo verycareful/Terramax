@@ -1,7 +1,9 @@
 package com.fury.terramax.sim;
 
+import com.fury.terramax.core.world.DimensionBounds;
+
 /**
- * The dimension's vertical extent, and sea level within it.
+ * The dimension's vertical extent in terrain heights, which are measured from the sea.
  *
  * <p>These lived on {@code MapPanel}, which made every consumer of them depend on a
  * Swing component. A measurement that runs headless has no business importing a
@@ -14,10 +16,10 @@ package com.fury.terramax.sim;
  */
 public final class WorldBounds {
 	/** Floor of the dimension. */
-	public static final int MIN_Y = -256;
+	public static final int MIN_Y = DimensionBounds.MIN_Y - DimensionBounds.SEA_LEVEL;
 
 	/** Ceiling of the dimension. */
-	public static final int MAX_Y = 1792;
+	public static final int MAX_Y = DimensionBounds.TOP_Y - DimensionBounds.SEA_LEVEL;
 
 	/** Sea level, which is also the continental crust base. */
 	public static final int SEA_LEVEL = 0;

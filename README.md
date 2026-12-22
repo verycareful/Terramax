@@ -21,7 +21,7 @@ Terramax does not use Minecraft's default world generator. It ships its own worl
 
 Terrain begins with tectonic plates: centres scattered by Poisson disk sampling, cells resolved as a Voronoi diagram, and relief driven by what happens at the boundaries between them. Convergent boundaries raise mountains, divergent boundaries open rifts, transform boundaries shear flat. Domain warping is applied before every plate lookup so the result reads as coastline rather than as polygons.
 
-Plate centres sit roughly 100,000 blocks apart, and the dimension runs from y=-256 to y=1792. Together those give continental proportions and real alpine relief, at the cost of a chunk generator that has to be careful about what it evaluates.
+Plate centres sit roughly 100,000 blocks apart, and the dimension runs from y=-256 to y=2032. Together those give continental proportions and real alpine relief, at the cost of a chunk generator that has to be careful about what it evaluates.
 
 Biomes are then placed from plate type, elevation and erosion rather than from vanilla's climate noise. This matters because a biome cannot control its own terrain shape in Minecraft: landforms like fjords, highlands and foothills are terrain features, not climate niches, and no amount of temperature and humidity tuning will produce them.
 

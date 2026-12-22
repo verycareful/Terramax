@@ -27,7 +27,7 @@ public final class LegendPanel extends JPanel {
 	private static final Color TEXT = new Color(226, 230, 238);
 
 	/** Elevations marked on the continuous ramps, in blocks. */
-	private static final int[] RAMP_TICKS = {-256, 0, 400, 900, 1792};
+	private static final int[] RAMP_TICKS = {WorldBounds.MIN_Y, 0, 400, 900, WorldBounds.MAX_Y};
 
 	private transient MapRenderer.TerrainLayer terrainLayer;
 	private transient MapRenderer.Layer plateLayer;

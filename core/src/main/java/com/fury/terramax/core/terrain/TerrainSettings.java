@@ -249,7 +249,7 @@ public record TerrainSettings(
 	}
 
 	/**
-	 * Defaults sized for the y=-256 to 1792 dimension.
+	 * Defaults sized for a dimension reaching from 319 below the sea to 1,969 above it.
 	 *
 	 * <p>The first cross-section showed terrain using only the bottom 15% of that
 	 * range, with land 0 to 112 blocks above sea level. These numbers are chosen to
@@ -261,8 +261,8 @@ public record TerrainSettings(
 	 * some thousands of km wide.
 	 *
 	 * <p><b>Trenches are shallow, and not by choice.</b> With sea level at y=0 and
-	 * the dimension floor at y=-256 there are 256 blocks of depth available,
-	 * against 1,792 blocks of sky. Earth is roughly symmetric: Everest at 8.8km
+	 * the dimension floor at y=-319 there are 319 blocks of depth available,
+	 * against 1,969 blocks of sky. Earth is roughly symmetric: Everest at 8.8km
 	 * against the Mariana Trench at -11km. An earthlike trench here would punch
 	 * through the bottom of the world. The oceanic base already sits as low as -160,
 	 * so -80 is close to all the room left. Deepening trenches means raising sea
