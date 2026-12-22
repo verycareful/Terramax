@@ -57,6 +57,10 @@
                 }
               },
               {
+                "type": "terramax:cover",
+                "generation_version": 1
+              },
+              {
                 "type": "terramax:rock",
                 "generation_version": 1
               }

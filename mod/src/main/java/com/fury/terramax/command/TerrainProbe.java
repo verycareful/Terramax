@@ -1,6 +1,7 @@
 package com.fury.terramax.command;
 
 import com.fury.terramax.Terramax;
+import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.terrain.RangeType;
 import com.fury.terramax.core.terrain.TerrainColumn;
@@ -8,6 +9,7 @@ import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.world.DimensionBounds;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.core.world.WorldSettings;
+import com.fury.terramax.worldgen.CoverBlocks;
 import com.fury.terramax.worldgen.RockBlocks;
 import com.fury.terramax.worldgen.TerrainColumns;
 import com.fury.terramax.worldgen.TerrainFunction;
@@ -35,8 +37,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 
 /**
- * Compares the ground in generated chunks, and the rocks down to the bottom of the world, with
- * the terrain {@code core} describes.
+ * Compares the ground in generated chunks, the cover on it and the rocks down to the bottom of
+ * the world, with the terrain {@code core} describes.
  *
  * <p>The expected terrain comes from a world built here from the level's seed, not from the one
  * the generator uses, so a generator given the wrong seed or version shows as a difference.
@@ -91,10 +93,10 @@ final class TerrainProbe {
 	}
 
 	/**
-	 * Blocks compared with the rock expected there.
+	 * Blocks compared with the cover or rock expected there.
 	 *
-	 * @param wrong   another rock's block
-	 * @param covered no rock's block, such as ore or bedrock, so nothing to compare
+	 * @param wrong   another cover's or rock's block
+	 * @param covered neither, such as ore or bedrock, so nothing to compare
 	 */
 	private record RockCount(long right, long wrong, long covered) {
 		static final RockCount NONE = new RockCount(0, 0, 0);
@@ -105,7 +107,7 @@ final class TerrainProbe {
 
 		@Override
 		public String toString() {
-			return String.format(Locale.ROOT, "rocks %d right, %d wrong, %d covered", right, wrong, covered);
+			return String.format(Locale.ROOT, "blocks %d right, %d wrong, %d covered", right, wrong, covered);
 		}
 	}
 
@@ -239,7 +241,8 @@ final class TerrainProbe {
 			TerrainColumn column = expected.columnAt(blockX, blockZ);
 			double terrain = column.surface() + DimensionBounds.SEA_LEVEL;
 			rocks = rocks.plus(compare(
-					ground.blocks()[i], expected.rocksAt(blockX, blockZ), column.rangeType()));
+					ground.blocks()[i], expected.coverAt(blockX, blockZ, column), column.surface(),
+					expected.rocksAt(blockX, blockZ), column.rangeType()));
 
 			// The ground is the top face of its highest block.
 			differences[i] = ground.topSolid()[i] + 1 - terrain;
@@ -255,18 +258,23 @@ final class TerrainProbe {
 	}
 
 	private static RockCount compare(
-			final BlockState[] blocks, final DoubleFunction<Rock> rocks, final RangeType landform) {
+			final BlockState[] blocks, final GroundCover cover, final double surface,
+			final DoubleFunction<Rock> rocks, final RangeType landform) {
+		int topY = TerrainColumns.topBlockOf(surface);
 		long right = 0;
 		long wrong = 0;
 
 		for (int i = 0; i < blocks.length; i++) {
-			if (!RockBlocks.isRock(blocks[i])) {
+			if (!RockBlocks.isRock(blocks[i]) && !CoverBlocks.isLoose(blocks[i])) {
 				continue;
 			}
 
-			Rock rock = rocks.apply(TerrainColumns.middleOf(DimensionBounds.MIN_Y + i));
+			int blockY = DimensionBounds.MIN_Y + i;
+			BlockState covering = CoverBlocks.at(cover, topY - blockY);
+			BlockState described = covering != null ? covering
+					: RockBlocks.of(rocks.apply(TerrainColumns.middleOf(blockY)), landform);
 
-			if (blocks[i] == RockBlocks.of(rock, landform)) {
+			if (blocks[i] == described) {
 				right++;
 			} else {
 				wrong++;

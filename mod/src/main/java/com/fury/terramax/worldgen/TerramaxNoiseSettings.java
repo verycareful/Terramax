@@ -44,7 +44,8 @@ public final class TerramaxNoiseSettings {
 				RockBlocks.FILL,
 				Blocks.WATER.defaultBlockState(),
 				router(surface),
-				Holder.direct(MaterialRules.sequence(bedrockFloor(), RockRule.current())),
+				Holder.direct(MaterialRules.sequence(
+						bedrockFloor(), CoverRule.current(), RockRule.current())),
 				List.of(),
 				DimensionBounds.SEA_LEVEL,
 				false,

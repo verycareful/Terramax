@@ -4,13 +4,19 @@ package com.fury.terramax.core.erosion;
 public final class ErodedWindow {
 	private final KeptHeights heights;
 	private final KeptDebris debris;
+	private final ExposureGrid exposure;
 	private final DrownedMouths mouths;
 
-	/** @param debris null for a window solved without loose ground */
+	/**
+	 * @param debris   null for a window solved without loose ground
+	 * @param exposure null for the same windows
+	 */
 	ErodedWindow(
-			final KeptHeights heights, final KeptDebris debris, final DrownedMouths mouths) {
+			final KeptHeights heights, final KeptDebris debris, final ExposureGrid exposure,
+			final DrownedMouths mouths) {
 		this.heights = heights;
 		this.debris = debris;
+		this.exposure = exposure;
 		this.mouths = mouths;
 	}
 
@@ -22,5 +28,9 @@ public final class ErodedWindow {
 	/** The loose ground here, or none where the window was solved without it. */
 	public LooseGround looseAt(final double x, final double z) {
 		return debris == null ? LooseGround.NONE : debris.at(x, z);
+	}
+
+	Exposure exposureAt(final double x, final double z) {
+		return exposure == null ? Exposure.UNKNOWN : exposure.at(x, z);
 	}
 }

@@ -31,17 +31,27 @@ public final class RockField {
 				styles.at(i * cell, j * cell), uplift.heightAt(i * cell, j * cell)));
 	}
 
+	/** How the ground wears at a place, which includes its climate. */
+	GroundStyle styleAt(final double x, final double z) {
+		return cornerAt(x, z).style();
+	}
+
 	/** The rock at each height of a place, in blocks above the sea. */
 	public DoubleFunction<Rock> at(final double x, final double z) {
-		long i = (long) Math.floor(x / cell);
-		long j = (long) Math.floor(z / cell);
-		double east = x / cell - i;
-		Corner here = Corner.mix(
-				Corner.mix(corners.at(i, j), corners.at(i + 1, j), east),
-				Corner.mix(corners.at(i, j + 1), corners.at(i + 1, j + 1), east),
-				z / cell - j);
+		Corner here = cornerAt(x, z);
 		RockColumn column = history.columnAt(x, z, here.style().events(here.uplift()));
 
 		return height -> column.at(SummitEasing.undo(height));
+	}
+
+	private Corner cornerAt(final double x, final double z) {
+		long i = (long) Math.floor(x / cell);
+		long j = (long) Math.floor(z / cell);
+		double east = x / cell - i;
+
+		return Corner.mix(
+				Corner.mix(corners.at(i, j), corners.at(i + 1, j), east),
+				Corner.mix(corners.at(i, j + 1), corners.at(i + 1, j + 1), east),
+				z / cell - j);
 	}
 }

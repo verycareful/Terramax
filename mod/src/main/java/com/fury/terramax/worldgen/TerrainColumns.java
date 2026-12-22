@@ -1,6 +1,7 @@
 package com.fury.terramax.worldgen;
 
 import com.fury.terramax.Terramax;
+import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.world.DimensionBounds;
@@ -89,6 +90,16 @@ public final class TerrainColumns {
 	/** The rock at each height of a column, in blocks above the sea. Not remembered. */
 	public DoubleFunction<Rock> rocksAt(final int blockX, final int blockZ) {
 		return world.terrain().rocksAt(blockX, blockZ);
+	}
+
+	/** What lies on the rock of a column. Not remembered. */
+	public GroundCover coverAt(final int blockX, final int blockZ) {
+		return world.terrain().coverAt(blockX, blockZ, at(blockX, blockZ));
+	}
+
+	/** The highest block whose middle is under the surface, given in blocks above the sea. */
+	public static int topBlockOf(final double surface) {
+		return (int) Math.ceil(surface + DimensionBounds.SEA_LEVEL - BLOCK_CENTRE) - 1;
 	}
 
 	/** Height of a block's middle above the sea, as terrain is measured. */

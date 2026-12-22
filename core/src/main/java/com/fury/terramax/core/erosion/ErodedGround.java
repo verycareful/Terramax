@@ -96,6 +96,18 @@ public final class ErodedGround implements HeightField {
 				fade.blend(solved, window -> window.looseAt(worldX, worldZ).rubble()));
 	}
 
+	/** How open the place lies to waves and wind. Solves what it needs. */
+	Exposure exposureAt(final double worldX, final double worldZ) {
+		Fade fade = fadeAt(worldX, worldZ);
+		List<CompletableFuture<ErodedWindow>> solved = windowsOf(fade);
+
+		return new Exposure(
+				fade.blend(solved, window -> window.exposureAt(worldX, worldZ).waves()),
+				fade.blend(solved, window -> window.exposureAt(worldX, worldZ).inland()),
+				fade.blend(solved, window -> window.exposureAt(worldX, worldZ).rise()),
+				fade.blend(solved, window -> window.exposureAt(worldX, worldZ).lee()));
+	}
+
 	private List<CompletableFuture<ErodedWindow>> windowsOf(final Fade fade) {
 		List<CompletableFuture<ErodedWindow>> asked = new ArrayList<>(Fade.WINDOWS);
 

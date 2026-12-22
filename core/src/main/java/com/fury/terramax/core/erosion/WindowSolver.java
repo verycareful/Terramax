@@ -5,6 +5,7 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.climate.TemperatureField;
+import com.fury.terramax.core.climate.WindField;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.geology.RockHistory;
 import com.fury.terramax.core.terrain.UpliftHeight;
@@ -56,6 +57,8 @@ public final class WindowSolver {
 	private final ErosionNoise noise;
 	private final RockHistory history;
 	private final RockField rocks;
+	private final PrevailingWind wind;
+	private final CoverField covers;
 	private final Lookups forWindows;
 	private final Lookups forRough;
 
@@ -63,7 +66,7 @@ public final class WindowSolver {
 	public WindowSolver(
 			final long seed, final UpliftHeight uplift, final DrainageMap drainage,
 			final MoistureField rain, final TemperatureField temperature,
-			final ErosionSettings settings) {
+			final WindField wind, final ErosionSettings settings) {
 		this.seed = seed;
 		this.uplift = uplift;
 		this.drainage = drainage;
@@ -73,6 +76,8 @@ public final class WindowSolver {
 		StyleField styles = new StyleField(uplift, rain, temperature, noise);
 		this.history = new RockHistory(seed);
 		this.rocks = new RockField(history, styles, uplift, UPLIFT_CELL);
+		this.wind = new PrevailingWind(wind, temperature);
+		this.covers = new CoverField(seed, rocks, temperature, this.wind, settings.rivers());
 		this.forWindows = lookups(styles, UPLIFT_CELL, RIVER_CELL);
 		this.forRough = lookups(styles, settings.coarse().cell(), settings.coarse().cell());
 	}
@@ -80,6 +85,11 @@ public final class WindowSolver {
 	/** The rocks that shape this ground. */
 	public RockField rocks() {
 		return rocks;
+	}
+
+	/** What covers this ground. */
+	public CoverField covers() {
+		return covers;
 	}
 
 	/** What windows of one kind look up, shared between them. */
@@ -134,7 +144,8 @@ public final class WindowSolver {
 
 		return new ErodedWindow(
 				KeptHeights.of(grid, seed, centreX, centreZ, usable),
-				KeptDebris.of(grid, debris, seed, centreX, centreZ, usable), mouths.join());
+				KeptDebris.of(grid, debris, seed, centreX, centreZ, usable),
+				ExposureGrid.of(grid, wind, centreX, centreZ, fineHalf, usable), mouths.join());
 	}
 
 	/**
@@ -152,7 +163,7 @@ public final class WindowSolver {
 		return new ErodedWindow(
 				KeptHeights.of(erodeCoarsely(around, centreX, centreZ, wideHalf).grid(),
 						seed, centreX, centreZ, window.spacing()),
-				null,
+				null, null,
 				around.rivers().mouths(settings.rivers(), centreX, centreZ, window.spacing()));
 	}
 

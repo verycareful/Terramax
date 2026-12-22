@@ -1,5 +1,7 @@
 package com.fury.terramax.core.terrain;
 
+import com.fury.terramax.core.fluvial.DrainageSample;
+
 /**
  * Everything the terrain knows about one column.
  *
@@ -8,12 +10,13 @@ package com.fury.terramax.core.terrain;
  *
  * @param surface    finished ground height, equal to {@link TerrainHeight#heightAt}
  * @param waterLevel level of the water standing over the ground, or {@link #NO_WATER}
+ * @param river      the nearest channel, and any lake
  * @param uplift     what built the ground before rivers cut it: crust base, margin and
  *                   plume relief, plateau, and the region
  * @param margins    how much each kind of margin counts for here
  */
 public record TerrainColumn(
-		double surface, double waterLevel,
+		double surface, double waterLevel, DrainageSample river,
 		UpliftHeight.Sample uplift, MarginWeights margins) {
 
 	/** Dry ground. Below every height, so comparing it with the surface reads as dry. */

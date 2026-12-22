@@ -1,6 +1,8 @@
 package com.fury.terramax.core.terrain;
 
+import com.fury.terramax.core.erosion.CoverField;
 import com.fury.terramax.core.erosion.ErodedGround;
+import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.erosion.LooseGround;
 import com.fury.terramax.core.erosion.RockField;
 import com.fury.terramax.core.fluvial.DrainageMap;
@@ -23,14 +25,16 @@ public final class TerrainHeight implements HeightField {
 	private final DrainageMap drainage;
 	private final ErodedGround ground;
 	private final RockField rocks;
+	private final CoverField covers;
 
 	public TerrainHeight(
 			final UpliftHeight uplift, final DrainageMap drainage, final ErodedGround ground,
-			final RockField rocks) {
+			final RockField rocks, final CoverField covers) {
 		this.uplift = uplift;
 		this.drainage = drainage;
 		this.ground = ground;
 		this.rocks = rocks;
+		this.covers = covers;
 	}
 
 	@Override
@@ -53,6 +57,16 @@ public final class TerrainHeight implements HeightField {
 		return rocks.at(worldX, worldZ);
 	}
 
+	/**
+	 * What lies on the rock here.
+	 *
+	 * @param column what {@link #columnAt} gave for this place
+	 */
+	public GroundCover coverAt(
+			final double worldX, final double worldZ, final TerrainColumn column) {
+		return covers.at(worldX, worldZ, ground, column.surface(), column.waterLevel(), column.river());
+	}
+
 	/** The height here with everything that explains it. */
 	public TerrainColumn columnAt(final double worldX, final double worldZ) {
 		MarginWeights margins = new MarginWeights();
@@ -60,7 +74,7 @@ public final class TerrainHeight implements HeightField {
 		DrainageSample drain = drainage.sample(worldX, worldZ);
 		double surface = heightAt(worldX, worldZ);
 
-		return new TerrainColumn(surface, waterLevel(surface, drain), built, margins);
+		return new TerrainColumn(surface, waterLevel(surface, drain), drain, built, margins);
 	}
 
 	/** A lake where the drainage left one, the sea where the ground is below it. */

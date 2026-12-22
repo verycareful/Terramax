@@ -97,15 +97,16 @@ public record TerramaxWorld(
 				settings.plates().seaLevel());
 		ErosionSettings erosion = settings.erosion();
 		WindowSolver solver = new WindowSolver(
-				seed, uplift, drainage, rain, temperature, erosion);
+				seed, uplift, drainage, rain, temperature, wind, erosion);
 
 		return new TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,
 				uplift, basins, drainage,
 				new TerrainHeight(uplift, drainage,
-						new ErodedGround(solver::solve, erosion.window()), solver.rocks()),
+						new ErodedGround(solver::solve, erosion.window()),
+						solver.rocks(), solver.covers()),
 				new TerrainHeight(uplift, drainage,
 						new ErodedGround(solver::solveRoughly, erosion.rough()),
-						solver.rocks()));
+						solver.rocks(), solver.covers()));
 	}
 }

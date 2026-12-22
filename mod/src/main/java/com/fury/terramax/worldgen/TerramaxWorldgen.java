@@ -15,6 +15,7 @@ public final class TerramaxWorldgen {
 			Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE, Terramax.id(field.id()), field.codec());
 		}
 
+		Registry.register(BuiltInRegistries.MATERIAL_RULE_TYPE, Terramax.id("cover"), CoverRule.CODEC);
 		Registry.register(BuiltInRegistries.MATERIAL_RULE_TYPE, Terramax.id("rock"), RockRule.CODEC);
 		Registry.register(BuiltInRegistries.BIOME_SOURCE, Terramax.id("tectonic"), TerramaxBiomeSource.CODEC);
 	}
