@@ -10,14 +10,13 @@ package com.fury.terramax.core.erosion;
  * @param rough        larger squares solved by the coarse stage alone, for searches
  * @param coarse       the first solve, which decides where the large valleys run
  * @param fine         every later solve, each on a grid of half the cell before it
- * @param rivers       how the drainage network holds the ground
- * @param rock         variation of the ground itself
+ * @param texture      variation of the ground itself
  * @param debris       how loose ground forms and settles once the rock has its shape
  * @param lowlandGain  uplift multiplier on low ground, where a range's own gain would
  *                     turn gentle country into hills
  */
 public record ErosionSettings(
-		Window window, Window rough, Stage coarse, Stage fine, Rivers rivers, Texture texture,
+		Window window, Window rough, Stage coarse, Stage fine, Texture texture,
 		Debris debris, double lowlandGain) {
 
 	/**
@@ -38,16 +37,6 @@ public record ErosionSettings(
 	 * @param dt    length of a step
 	 */
 	public record Stage(double cell, int steps, double dt) {
-	}
-
-	/**
-	 * @param minDischarge flow from which a river holds the ground at its bed. Smaller
-	 *                     streams start on the raw uplift, so holding them would leave
-	 *                     peaks standing under their springs
-	 * @param halfWidth    half the width of the bed
-	 * @param mouthReach   width of the drowned valley side along a river cut below the sea
-	 */
-	public record Rivers(double minDischarge, double halfWidth, double mouthReach) {
 	}
 
 	/**
@@ -81,7 +70,6 @@ public record ErosionSettings(
 				new Window(8_192.0, 0.0, 4_096.0, 16),
 				new Stage(64.0, 80, 0.05),
 				new Stage(4.0, 16, 0.02),
-				new Rivers(0.0002, 6.0, 150.0),
 				new Texture(220.0, 700.0, 0.35),
 				new Debris(5, 3, 8.0, 1.725),
 				1.4);

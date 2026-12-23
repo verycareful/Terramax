@@ -2,6 +2,10 @@ package com.fury.terramax.core.erosion;
 
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
+import com.fury.terramax.core.fluvial.DrainageMap;
+import com.fury.terramax.core.fluvial.DrainageSample;
+import com.fury.terramax.core.fluvial.RiverSample;
+import com.fury.terramax.core.fluvial.RiversBeside;
 import com.fury.terramax.core.terrain.HeightField;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,7 +32,14 @@ public final class ErodedGround implements HeightField {
 	/** One in this many kept windows may be an early one, so that they never crowd out the rest. */
 	private static final int KEPT_PER_EARLY = 2;
 
+	/** Blocks beside a river that keep a higher lake out of it. */
+	private static final double LAKE_BANK = 8.0;
+
+	/** Blocks past the end of a lake's reach where its water still has to be held. */
+	private static final double LAKE_EDGE = 2.0;
+
 	private final Solve solve;
+	private final DrainageMap drainage;
 	private final double spacing;
 	private final int earlyLimit;
 
@@ -48,8 +59,11 @@ public final class ErodedGround implements HeightField {
 		ErodedWindow window(double centreX, double centreZ);
 	}
 
-	public ErodedGround(final Solve solve, final ErosionSettings.Window settings) {
+	/** @param drainage the rivers that cut their beds into the solved ground */
+	public ErodedGround(
+			final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings) {
 		this.solve = solve;
+		this.drainage = drainage;
 		this.spacing = settings.spacing();
 		this.earlyLimit = settings.cacheLimit() / KEPT_PER_EARLY;
 		this.windows = new LinkedHashMap<>(16, 0.75f, true) {
@@ -67,7 +81,52 @@ public final class ErodedGround implements HeightField {
 	public double heightAt(final double worldX, final double worldZ) {
 		Fade fade = fadeAt(worldX, worldZ);
 
-		return fade.blend(windowsOf(fade), window -> window.heightAt(worldX, worldZ));
+		return finished(fade, windowsOf(fade), worldX, worldZ);
+	}
+
+	/**
+	 * The solved ground with its river beds and banks.
+	 *
+	 * <p>They are cut here rather than in the windows, whose nodes are as far apart as a small
+	 * river is wide. The windows hold the ground along a river at its water level.
+	 */
+	private double finished(
+			final Fade fade, final List<CompletableFuture<ErodedWindow>> solved,
+			final double worldX, final double worldZ) {
+		double height = fade.blend(solved, window -> window.heightAt(worldX, worldZ));
+		RiversBeside rivers = drainage.riversBeside(worldX, worldZ);
+
+		if (rivers == RiversBeside.NONE) {
+			return height;
+		}
+
+		double lowered = rivers.withDrownedValleys(worldX, worldZ, height);
+
+		if (lowered < height) {
+			lowered = Math.min(height, Math.max(lowered,
+					fade.blend(solved, window -> window.lakeFloorAt(worldX, worldZ))));
+		}
+
+		RiverSample river = rivers.at(worldX, worldZ);
+
+		if (river.onWater()) {
+			return Math.min(lowered, river.bed());
+		}
+
+		// Where a river has just left a lake it runs lower, still within the lake's reach.
+		double lake = river.edge() < LAKE_BANK && river.level() > WindowSolver.SHORE
+				? highestLakeBeside(worldX, worldZ) : DrainageSample.NO_LAKE;
+
+		return Math.max(lowered, Math.max(river.bank(),
+				lake > river.level() ? lake : RiverSample.NO_BANK));
+	}
+
+	private double highestLakeBeside(final double worldX, final double worldZ) {
+		return Math.max(
+				Math.max(drainage.lakeSurfaceAt(worldX - LAKE_EDGE, worldZ - LAKE_EDGE),
+						drainage.lakeSurfaceAt(worldX + LAKE_EDGE, worldZ - LAKE_EDGE)),
+				Math.max(drainage.lakeSurfaceAt(worldX - LAKE_EDGE, worldZ + LAKE_EDGE),
+						drainage.lakeSurfaceAt(worldX + LAKE_EDGE, worldZ + LAKE_EDGE)));
 	}
 
 	/** Looks for windows here before solving them, and leaves every solved one here. */
@@ -166,7 +225,7 @@ public final class ErodedGround implements HeightField {
 			}
 		}
 
-		return OptionalDouble.of(fade.blend(solved, window -> window.heightAt(worldX, worldZ)));
+		return OptionalDouble.of(finished(fade, solved, worldX, worldZ));
 	}
 
 	/** The four windows around a column, and how much each counts there. */

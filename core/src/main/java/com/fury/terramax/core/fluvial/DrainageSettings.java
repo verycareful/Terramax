@@ -44,7 +44,9 @@ package com.fury.terramax.core.fluvial;
  * @param channelSpacingTargetBlocks channel density aimed at
  * @param channelCatchmentCells      cells draining through one that make it a channel. A size rather than a flow, so
  *                                   that dry land has its valleys too
- * @param channelFlow                flow that makes a channel however small its catchment
+ * @param channelFlow                flow that makes a channel however small its catchment, and from which it is a river
+ *                                   with water that holds the ground. Smaller streams start on the raw uplift, and
+ *                                   holding them would leave peaks standing under their springs
  * @param slopeAreaExponent          exponent in the slope-area relation; makes headwaters steep
  * @param channelGradientScale       constant in the slope-area relation for channels; sets how deeply rivers incise
  * @param floodplainWidthFactor      how far a floodplain reaches toward the divide, per unit discharge

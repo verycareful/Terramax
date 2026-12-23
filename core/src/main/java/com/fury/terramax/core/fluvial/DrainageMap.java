@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 public final class DrainageMap {
 	private final HeightField uplift;
 	private final LandNodes land;
+	private final RiverShaper shaper;
 	private final DrainageSettings settings;
 
 	/**
@@ -49,15 +50,21 @@ public final class DrainageMap {
 	}
 
 	public DrainageMap(
-			final HeightField uplift, final MoistureField moisture,
+			final long seed, final HeightField uplift, final MoistureField moisture,
 			final DrainageSettings settings) {
 		this.uplift = uplift;
 		this.land = new LandNodes(uplift, moisture, settings.latticeBlocks());
+		this.shaper = new RiverShaper(seed, uplift);
 		this.settings = settings;
 	}
 
 	public DrainageSettings settings() {
 		return settings;
+	}
+
+	/** How two areas describe the finished rivers both hold. See {@link RiverArea#compareRivers}. */
+	public RiverArea.Comparison compareRivers(final RiverArea one, final RiverArea other) {
+		return one.compareRivers(other, shaper);
 	}
 
 	/** How many areas are held solved, for the cost reporting. */
@@ -136,6 +143,21 @@ public final class DrainageMap {
 				nearest.hillslope(),
 				area.lakeSurfaceAt(worldX, worldZ),
 				area.endorheicAt(worldX, worldZ));
+	}
+
+	/**
+	 * The rivers beside one column.
+	 *
+	 * <p>Unlike {@link #sample}, which knows channels as straight lines for views too wide to
+	 * show more, these are the rivers as they lie in the finished ground, bends and all.
+	 */
+	public RiversBeside riversBeside(final double worldX, final double worldZ) {
+		return areaAt(worldX, worldZ).riversBeside(worldX, worldZ, shaper);
+	}
+
+	/** Water level of a lake this point can lie in, or {@link DrainageSample#NO_LAKE}. */
+	public double lakeSurfaceAt(final double worldX, final double worldZ) {
+		return areaAt(worldX, worldZ).lakeSurfaceAt(worldX, worldZ);
 	}
 
 	/**

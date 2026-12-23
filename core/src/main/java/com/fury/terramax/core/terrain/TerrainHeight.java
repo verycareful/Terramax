@@ -9,6 +9,7 @@ import com.fury.terramax.core.erosion.Traveller;
 import com.fury.terramax.core.erosion.WindowStore;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
+import com.fury.terramax.core.fluvial.RiverSample;
 import com.fury.terramax.core.geology.Rock;
 import java.util.Collection;
 import java.util.OptionalDouble;
@@ -85,13 +86,20 @@ public final class TerrainHeight implements HeightField {
 		MarginWeights margins = new MarginWeights();
 		UpliftHeight.Sample built = uplift.sample(worldX, worldZ, margins);
 		DrainageSample drain = drainage.sample(worldX, worldZ);
+		RiverSample river = drainage.riversBeside(worldX, worldZ).at(worldX, worldZ);
 		double surface = heightAt(worldX, worldZ);
 
-		return new TerrainColumn(surface, waterLevel(surface, drain), drain, built, margins);
+		return new TerrainColumn(
+				surface, waterLevel(surface, drain, river), drain, river, built, margins);
 	}
 
-	/** A lake where the drainage left one, the sea where the ground is below it. */
-	private double waterLevel(final double surface, final DrainageSample drain) {
+	/** A river on its bed, a lake where the drainage left one, the sea where the ground is below it. */
+	private double waterLevel(
+			final double surface, final DrainageSample drain, final RiverSample river) {
+		if (river.onWater() && river.level() > Math.max(surface, uplift.seaLevel())) {
+			return river.level();
+		}
+
 		// A lake lower than the sea is part of the sea.
 		if (drain.underLake(surface) && drain.lakeSurface() > uplift.seaLevel()) {
 			return drain.lakeSurface();

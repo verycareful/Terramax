@@ -229,8 +229,11 @@ final class StandingWater {
 		return low;
 	}
 
+	/** Lakes stand at whole blocks, as rivers do, so that the two meet without a step. */
 	private void fill(
-			final int[] group, final int count, final double settled, final boolean neverFull) {
+			final int[] group, final int count, final double balance, final boolean neverFull) {
+		double settled = Math.floor(balance);
+
 		for (int k = 0; k < count; k++) {
 			int i = group[k];
 

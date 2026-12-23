@@ -9,24 +9,30 @@ public final class ErodedWindow {
 	private final KeptHeights heights;
 	private final KeptDebris debris;
 	private final ExposureGrid exposure;
-	private final DrownedMouths mouths;
+	private final LakeGrid lakes;
 
 	/**
 	 * @param debris   null for a window solved without loose ground
 	 * @param exposure null for the same windows
+	 * @param lakes    lakes nearby, whose rims stay whole
 	 */
 	ErodedWindow(
 			final KeptHeights heights, final KeptDebris debris, final ExposureGrid exposure,
-			final DrownedMouths mouths) {
+			final LakeGrid lakes) {
 		this.heights = heights;
 		this.debris = debris;
 		this.exposure = exposure;
-		this.mouths = mouths;
+		this.lakes = lakes;
 	}
 
-	/** Ground height. The position must lie in the usable square. */
+	/** Ground height, before rivers cut their beds. The position must lie in the usable square. */
 	public double heightAt(final double x, final double z) {
-		return mouths.lower(SummitEasing.ease(heights.heightAt(x, z)), x, z);
+		return SummitEasing.ease(heights.heightAt(x, z));
+	}
+
+	/** Lowest the ground may lie here without letting a lake out. */
+	double lakeFloorAt(final double x, final double z) {
+		return lakes.lowestAt(x, z);
 	}
 
 	/** The loose ground here, or none where the window was solved without it. */
@@ -43,12 +49,12 @@ public final class ErodedWindow {
 		heights.writeTo(out);
 		debris.writeTo(out);
 		exposure.writeTo(out);
-		mouths.writeTo(out);
+		lakes.writeTo(out);
 	}
 
 	static ErodedWindow readFrom(final DataInputStream in, final long seed) throws IOException {
 		return new ErodedWindow(
 				KeptHeights.readFrom(in, seed), KeptDebris.readFrom(in, seed),
-				ExposureGrid.readFrom(in), DrownedMouths.readFrom(in));
+				ExposureGrid.readFrom(in), LakeGrid.readFrom(in));
 	}
 }

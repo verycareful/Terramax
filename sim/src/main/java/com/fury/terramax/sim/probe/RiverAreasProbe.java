@@ -4,6 +4,8 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.RiverArea;
 import com.fury.terramax.sim.MapView;
 import com.fury.terramax.sim.TerrainModel;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -18,6 +20,9 @@ import java.util.stream.IntStream;
  */
 public final class RiverAreasProbe implements Probe {
 	private static final double BLOCKS_PER_KM = 1_000.0;
+
+	/** Pairs of neighbours whose finished rivers are compared. Each takes seconds. */
+	private static final int RIVER_PAIRS = 6;
 
 	@Override
 	public String name() {
@@ -42,6 +47,7 @@ public final class RiverAreasProbe implements Probe {
 				.mapToObj(a -> drainage.areaAt(firstX + a % across * side, firstZ + a / across * side))
 				.toArray(RiverArea[]::new);
 
+		List<RiverArea[]> pairs = new ArrayList<>();
 		int shared = 0;
 		int different = 0;
 		int unsettled = 0;
@@ -58,14 +64,29 @@ public final class RiverAreasProbe implements Probe {
 					RiverArea.Comparison seen = areas[a].compare(areas[next]);
 					shared += seen.shared();
 					different += seen.different();
+					pairs.add(new RiverArea[] {areas[a], areas[next]});
 				}
 			}
+		}
+
+		int step = Math.max(1, pairs.size() / RIVER_PAIRS);
+		int points = 0;
+		int apart = 0;
+		int compared = 0;
+
+		for (int p = 0; p < pairs.size() && compared < RIVER_PAIRS; p += step) {
+			RiverArea.Comparison seen = drainage.compareRivers(pairs.get(p)[0], pairs.get(p)[1]);
+			points += seen.shared();
+			apart += seen.different();
+			compared++;
 		}
 
 		return ProbeResult.titled("")
 				.row("RIVER AREAS, %d of %,.0f km", areas.length, side / BLOCKS_PER_KM)
 				.row("  neighbours disagree    %,d of %,d shared cells and channels%s",
 						different, shared, different == 0 ? "" : "   *** SEAM")
+				.row("  finished rivers differ %,d of %,d shared points, %d of %d pairs compared%s",
+						apart, points, compared, pairs.size(), apart == 0 ? "" : "   *** SEAM")
 				.row("  water rising           %,d cells%s", rising, rising == 0 ? "" : "   *** DEFECT")
 				.row("  looked past their edge %s", margins.entrySet().stream()
 						.map(m -> String.format("%,.0f km: %d", m.getKey(), m.getValue()))

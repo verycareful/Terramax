@@ -4,6 +4,7 @@ import com.fury.terramax.core.fluvial.ChannelNetwork.Segment;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /** Where the channels of a routed lattice run, and how low their beds lie. */
 final class ChannelCourses {
@@ -23,6 +24,7 @@ final class ChannelCourses {
 	private final StandingWater water;
 	private final DrainageSettings settings;
 	private final boolean[] channel;
+	private final double[] profile;
 
 	/** @param catchment how many cells drain through each cell, itself included */
 	ChannelCourses(
@@ -38,6 +40,13 @@ final class ChannelCourses {
 					&& (catchment[i] >= settings.channelCatchmentCells()
 							|| flow.accumulated(i) >= settings.channelFlow());
 		}
+
+		this.profile = channelProfile();
+	}
+
+	/** How low a channel's bed lies in each cell. */
+	double[] beds() {
+		return IntStream.range(0, profile.length).mapToDouble(this::bedAt).toArray();
 	}
 
 	/** The pieces of channel that touch a square of cells. */
@@ -45,7 +54,6 @@ final class ChannelCourses {
 		int size = flow.size();
 		int[] order = strahler();
 		int[] stream = streams(order);
-		double[] profile = channelProfile();
 		double[] pointX = new double[size];
 		double[] pointZ = new double[size];
 
@@ -67,7 +75,7 @@ final class ChannelCourses {
 
 			segments.add(new Segment(
 					pointX[i], pointZ[i], pointX[next], pointZ[next],
-					bedAt(profile, i), bedAt(profile, next),
+					bedAt(i), bedAt(next),
 					flow.accumulated(i), order[i], flow.worldCell(stream[i])));
 		}
 
@@ -82,7 +90,7 @@ final class ChannelCourses {
 	 * because inside a depression the filled level is the water and the bed is the
 	 * ground beneath it. Carving to the water would turn every lake into a plateau.
 	 */
-	private double bedAt(final double[] profile, final int i) {
+	private double bedAt(final int i) {
 		return Math.min(profile[i], flow.surface(i));
 	}
 
@@ -116,8 +124,9 @@ final class ChannelCourses {
 			int i = processOrder[rank];
 			int next = flow.downstream(i);
 
-			if (next < 0) {
-				channelProfile[i] = flow.surface(i);
+			// What reaches a dry pan or the end of a closed basin goes no further down.
+			if (next < 0 || water.isSink(i) || water.isPlaya(i)) {
+				channelProfile[i] = Math.max(flow.surface(i), water.level(i));
 				continue;
 			}
 

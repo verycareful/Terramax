@@ -3,7 +3,7 @@ package com.fury.terramax.core.erosion;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.climate.TemperatureField;
-import com.fury.terramax.core.fluvial.DrainageSample;
+import com.fury.terramax.core.fluvial.RiverSample;
 import com.fury.terramax.core.util.FractalNoise2D;
 
 /**
@@ -79,10 +79,16 @@ public final class CoverField {
 	private static final double GRAVEL_BEACH_SLOPE = 0.8;
 	private static final double BEACH_DEPTH = 3.0;
 
-	/** Rise of the banks over a river's bed from which its gravel shows. */
-	private static final double CUT_IN = 2.0;
-	private static final double BANK_REACH = 14.0;
-	private static final double BED_DEPTH = 2.0;
+	/** Fall of a river per block that keeps its whole bed gravel, and what else weighs in. */
+	private static final double GRAVEL_FALL = 0.03;
+	private static final double INSIDE_SAY = 0.7;
+	private static final double RIVER_PATCH_SAY = 0.4;
+	private static final double MOSTLY_GRAVEL = 0.5;
+
+	/** Bars of gravel that a river leaves beside its water: their width, and how high they lie. */
+	private static final double BAR_WIDTH = 5.0;
+	private static final double BAR_HEIGHT = 1.6;
+	private static final double BAR_DEPTH = 2.0;
 
 	/** Slope up to which a river lays down more than it takes. */
 	private static final double LEVEL_BED_SLOPE = 0.4;
@@ -141,7 +147,6 @@ public final class CoverField {
 
 	private final RockField rocks;
 	private final TemperatureField temperature;
-	private final ErosionSettings.Rivers rivers;
 	private final FractalNoise2D patch;
 	private final FractalNoise2D wide;
 	private final FractalNoise2D ragged;
@@ -151,10 +156,9 @@ public final class CoverField {
 
 	CoverField(
 			final long seed, final RockField rocks, final TemperatureField temperature,
-			final PrevailingWind wind, final ErosionSettings.Rivers rivers) {
+			final PrevailingWind wind) {
 		this.rocks = rocks;
 		this.temperature = temperature;
-		this.rivers = rivers;
 		this.patch = FractalNoise2D.standard(seed ^ SALT_PATCH, 4, 70.0);
 		this.wide = FractalNoise2D.standard(seed ^ SALT_WIDE, 3, 420.0);
 		this.ragged = FractalNoise2D.standard(seed ^ SALT_RAGGED, 2, RAGGED_WIDTH);
@@ -171,11 +175,11 @@ public final class CoverField {
 	 * @param ground     the finished ground
 	 * @param surface    its height here
 	 * @param waterLevel level of the water over it, or lower than any ground where it is dry
-	 * @param river      the nearest channel
+	 * @param river      the river the column lies in or beside
 	 */
 	public GroundCover at(
 			final double x, final double z, final ErodedGround ground,
-			final double surface, final double waterLevel, final DrainageSample river) {
+			final double surface, final double waterLevel, final RiverSample river) {
 		GroundStyle style = rocks.styleAt(x, z);
 		Site site = new Site(x, z, ground, surface, waterLevel - surface,
 				waterLevel > WindowSolver.SHORE, ground.exposureAt(x, z), style.rain(),
@@ -183,18 +187,17 @@ public final class CoverField {
 				RAGGED_SAY * ragged.sample(x, z));
 
 		if (holdsWater(surface, waterLevel)) {
-			return underWater(site).under(snow.onWater(site, isNear(river, 0.0)));
+			return (river.onWater() ? riverBed(site, river) : underWater(site))
+					.under(snow.onWater(site, river.onWater()));
 		}
 
 		return onDryGround(site, river, ground.looseAt(x, z)).under(snow.onLand(site));
 	}
 
 	private GroundCover onDryGround(
-			final Site site, final DrainageSample river, final LooseGround loose) {
-		boolean byRiver = isNear(river, BED_EDGE);
-
-		if (byRiver && isCutIn(site, river)) {
-			return GroundCover.of(Cover.GRAVEL, BED_DEPTH);
+			final Site site, final RiverSample river, final LooseGround loose) {
+		if (isBar(site, river)) {
+			return GroundCover.of(Cover.GRAVEL, BAR_DEPTH);
 		}
 
 		Cover beach = beach(site);
@@ -203,7 +206,7 @@ public final class CoverField {
 			return GroundCover.of(beach, BEACH_DEPTH);
 		}
 
-		return onLand(site, byRiver && loose.depth() < RIVER_LOAD.depth()
+		return onLand(site, river.edge() < BED_EDGE && loose.depth() < RIVER_LOAD.depth()
 				&& site.slope() < LEVEL_BED_SLOPE ? RIVER_LOAD : loose);
 	}
 
@@ -215,10 +218,25 @@ public final class CoverField {
 		return Math.ceil(waterLevel - BLOCK_CENTRE) > Math.ceil(surface - BLOCK_CENTRE);
 	}
 
-	/** Whether a river large enough to hold the ground runs within some blocks of its bed's edge. */
-	private boolean isNear(final DrainageSample river, final double blocks) {
-		return river.hasChannel() && river.discharge() >= rivers.minDischarge()
-				&& river.distance() < rivers.halfWidth() + blocks;
+	/** What a river's bed is made of: gravel where the water is fast or a bend slows it, else sand or mud. */
+	private static GroundCover riverBed(final Site site, final RiverSample river) {
+		if (site.slope() > BARE_BED_SLOPE) {
+			return GroundCover.BARE;
+		}
+
+		return GroundCover.of(isGravel(site, river) ? Cover.GRAVEL
+				: site.rain() > MUDDY_RAIN ? Cover.MUD : Cover.SAND, SEDIMENT_DEPTH);
+	}
+
+	private static boolean isGravel(final Site site, final RiverSample river) {
+		return Math.min(1.0, river.fall() / GRAVEL_FALL) + INSIDE_SAY * river.inside()
+				+ RIVER_PATCH_SAY * site.patch() + site.ragged() > MOSTLY_GRAVEL;
+	}
+
+	/** Whether the river has left gravel beside its water. */
+	private static boolean isBar(final Site site, final RiverSample river) {
+		return river.edge() < BAR_WIDTH * (1.0 + site.patch() + site.ragged())
+				&& site.surface() - river.level() < BAR_HEIGHT && isGravel(site, river);
 	}
 
 	private GroundCover underWater(final Site site) {
@@ -250,28 +268,6 @@ public final class CoverField {
 	/** Waves lose their strength on the way up an inlet. */
 	private static double reaching(final Exposure exposure) {
 		return exposure.waves() * Math.exp(-exposure.inland() / (STILL_BEACH + OPEN_BEACH));
-	}
-
-	/**
-	 * Whether this is the bed of a river that shows.
-	 *
-	 * <p>Only one that has cut into the ground does. On level ground beds run straight from node
-	 * to node, and a strip of gravel would draw the line.
-	 */
-	private boolean isCutIn(final Site site, final DrainageSample river) {
-		if (river.distance() > rivers.halfWidth() * (1.0 + site.patch())) {
-			return false;
-		}
-
-		double highest = Double.NEGATIVE_INFINITY;
-
-		for (int k = 0; k < Neighbours.COUNT; k++) {
-			double reach = BANK_REACH / Neighbours.LENGTH[k];
-			highest = Math.max(highest, site.ground().heightAt(
-					site.x() + Neighbours.DX[k] * reach, site.z() + Neighbours.DZ[k] * reach));
-		}
-
-		return highest - site.surface() > CUT_IN * (1.0 + site.patch() + site.ragged());
 	}
 
 	/** The kind of beach here, or none. */

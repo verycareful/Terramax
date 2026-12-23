@@ -84,7 +84,7 @@ public record TerramaxWorld(
 		UpliftHeight uplift = new UpliftHeight(seed, tectonic, regions, settings.terrain());
 
 		// Routes the full uplift surface, where a plateau does redirect a river.
-		DrainageMap drainage = new DrainageMap(uplift, gating, settings.drainage());
+		DrainageMap drainage = new DrainageMap(seed, uplift, gating, settings.drainage());
 
 		// Erosion wears the two sides of a range differently, so it reads rain on the ordinary
 		// lattice: the gating one is too coarse to tell them apart.
@@ -99,10 +99,10 @@ public record TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,
 				uplift, drainage,
 				new TerrainHeight(uplift, drainage,
-						new ErodedGround(solver::solve, erosion.window()),
+						new ErodedGround(solver::solve, drainage, erosion.window()),
 						solver.rocks(), solver.covers()),
 				new TerrainHeight(uplift, drainage,
-						new ErodedGround(solver::solveRoughly, erosion.rough()),
+						new ErodedGround(solver::solveRoughly, drainage, erosion.rough()),
 						solver.rocks(), solver.covers()));
 	}
 

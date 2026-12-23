@@ -1,0 +1,188 @@
+package com.fury.terramax.core.fluvial;
+
+import static com.fury.terramax.core.util.Interpolation.lerp;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The finished rivers of one tree within a square of the world, sorted so that a column finds
+ * those beside it.
+ */
+final class Rivers {
+	/** Blocks past its bank at which a river is still found. */
+	static final double REACH = 64.0;
+
+	/** Blocks along the side of the squares that pieces are sorted into. */
+	private static final double SQUARE = 64.0;
+
+	/** Width of the slope from a drowned river up to the ground beside it, in widths and at least. */
+	private static final double VALLEY_WIDTHS = 1.5;
+	private static final double LEAST_VALLEY = 10.0;
+
+	/** Deepest that a drowned river lies under the sea, in depths. */
+	private static final double DROWNED_DEPTHS = 3.0;
+
+	/** Blocks up and down the river that its fall and its bend are measured over. */
+	private static final double FALL_BLOCKS = 100.0;
+	private static final double BEND_WIDTHS = 1.5;
+
+	/** Turn over that stretch that makes a tight bend. */
+	private static final double TIGHT_TURN = 1.2;
+
+	private final Map<Long, Piece[]> squares;
+
+	/**
+	 * A straight piece of a river, from its upstream end to its downstream one.
+	 *
+	 * @param half0   half the width at the upstream end
+	 * @param level   water level all along
+	 * @param drowned height of the bed where the sea has flooded it, or 0 where it has not
+	 * @param inLake  whether it lies in a lake, which has a shore of its own
+	 * @param turn    how sharply the river bends here, from 0 to 1, positive if its inside lies
+	 *                where positive offsets do
+	 */
+	record Piece(
+			double x0, double z0, double x1, double z1, double half0, double half1,
+			double depth0, double depth1, double level, double drowned0, double drowned1,
+			boolean inLake, double fall, double turn) {
+		boolean isDrowned() {
+			return drowned0 < 0.0 || drowned1 < 0.0;
+		}
+
+		/** Blocks past the bank at which this piece has a say. */
+		double reach() {
+			return isDrowned() ? Math.max(REACH, valley(Math.max(half0, half1))) : REACH;
+		}
+
+		/** How far along the piece the point nearest to a place lies, from 0 to 1. */
+		double along(final double x, final double z) {
+			double dx = x1 - x0;
+			double dz = z1 - z0;
+			double lengthSquared = dx * dx + dz * dz;
+
+			return lengthSquared == 0.0 ? 0.0
+					: Math.clamp(((x - x0) * dx + (z - z0) * dz) / lengthSquared, 0.0, 1.0);
+		}
+
+		double distance(final double x, final double z, final double t) {
+			double dx = x - lerp(x0, x1, t);
+			double dz = z - lerp(z0, z1, t);
+
+			return Math.sqrt(dx * dx + dz * dz);
+		}
+
+		/** Positive on one side of the river, negative on the other. */
+		double side(final double x, final double z) {
+			return Math.signum((x1 - x0) * (z - z0) - (z1 - z0) * (x - x0));
+		}
+	}
+
+	private Rivers(final Map<Long, Piece[]> squares) {
+		this.squares = squares;
+	}
+
+	static double valley(final double half) {
+		return Math.max(LEAST_VALLEY, VALLEY_WIDTHS * 2.0 * half);
+	}
+
+	/** Sorts the shaped rivers that a point of a square can lie beside. */
+	static Rivers of(
+			final RiverTree tree, final double originX, final double originZ,
+			final double side) {
+		Map<Long, List<Piece>> sorted = new HashMap<>();
+
+		for (RiverStem stem : tree.stems()) {
+			for (Piece piece : pieces(stem)) {
+				double reach = piece.reach() + Math.max(piece.half0, piece.half1);
+				double west = Math.max(originX, Math.min(piece.x0, piece.x1) - reach);
+				double east = Math.min(originX + side, Math.max(piece.x0, piece.x1) + reach);
+				double north = Math.max(originZ, Math.min(piece.z0, piece.z1) - reach);
+				double south = Math.min(originZ + side, Math.max(piece.z0, piece.z1) + reach);
+
+				if (west > east || north > south) {
+					continue;
+				}
+
+				for (long z = square(north); z <= square(south); z++) {
+					for (long x = square(west); x <= square(east); x++) {
+						sorted.computeIfAbsent(FlowLattice.worldCell(x, z), k -> new ArrayList<>())
+								.add(piece);
+					}
+				}
+			}
+		}
+
+		Map<Long, Piece[]> squares = HashMap.newHashMap(sorted.size());
+		sorted.forEach((key, pieces) -> squares.put(key, pieces.toArray(Piece[]::new)));
+
+		return new Rivers(squares);
+	}
+
+	private static long square(final double at) {
+		return (long) Math.floor(at / SQUARE);
+	}
+
+	static List<Piece> pieces(final RiverStem stem) {
+		List<Piece> pieces = new ArrayList<>(stem.points() - 1);
+		double[] along = RiverStem.lengths(stem.x, stem.z);
+		int above = 0;
+		int below = 0;
+
+		for (int i = 0; i < stem.points() - 1; i++) {
+			while (along[i] - along[above] > FALL_BLOCKS) {
+				above++;
+			}
+
+			while (below < stem.points() - 1 && along[below] - along[i] < FALL_BLOCKS) {
+				below++;
+			}
+
+			// The water falls at the start of a piece, but not before it has left a lake.
+			double level = stem.inLake[i] ? stem.level[i] : stem.level[i + 1];
+			pieces.add(new Piece(stem.x[i], stem.z[i], stem.x[i + 1], stem.z[i + 1],
+					RiverSize.width(stem.flow[i]) / 2.0, RiverSize.width(stem.flow[i + 1]) / 2.0,
+					RiverSize.depth(stem.flow[i]), RiverSize.depth(stem.flow[i + 1]),
+					level, drowned(stem, i, level), drowned(stem, i + 1, level),
+					stem.inLake[i] && stem.inLake[i + 1],
+					(stem.level[above] - stem.level[below]) / Math.max(1.0, along[below] - along[above]),
+					turn(stem, along, i)));
+		}
+
+		return pieces;
+	}
+
+	private static double drowned(final RiverStem stem, final int i, final double level) {
+		return level > 0.0 ? 0.0
+				: Math.min(0.0, Math.max(stem.bed[i], -DROWNED_DEPTHS * RiverSize.depth(stem.flow[i])));
+	}
+
+	private static double turn(final RiverStem stem, final double[] along, final int i) {
+		double reach = BEND_WIDTHS * RiverSize.width(stem.flow[i]);
+		int from = i;
+		int to = i + 1;
+
+		while (from > 0 && along[i] - along[from] < reach) {
+			from--;
+		}
+
+		while (to < stem.points() - 1 && along[to] - along[i + 1] < reach) {
+			to++;
+		}
+
+		double inX = stem.x[i] - stem.x[from];
+		double inZ = stem.z[i] - stem.z[from];
+		double outX = stem.x[to] - stem.x[i + 1];
+		double outZ = stem.z[to] - stem.z[i + 1];
+
+		return Math.clamp(Math.atan2(inX * outZ - inZ * outX, inX * outX + inZ * outZ)
+				/ TIGHT_TURN, -1.0, 1.0);
+	}
+
+	/** The pieces that may lie beside a place, or null where there are none. */
+	Piece[] near(final double x, final double z) {
+		return squares.get(FlowLattice.worldCell(square(x), square(z)));
+	}
+}

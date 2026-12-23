@@ -10,9 +10,6 @@ import com.fury.terramax.core.climate.WindField;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.geology.RockHistory;
 import com.fury.terramax.core.terrain.UpliftHeight;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ForkJoinPool;
-import java.util.concurrent.ForkJoinTask;
 import java.util.stream.IntStream;
 
 /**
@@ -45,9 +42,6 @@ public final class WindowSolver {
 	/** Unevenness of the ground before the first step, which gives water somewhere to run. */
 	private static final double START_ROUGHNESS = 5.0;
 	private static final double START_MIN_HEIGHT = 1.0;
-
-	/** How far a river's bed may stand above the lowest ground a nearby lower river allows. */
-	private static final double BED_ABOVE_FLOOR = 8.0;
 
 	/** Below this the rounding is too weak to see. */
 	private static final double LEAST_CREEP = 0.01;
@@ -83,7 +77,7 @@ public final class WindowSolver {
 		this.history = new RockHistory(seed);
 		this.rocks = new RockField(history, styles, uplift, UPLIFT_CELL);
 		this.wind = new PrevailingWind(wind, temperature);
-		this.covers = new CoverField(seed, rocks, temperature, this.wind, settings.rivers());
+		this.covers = new CoverField(seed, rocks, temperature, this.wind);
 		this.forWindows = lookups(styles, UPLIFT_CELL, RIVER_CELL);
 		this.forRough = lookups(styles, settings.coarse().cell(), settings.coarse().cell());
 	}
@@ -108,7 +102,7 @@ public final class WindowSolver {
 			final StyleField styles, final double upliftCell, final double riverCell) {
 		return new Lookups(upliftCell, riverCell, upliftTiles(upliftCell),
 				StyleGrid.tiles(styles, upliftCell),
-				RiverGrid.tiles(drainage, settings.rivers(), riverCell));
+				RiverGrid.tiles(drainage, riverCell));
 	}
 
 	private SharedTiles<double[]> upliftTiles(final double cell) {
@@ -127,13 +121,6 @@ public final class WindowSolver {
 	private record Surroundings(ErosionGrid uplift, StyleGrid styles, RiverGrid rivers) {
 	}
 
-	/** The pool this thread belongs to, so that a solve held to a few cores stays on them. */
-	private static ForkJoinPool currentPool() {
-		ForkJoinPool pool = ForkJoinTask.getPool();
-
-		return pool == null ? ForkJoinPool.commonPool() : pool;
-	}
-
 	/**
 	 * Solves the window around a centre. Takes seconds, on this thread and its pool, or the
 	 * common pool if it has none.
@@ -144,8 +131,6 @@ public final class WindowSolver {
 		double fineHalf = usable + window.fineMargin();
 		Surroundings around = surroundings(
 				forWindows, centreX, centreZ, fineHalf + window.wideMargin());
-		CompletableFuture<DrownedMouths> mouths = CompletableFuture.supplyAsync(() ->
-				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable), currentPool());
 		ErosionSettings.Stage fine = settings.fine();
 		Eroded eroded = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin());
 
@@ -161,7 +146,8 @@ public final class WindowSolver {
 		return new ErodedWindow(
 				KeptHeights.of(grid, seed, centreX, centreZ, usable),
 				KeptDebris.of(grid, debris, seed, centreX, centreZ, usable),
-				ExposureGrid.of(grid, wind, centreX, centreZ, fineHalf, usable), mouths.join());
+				ExposureGrid.of(grid, wind, centreX, centreZ, fineHalf, usable),
+				around.rivers().lakes().crop(centreX, centreZ, usable));
 	}
 
 	/**
@@ -180,7 +166,7 @@ public final class WindowSolver {
 				KeptHeights.of(erodeCoarsely(around, centreX, centreZ, wideHalf).grid(),
 						seed, centreX, centreZ, window.spacing()),
 				null, null,
-				around.rivers().mouths(settings.rivers(), centreX, centreZ, window.spacing()));
+				around.rivers().lakes().crop(centreX, centreZ, window.spacing()));
 	}
 
 	private Surroundings surroundings(
@@ -191,7 +177,7 @@ public final class WindowSolver {
 		return new Surroundings(
 				raised,
 				new StyleGrid(shared.styles(), shared.upliftCell(), centreX, centreZ, half),
-				new RiverGrid(drainage, shared.rivers(), settings.rivers(), raised, noise.rough(),
+				new RiverGrid(drainage, shared.rivers(), raised, noise.rough(),
 						shared.riverCell(), centreX, centreZ, half));
 	}
 
@@ -247,8 +233,7 @@ public final class WindowSolver {
 		double floor = around.rivers().floorAt(x, z);
 		double base = Math.min(budget, Math.max(SHORE, floor));
 		double rough = noise.rough().sample(x, z);
-		double bed = around.rivers().bedWithin(
-				Math.max(settings.rivers().halfWidth(), RIVER_CELLS * grid.cell), x, z);
+		double river = around.rivers().heldAt(RIVER_CELLS * grid.cell, budget, x, z);
 		int i = c % grid.size;
 		int j = c / grid.size;
 		double lakeFloor = around.rivers().lakes().lowestAt(x, z);
@@ -257,10 +242,9 @@ public final class WindowSolver {
 		if (around.rivers().lakes().covers(x, z)) {
 			ground.outlet[c] = true;
 			grid.heights[c] = lakeFloor;
-		} else if (!Double.isNaN(bed)) {
+		} else if (!Double.isNaN(river)) {
 			ground.outlet[c] = true;
-			grid.heights[c] = Math.max(lakeFloor, Math.min(Math.min(budget, Math.max(SHORE, bed)),
-					Math.max(SHORE, floor + BED_ABOVE_FLOOR)));
+			grid.heights[c] = river > SHORE ? river : Math.min(budget, SHORE);
 		} else if (edge) {
 			ground.outlet[c] = true;
 			grid.heights[c] = before == null ? base : before.heightAt(x, z);
@@ -268,13 +252,20 @@ public final class WindowSolver {
 			ground.outlet[c] = true;
 			grid.heights[c] = Math.max(lakeFloor, budget);
 		} else {
-			grid.heights[c] = Math.max(lakeFloor, before == null
+			// What the grid before held for the river, this one frees again.
+			double bank = before == null ? Double.NaN
+					: around.rivers().heldAt(RIVER_CELLS * before.cell, budget, x, z);
+			double start = before == null
 					? Math.max(START_MIN_HEIGHT, budget + START_ROUGHNESS * rough)
-					: before.heightAt(x, z));
+					: before.heightAt(x, z);
+			grid.heights[c] = Math.max(lakeFloor,
+					Double.isNaN(bank) ? start : Math.max(start, bank));
 		}
 
 		GroundStyle style = around.styles().at(x, z);
-		ground.floor[c] = Math.max(lakeFloor, Math.min(budget, floor));
+		// A river leaves a lake through a gap in its rim.
+		ground.floor[c] = Double.isNaN(river) ? Math.max(lakeFloor, Math.min(budget, floor))
+				: grid.heights[c];
 		describe(ground, c, x, z, budget, base, rough, style);
 	}
 

@@ -97,11 +97,6 @@ final class LakeGrid {
 		return lowest == null ? NO_LIMIT : lowest.at(x, z);
 	}
 
-	/** The same at a node of the grid the lakes were given on. */
-	double lowestAtNode(final int c) {
-		return lowest == null ? NO_LIMIT : lowest.values()[c];
-	}
-
 	/** True where this point is under a lake, whose bed neither rises nor wears. */
 	boolean covers(final double x, final double z) {
 		return lowest != null && lowest.at(x, z) < levels.nearest(x, z);

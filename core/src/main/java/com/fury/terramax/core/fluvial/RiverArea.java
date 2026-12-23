@@ -1,8 +1,17 @@
 package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.fluvial.ChannelNetwork.Segment;
+import com.fury.terramax.core.fluvial.Rivers.Piece;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -30,6 +39,9 @@ public final class RiverArea {
 	/** Cells past the area whose channels a search from inside it can reach. */
 	private static final int SEARCH_CELLS = 8;
 
+	/** Cells past the area from which a river can still bend into it. */
+	private static final int RIVER_CELLS = 3;
+
 	private final int marginCells;
 	private final boolean settled;
 	private final double spacing;
@@ -37,6 +49,12 @@ public final class RiverArea {
 	private final double originZ;
 	private final int side;
 	private final ChannelNetwork channels;
+	private final List<RiverTree> trees;
+
+	private final int[][] treesNear;
+
+	/** The finished rivers of each tree, once somebody needs them. Wide views never do. */
+	private final AtomicReferenceArray<CompletableFuture<Rivers>> rivers;
 
 	private final double[] lakeLevel;
 	private final boolean[] terminalLake;
@@ -51,7 +69,7 @@ public final class RiverArea {
 	/**
 	 * How two areas describe the ground both hold.
 	 *
-	 * @param shared    cells and pieces of channel in it
+	 * @param shared    cells and pieces of channel in it, or points of finished rivers
 	 * @param different those the two do not agree on
 	 */
 	public record Comparison(int shared, int different) {
@@ -90,9 +108,14 @@ public final class RiverArea {
 				i -> water.isSink(i) ? 0.0 : 1.0,
 				i -> water.isSink(i) ? 0.0 : 1.0, catchment);
 
-		this.channels = new ChannelNetwork(
-				new ChannelCourses(flow, water, catchment, settings).within(kept),
+		ChannelCourses courses = new ChannelCourses(flow, water, catchment, settings);
+		this.channels = new ChannelNetwork(courses.within(kept),
 				originX, originZ, side * spacing, settings.bucketSizeBlocks());
+		this.trees = new RiverTrees(
+				flow, water, settings, courses.beds(), i -> gain[i], i -> retention[i])
+				.near(kept.grown(RIVER_CELLS - SEARCH_CELLS));
+		this.treesNear = treesNear();
+		this.rivers = new AtomicReferenceArray<>(trees.size());
 
 		int cells = side * side;
 		int[] mouths = flow.mouths();
@@ -209,7 +232,49 @@ public final class RiverArea {
 		return risingCells;
 	}
 
-	/** Compares the lakes and rivers of two areas where they overlap, to the last bit. */
+	/**
+	 * Compares the finished rivers that two areas both hold, to the last bit. Shapes them all,
+	 * which takes seconds.
+	 */
+	Comparison compareRivers(final RiverArea other, final RiverShaper shaper) {
+		Map<Long, RiverStem> mine = new HashMap<>();
+		int shared = 0;
+		int different = 0;
+
+		for (int t = 0; t < trees.size(); t++) {
+			if (other.holds(trees.get(t))) {
+				rivers(t, shaper);
+				trees.get(t).stems().forEach(stem -> mine.put(stem.spring, stem));
+			}
+		}
+
+		for (int t = 0; t < other.trees.size(); t++) {
+			if (!holds(other.trees.get(t))) {
+				continue;
+			}
+
+			other.rivers(t, shaper);
+
+			for (RiverStem stem : other.trees.get(t).stems()) {
+				RiverStem same = mine.get(stem.spring);
+				shared += stem.points();
+				different += same != null && Arrays.equals(same.x, stem.x)
+						&& Arrays.equals(same.z, stem.z) && Arrays.equals(same.flow, stem.flow)
+						&& Arrays.equals(same.level, stem.level) ? 0 : stem.points();
+			}
+		}
+
+		return new Comparison(shared, different);
+	}
+
+	/** Whether this area has the tree as well. */
+	private boolean holds(final RiverTree tree) {
+		long spring = tree.stems().getFirst().spring;
+
+		return trees.stream().anyMatch(own -> own.stems().getFirst().spring == spring);
+	}
+
+	/** Compares the lakes and channels of two areas where they overlap, to the last bit. */
 	public Comparison compare(final RiverArea other) {
 		int offsetX = (int) Math.round((other.originX - originX) / spacing);
 		int offsetZ = (int) Math.round((other.originZ - originZ) / spacing);
@@ -256,6 +321,100 @@ public final class RiverArea {
 
 	ChannelNetwork channels() {
 		return channels;
+	}
+
+	/**
+	 * The rivers beside a point, with their bends and water. The first to ask for a tree waits
+	 * while it is shaped.
+	 */
+	RiversBeside riversBeside(
+			final double worldX, final double worldZ, final RiverShaper shaper) {
+		int[] near = treesNear[cellAt(worldX, worldZ)];
+
+		if (near == null) {
+			return RiversBeside.NONE;
+		}
+
+		List<Piece> pieces = new ArrayList<>();
+
+		for (int tree : near) {
+			Piece[] found = rivers(tree, shaper).near(worldX, worldZ);
+
+			if (found != null) {
+				Collections.addAll(pieces, found);
+			}
+		}
+
+		return pieces.isEmpty() ? RiversBeside.NONE : new RiversBeside(pieces);
+	}
+
+	private Rivers rivers(final int tree, final RiverShaper shaper) {
+		CompletableFuture<Rivers> known = rivers.get(tree);
+
+		if (known != null) {
+			return known.join();
+		}
+
+		CompletableFuture<Rivers> mine = new CompletableFuture<>();
+
+		if (!rivers.compareAndSet(tree, null, mine)) {
+			return rivers(tree, shaper);
+		}
+
+		try {
+			shaper.shape(trees.get(tree));
+			mine.complete(Rivers.of(trees.get(tree),
+					originX + SEARCH_CELLS * spacing, originZ + SEARCH_CELLS * spacing,
+					(side - 2 * SEARCH_CELLS) * spacing));
+		} catch (RuntimeException | Error failure) {
+			// Later readers try again rather than wait for good.
+			rivers.set(tree, null);
+			mine.completeExceptionally(failure);
+
+			throw failure;
+		}
+
+		return mine.join();
+	}
+
+	/** For each cell, the trees with a river that can bend to it. */
+	private int[][] treesNear() {
+		int[][] near = new int[side * side][];
+
+		for (int t = 0; t < trees.size(); t++) {
+			for (RiverStem stem : trees.get(t).stems()) {
+				for (int k = 0; k < stem.cellX.length; k++) {
+					int cellX = (int) Math.floor((stem.cellX[k] - originX) / spacing);
+					int cellZ = (int) Math.floor((stem.cellZ[k] - originZ) / spacing);
+
+					for (int z = Math.max(0, cellZ - RIVER_CELLS);
+							z <= Math.min(side - 1, cellZ + RIVER_CELLS); z++) {
+						for (int x = Math.max(0, cellX - RIVER_CELLS);
+								x <= Math.min(side - 1, cellX + RIVER_CELLS); x++) {
+							near[z * side + x] = with(near[z * side + x], t);
+						}
+					}
+				}
+			}
+		}
+
+		return near;
+	}
+
+	/** Trees are added in order, so one that is there already is the last. */
+	private static int[] with(final int[] trees, final int tree) {
+		if (trees == null) {
+			return new int[] {tree};
+		}
+
+		if (trees[trees.length - 1] == tree) {
+			return trees;
+		}
+
+		int[] more = Arrays.copyOf(trees, trees.length + 1);
+		more[trees.length] = tree;
+
+		return more;
 	}
 
 	/**

@@ -122,6 +122,11 @@ final class FlowLattice {
 		long x = Math.round(originX / spacing) + cellX(i);
 		long z = Math.round(originZ / spacing) + cellZ(i);
 
+		return worldCell(x, z);
+	}
+
+	/** The number of the cell this many cells from the world's origin. */
+	static long worldCell(final long x, final long z) {
 		return x << Integer.SIZE | z & 0xFFFFFFFFL;
 	}
 
