@@ -18,6 +18,8 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * A world's terrain, remembering the columns each thread asked about last.
  *
@@ -74,7 +76,7 @@ public final class TerrainColumns {
 
 	public TerrainColumn at(final int blockX, final int blockZ) {
 		Slots recent = slots.get();
-		int slot = (blockX & SLOT_MASK) + (blockZ & SLOT_MASK) * SLOTS_PER_AXIS;
+		int slot = slotOf(blockX, blockZ);
 		TerrainColumn column = recent.columns[slot];
 
 		if (column == null || recent.x[slot] != blockX || recent.z[slot] != blockZ) {
@@ -82,9 +84,14 @@ public final class TerrainColumns {
 			recent.x[slot] = blockX;
 			recent.z[slot] = blockZ;
 			recent.columns[slot] = column;
+			recent.covers[slot] = null;
 		}
 
 		return column;
+	}
+
+	private static int slotOf(final int blockX, final int blockZ) {
+		return (blockX & SLOT_MASK) + (blockZ & SLOT_MASK) * SLOTS_PER_AXIS;
 	}
 
 	/** The rock at each height of a column, in blocks above the sea. Not remembered. */
@@ -92,9 +99,19 @@ public final class TerrainColumns {
 		return world.terrain().rocksAt(blockX, blockZ);
 	}
 
-	/** What lies on the rock of a column. Not remembered. */
+	/** What lies on the rock of a column. */
 	public GroundCover coverAt(final int blockX, final int blockZ) {
-		return world.terrain().coverAt(blockX, blockZ, at(blockX, blockZ));
+		TerrainColumn column = at(blockX, blockZ);
+		Slots recent = slots.get();
+		int slot = slotOf(blockX, blockZ);
+		GroundCover cover = recent.covers[slot];
+
+		if (cover == null) {
+			cover = world.terrain().coverAt(blockX, blockZ, column);
+			recent.covers[slot] = cover;
+		}
+
+		return cover;
 	}
 
 	/** The highest block whose middle is under the surface, given in blocks above the sea. */
@@ -111,5 +128,8 @@ public final class TerrainColumns {
 		private final int[] x = new int[SLOTS_PER_AXIS * SLOTS_PER_AXIS];
 		private final int[] z = new int[SLOTS_PER_AXIS * SLOTS_PER_AXIS];
 		private final TerrainColumn[] columns = new TerrainColumn[SLOTS_PER_AXIS * SLOTS_PER_AXIS];
+
+		/** Null until asked for. Belongs to the column in the same slot. */
+		private final @Nullable GroundCover[] covers = new GroundCover[SLOTS_PER_AXIS * SLOTS_PER_AXIS];
 	}
 }

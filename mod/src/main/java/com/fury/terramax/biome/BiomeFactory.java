@@ -56,15 +56,15 @@ public final class BiomeFactory {
 			final HolderGetter<WorldCarver> carvers) {
 		BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder(placedFeatures, carvers);
 
-		// Everything vanilla gives every overworld biome except its carvers, lava lakes and
-		// blobs of other stone, dirt and gravel. Carvers and lakes cut the terrain's surface,
+		// Everything vanilla gives every overworld biome except its carvers, lava lakes, surface
+		// freezing and blobs of other stone, dirt and gravel. Carvers and lakes cut the terrain's surface,
 		// and below the sea a carved cave would be flooded to its ceiling. The blobs would lie
-		// across the beds of rock.
+		// across the beds of rock. Surface freezing would cover water by the biome's one
+		// temperature, where the terrain knows how cold each place is.
 		BiomeDefaultFeatures.addDefaultCrystalFormations(generation);
 		BiomeDefaultFeatures.addDefaultMonsterRoom(generation);
 		generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, CavePlacements.GLOW_LICHEN);
 		BiomeDefaultFeatures.addDefaultSprings(generation);
-		BiomeDefaultFeatures.addSurfaceFreezing(generation);
 
 		BiomeDefaultFeatures.addDefaultOres(generation);
 		BiomeDefaultFeatures.addDefaultSoftDisks(generation);

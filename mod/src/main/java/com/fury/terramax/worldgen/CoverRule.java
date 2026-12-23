@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.material.rule.RuleEvaluator;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Lays soil, sand and gravel over the rock. Goes in front of {@link RockRule}.
+ * Lays soil, sand, gravel and snow over the rock. Goes in front of {@link RockRule}.
  *
  * @param generationVersion the version the world was created with, saved with the world
  */

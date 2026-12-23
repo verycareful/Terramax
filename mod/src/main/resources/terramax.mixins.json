@@ -9,7 +9,8 @@
 		"CompileContextMixin",
 		"MaterialRuleContextMixin",
 		"NoiseBasedChunkGeneratorMixin",
-		"RandomStateMixin"
+		"RandomStateMixin",
+		"ServerLevelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

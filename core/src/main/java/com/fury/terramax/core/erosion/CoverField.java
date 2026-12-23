@@ -5,7 +5,6 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.Wind;
 import com.fury.terramax.core.fluvial.DrainageSample;
-import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.Hashing;
 
@@ -15,7 +14,8 @@ import com.fury.terramax.core.util.Hashing;
  * <p>Waves sort the shore: they throw sand onto open coasts, leave only gravel on steep ones,
  * and let mud settle where they do not reach. Wind sweeps exposed desert down to gravel and
  * drops the sand in hollows and behind hills. Elsewhere rain and warmth decide whether grass
- * closes over the soil. Where nothing loose stays, the rock is bare.
+ * closes over the soil. Where nothing loose stays, the rock is bare. {@link SnowField} lays snow
+ * and ice over all of it.
  *
  * <p>Noise only moves the edges between covers, so that none runs along a contour.
  */
@@ -33,12 +33,6 @@ public final class CoverField {
 
 	/** Share of fallen rubble from which the ground looks like rubble. */
 	private static final double MOSTLY_RUBBLE = 0.5;
-
-	/** Width of the band in which single blocks of two covers mix. */
-	private static final double GRAIN = 0.12;
-
-	/** Blocks between the places a slope is measured over. */
-	private static final double SLOPE_REACH = 3.0;
 
 	/** Slopes under water too steep for anything but gravel, and for anything at all. */
 	private static final double GRAVEL_BED_SLOPE = 0.45;
@@ -148,6 +142,7 @@ public final class CoverField {
 	private final FractalNoise2D wide;
 	private final FractalNoise2D drift;
 	private final FractalNoise2D clump;
+	private final SnowField snow;
 
 	CoverField(
 			final long seed, final RockField rocks, final TemperatureField temperature,
@@ -161,16 +156,7 @@ public final class CoverField {
 		this.wide = FractalNoise2D.standard(seed ^ SALT_WIDE, 3, 420.0);
 		this.drift = FractalNoise2D.standard(seed ^ SALT_DRIFT, 2, 80.0);
 		this.clump = FractalNoise2D.standard(seed ^ SALT_CLUMP, 2, CLUMP_WIDTH);
-	}
-
-	/** Everything a column's cover follows from. The slope is worked out only when asked for. */
-	private record Site(
-			double x, double z, HeightField ground, double surface, double depth, boolean lake,
-			Exposure exposure, double rain, double warmth, double patch, double grain) {
-		double slope() {
-			return Math.hypot(ground.heightAt(x + SLOPE_REACH, z) - surface,
-					ground.heightAt(x, z + SLOPE_REACH) - surface) / SLOPE_REACH;
-		}
+		this.snow = new SnowField(temperature, wide);
 	}
 
 	/**
@@ -189,12 +175,17 @@ public final class CoverField {
 				waterLevel > WindowSolver.SHORE, ground.exposureAt(x, z), style.rain(),
 				style.seaTemperature() - temperature.cooling(surface), patch.sample(x, z),
 				(Hashing.unitDouble(seed ^ SALT_GRAIN, (long) Math.floor(x), (long) Math.floor(z), 0)
-						- 0.5) * GRAIN);
+						- 0.5) * Site.GRAIN);
 
 		if (holdsWater(surface, waterLevel)) {
-			return underWater(site);
+			return underWater(site).under(snow.onWater(site, isNear(river, 0.0)));
 		}
 
+		return onDryGround(site, river, ground.looseAt(x, z)).under(snow.onLand(site));
+	}
+
+	private GroundCover onDryGround(
+			final Site site, final DrainageSample river, final LooseGround loose) {
 		boolean byRiver = isNear(river, BED_EDGE);
 
 		if (byRiver && isCutIn(site, river)) {
@@ -206,8 +197,6 @@ public final class CoverField {
 		if (beach != Cover.NONE) {
 			return GroundCover.of(beach, BEACH_DEPTH);
 		}
-
-		LooseGround loose = ground.looseAt(x, z);
 
 		return onLand(site, byRiver && loose.depth() < RIVER_LOAD.depth()
 				&& site.slope() < LEVEL_BED_SLOPE ? RIVER_LOAD : loose);
@@ -323,7 +312,7 @@ public final class CoverField {
 				+ DRIFT_SAY * alongWind(drift, site.x(), site.z(), DRIFT_STEP, DRIFT_STEPS)
 				+ CLUMP_SAY * alongWind(clump, site.x(), site.z(), CLUMP_STEP, CLUMP_STEPS);
 
-		return swept < SWEPT ? new GroundCover(Cover.SAND, loose.depth(), SANDSTONE_DEPTH)
+		return swept < SWEPT ? new GroundCover(Cover.SAND, loose.depth(), SANDSTONE_DEPTH, Frost.NONE)
 				: GroundCover.of(Cover.DESERT_GRAVEL, loose.depth());
 	}
 

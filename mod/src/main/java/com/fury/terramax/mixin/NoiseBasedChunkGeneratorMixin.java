@@ -1,6 +1,7 @@
 package com.fury.terramax.mixin;
 
 import com.fury.terramax.worldgen.FilledHeight;
+import com.fury.terramax.worldgen.FrostLayer;
 import com.fury.terramax.worldgen.TerrainColumns;
 import com.fury.terramax.worldgen.TerrainFunction;
 import com.fury.terramax.worldgen.TerrainSource;
@@ -11,18 +12,24 @@ import com.google.common.base.Suppliers;
 
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
+import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,7 +44,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * What a Terramax world needs from its generator that no data file can set: the lava level,
- * a spawn beside mountains, and no work on the empty air above the ground.
+ * a spawn beside mountains, snow and ice on top of the ground, and no work on the empty air
+ * above it.
  */
 @Mixin(NoiseBasedChunkGenerator.class)
 abstract class NoiseBasedChunkGeneratorMixin {
@@ -82,6 +90,15 @@ abstract class NoiseBasedChunkGeneratorMixin {
 				.map(columns -> FilledHeight.trim(volume, columns, settings.seaLevel(),
 						((BeardifierAccessor) beardifier).terramax$affectedBox()))
 				.orElse(volume);
+	}
+
+	/** Runs while this thread still remembers the chunk's columns. */
+	@Inject(method = "buildSurface", at = @At("TAIL"))
+	private void terramax$laySnowAndIce(
+			final ChunkAccess chunk, final NoiseChunk noiseChunk, final RandomState randomState,
+			final BiomeManager biomeManager, final Set<Holder<Biome>> possibleBiomes,
+			final MaterialRule materialRule, final CallbackInfo callback) {
+		terramax$columns(randomState).ifPresent(columns -> FrostLayer.lay(chunk, columns));
 	}
 
 	@Unique

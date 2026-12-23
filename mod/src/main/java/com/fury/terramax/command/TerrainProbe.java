@@ -1,6 +1,7 @@
 package com.fury.terramax.command;
 
 import com.fury.terramax.Terramax;
+import com.fury.terramax.core.erosion.Frost;
 import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.terrain.RangeType;
@@ -31,14 +32,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 
 /**
- * Compares the ground in generated chunks, the cover on it and the rocks down to the bottom of
- * the world, with the terrain {@code core} describes.
+ * Compares the ground in generated chunks, the cover, snow and ice on it and the rocks down to
+ * the bottom of the world, with the terrain {@code core} describes.
  *
  * <p>The expected terrain comes from a world built here from the level's seed, not from the one
  * the generator uses, so a generator given the wrong seed or version shows as a difference.
@@ -82,14 +84,22 @@ final class TerrainProbe {
 	 *
 	 * @param topSolid   the highest solid block
 	 * @param fluidRight whether the right thing is above it
-	 * @param blocks     every block from the bottom of the world up to it
+	 * @param above      the block on top of it
+	 * @param highest    the highest block that is not air
+	 * @param blocks     every block from the bottom of the world up to the highest solid one
 	 */
-	private record Ground(ChunkPos pos, int[] topSolid, boolean[] fluidRight, BlockState[][] blocks) {
+	private record Ground(
+			ChunkPos pos, int[] topSolid, boolean[] fluidRight, BlockState[] above,
+			BlockState[] highest, BlockState[][] blocks) {
 	}
 
-	/** One chunk's columns: ground minus terrain in blocks, columns with a wrong fluid, and rocks. */
+	/**
+	 * One chunk's columns: ground minus terrain in blocks, columns with a wrong fluid, columns
+	 * with thin snow or ice on water that is wrong, missing or too much, and rocks.
+	 */
 	private record Measured(
-			double[] differences, int wrongFluids, RockCount rocks, double lowest, double highest) {
+			double[] differences, int wrongFluids, int wrongFrost, RockCount rocks,
+			double lowest, double highest) {
 	}
 
 	/**
@@ -163,22 +173,25 @@ final class TerrainProbe {
 
 		List<double[]> all = new ArrayList<>();
 		int wrongFluids = 0;
+		int wrongFrost = 0;
 		RockCount rocks = RockCount.NONE;
 
 		for (Place place : places) {
 			Measured measured = measure(generated(level, place).join(), expected);
 			all.add(measured.differences());
 			wrongFluids += measured.wrongFluids();
+			wrongFrost += measured.wrongFrost();
 			rocks = rocks.plus(measured.rocks());
-			report(source, "%-22s %10d %8d  ground y %7.1f to %7.1f  %s  wrong fluid %d  %s",
+			report(source, "%-22s %10d %8d  ground y %7.1f to %7.1f  %s  wrong fluid %d, frost %d  %s",
 					place.name(), place.blockX(), place.blockZ(),
 					measured.lowest(), measured.highest(),
-					summary(measured.differences()), measured.wrongFluids(), measured.rocks());
+					summary(measured.differences()), measured.wrongFluids(), measured.wrongFrost(),
+					measured.rocks());
 		}
 
 		double[] every = all.stream().flatMapToDouble(Arrays::stream).toArray();
-		report(source, "All %d columns: %s  wrong fluid %d  %s",
-				every.length, summary(every), wrongFluids, rocks);
+		report(source, "All %d columns: %s  wrong fluid %d, frost %d  %s",
+				every.length, summary(every), wrongFluids, wrongFrost, rocks);
 	}
 
 	private static void report(final CommandSourceStack source, final String format, final Object... values) {
@@ -199,21 +212,37 @@ final class TerrainProbe {
 	}
 
 	private static Ground read(final ChunkAccess chunk) {
-		ChunkPos pos = chunk.getPos();
+		ChunkPos chunkPos = chunk.getPos();
 		int[] topSolid = new int[SectionPos.SECTION_SIZE * SectionPos.SECTION_SIZE];
 		boolean[] fluidRight = new boolean[topSolid.length];
+		BlockState[] above = new BlockState[topSolid.length];
+		BlockState[] highest = new BlockState[topSolid.length];
 		BlockState[][] blocks = new BlockState[topSolid.length][];
 
 		for (int i = 0; i < topSolid.length; i++) {
-			int blockX = blockX(pos, i);
-			int blockZ = blockZ(pos, i);
-			topSolid[i] = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, blockX, blockZ);
-			int above = topSolid[i] + 1;
-			fluidRight[i] = fluidIsRight(chunk.getBlockState(new BlockPos(blockX, above, blockZ)), above);
+			int blockX = blockX(chunkPos, i);
+			int blockZ = blockZ(chunkPos, i);
+			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(
+					blockX, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, blockX, blockZ), blockZ);
+			highest[i] = chunk.getBlockState(pos);
+
+			while (!isGround(chunk.getBlockState(pos))) {
+				pos.move(0, -1, 0);
+			}
+
+			topSolid[i] = pos.getY();
+			above[i] = chunk.getBlockState(pos.move(0, 1, 0));
+			fluidRight[i] = fluidIsRight(above[i], pos.getY());
 			blocks[i] = column(chunk, blockX, blockZ, topSolid[i]);
 		}
 
-		return new Ground(pos, topSolid, fluidRight, blocks);
+		return new Ground(chunkPos, topSolid, fluidRight, above, highest, blocks);
+	}
+
+	/** Ground, rather than what floats or lies on it. Powder snow stops nothing but fills blocks. */
+	private static boolean isGround(final BlockState state) {
+		return state.is(Blocks.POWDER_SNOW)
+				|| state.isSolid() && !state.is(CoverBlocks.FROZEN_WATER.getBlock());
 	}
 
 	private static BlockState[] column(
@@ -233,6 +262,7 @@ final class TerrainProbe {
 		double lowest = Double.POSITIVE_INFINITY;
 		double highest = Double.NEGATIVE_INFINITY;
 		int wrongFluids = 0;
+		int wrongFrost = 0;
 		RockCount rocks = RockCount.NONE;
 
 		for (int i = 0; i < differences.length; i++) {
@@ -240,8 +270,9 @@ final class TerrainProbe {
 			int blockZ = blockZ(ground.pos(), i);
 			TerrainColumn column = expected.columnAt(blockX, blockZ);
 			double terrain = column.surface() + DimensionBounds.SEA_LEVEL;
+			GroundCover cover = expected.coverAt(blockX, blockZ, column);
 			rocks = rocks.plus(compare(
-					ground.blocks()[i], expected.coverAt(blockX, blockZ, column), column.surface(),
+					ground.blocks()[i], cover, column.surface(),
 					expected.rocksAt(blockX, blockZ), column.rangeType()));
 
 			// The ground is the top face of its highest block.
@@ -252,9 +283,13 @@ final class TerrainProbe {
 			if (!ground.fluidRight()[i]) {
 				wrongFluids++;
 			}
+
+			if (!frostIsRight(ground.above()[i], ground.highest()[i], cover, column.surface())) {
+				wrongFrost++;
+			}
 		}
 
-		return new Measured(differences, wrongFluids, rocks, lowest, highest);
+		return new Measured(differences, wrongFluids, wrongFrost, rocks, lowest, highest);
 	}
 
 	private static RockCount compare(
@@ -292,10 +327,19 @@ final class TerrainProbe {
 		return pos.getBlockZ(column / SectionPos.SECTION_SIZE);
 	}
 
-	/** Water on ground below the sea, and nothing but air or plants on ground above it. */
+	private static boolean frostIsRight(
+			final BlockState above, final BlockState highest, final GroundCover cover, final double surface) {
+		BlockState snow = CoverBlocks.layersOn(cover, surface);
+		boolean snowRight = snow == null ? !above.is(Blocks.SNOW) : above == snow;
+
+		return snowRight && (cover.frost().kind() == Frost.Kind.FROZEN_WATER)
+				== (highest == CoverBlocks.FROZEN_WATER);
+	}
+
+	/** Water or ice on ground below the sea, and nothing but air or plants on ground above it. */
 	private static boolean fluidIsRight(final BlockState aboveGround, final int blockY) {
 		return blockY < DimensionBounds.SEA_LEVEL
-				? aboveGround.getFluidState().is(FluidTags.WATER)
+				? aboveGround.getFluidState().is(FluidTags.WATER) || aboveGround == CoverBlocks.FROZEN_WATER
 				: aboveGround.getFluidState().isEmpty();
 	}
 
