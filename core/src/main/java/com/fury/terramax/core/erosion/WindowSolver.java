@@ -236,7 +236,7 @@ public final class WindowSolver {
 		double river = around.rivers().heldAt(RIVER_CELLS * grid.cell, budget, x, z);
 		int i = c % grid.size;
 		int j = c / grid.size;
-		double lakeFloor = around.rivers().lakes().lowestAt(x, z);
+		double lakeFloor = around.rivers().lakeFloorAt(x, z);
 		boolean edge = i == 0 || j == 0 || i == grid.size - 1 || j == grid.size - 1;
 
 		if (around.rivers().lakes().covers(x, z)) {

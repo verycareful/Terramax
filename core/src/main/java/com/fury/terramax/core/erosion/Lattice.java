@@ -19,6 +19,41 @@ record Lattice(double originX, double originZ, double cell, int size, double[] v
 				lerp(values[c + size], values[c + size + 1], a - i), b - j);
 	}
 
+	/**
+	 * The value on a smooth surface through the nodes, within the range of the four nearest. Read
+	 * in straight lines, a slope would show the grid as facets.
+	 */
+	double smoothAt(final double x, final double z) {
+		double a = (x - originX) / cell;
+		double b = (z - originZ) / cell;
+		int i = (int) a;
+		int j = (int) b;
+		double[] rows = new double[4];
+
+		for (int k = 0; k < 4; k++) {
+			int row = Math.clamp(j + k - 1, 0, size - 1) * size;
+			rows[k] = curve(values[row + Math.max(0, i - 1)], values[row + i],
+					values[row + i + 1], values[row + Math.min(size - 1, i + 2)], a - i);
+		}
+
+		int c = j * size + i;
+		double lowest = Math.min(Math.min(values[c], values[c + 1]),
+				Math.min(values[c + size], values[c + size + 1]));
+		double highest = Math.max(Math.max(values[c], values[c + 1]),
+				Math.max(values[c + size], values[c + size + 1]));
+
+		return Math.clamp(curve(rows[0], rows[1], rows[2], rows[3], b - j), lowest, highest);
+	}
+
+	/** Catmull and Rom's curve from the second value to the third. */
+	private static double curve(
+			final double before, final double from, final double to, final double after,
+			final double t) {
+		return from + 0.5 * t * (to - before
+				+ t * (2.0 * before - 5.0 * from + 4.0 * to - after
+						+ t * (3.0 * (from - to) + after - before)));
+	}
+
 	/** The value of the node closest to a point. */
 	double nearest(final double x, final double z) {
 		return values[(int) Math.round((z - originZ) / cell) * size

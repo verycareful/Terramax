@@ -29,6 +29,9 @@ final class Rivers {
 	private static final double FALL_BLOCKS = 100.0;
 	private static final double BEND_WIDTHS = 1.5;
 
+	/** Widths below a fall in which the river's round ends could still reach above it. */
+	private static final double BRINK_WIDTHS = 1.0;
+
 	/** Turn over that stretch that makes a tight bend. */
 	private static final double TIGHT_TURN = 1.2;
 
@@ -41,13 +44,14 @@ final class Rivers {
 	 * @param level   water level all along
 	 * @param drowned height of the bed where the sea has flooded it, or 0 where it has not
 	 * @param inLake  whether it lies in a lake, which has a shore of its own
+	 * @param brink   the fall this piece lies right under, or null
 	 * @param turn    how sharply the river bends here, from 0 to 1, positive if its inside lies
 	 *                where positive offsets do
 	 */
 	record Piece(
 			double x0, double z0, double x1, double z1, double half0, double half1,
 			double depth0, double depth1, double level, double drowned0, double drowned1,
-			boolean inLake, double fall, double turn) {
+			boolean inLake, double fall, double turn, Brink brink) {
 		boolean isDrowned() {
 			return drowned0 < 0.0 || drowned1 < 0.0;
 		}
@@ -77,6 +81,14 @@ final class Rivers {
 		/** Positive on one side of the river, negative on the other. */
 		double side(final double x, final double z) {
 			return Math.signum((x1 - x0) * (z - z0) - (z1 - z0) * (x - x0));
+		}
+	}
+
+	/** The line a river falls over: a point of it, and the way the water goes. */
+	record Brink(double x, double z, double alongX, double alongZ) {
+		/** Blocks past the line, negative above the fall. */
+		double past(final double atX, final double atZ) {
+			return (atX - x) * alongX + (atZ - z) * alongZ;
 		}
 	}
 
@@ -130,6 +142,8 @@ final class Rivers {
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 		int above = 0;
 		int below = 0;
+		Brink brink = null;
+		double fellAt = 0.0;
 
 		for (int i = 0; i < stem.points() - 1; i++) {
 			while (along[i] - along[above] > FALL_BLOCKS) {
@@ -142,16 +156,32 @@ final class Rivers {
 
 			// The water falls at the start of a piece, but not before it has left a lake.
 			double level = stem.inLake[i] ? stem.level[i] : stem.level[i + 1];
+
+			if (i > 0 && level < pieces.getLast().level) {
+				brink = brink(stem, i);
+				fellAt = along[i];
+			} else if (brink != null && along[i] - fellAt > BRINK_WIDTHS * 2.0 * stem.half[i]) {
+				brink = null;
+			}
+
 			pieces.add(new Piece(stem.x[i], stem.z[i], stem.x[i + 1], stem.z[i + 1],
-					RiverSize.width(stem.flow[i]) / 2.0, RiverSize.width(stem.flow[i + 1]) / 2.0,
+					stem.half[i], stem.half[i + 1],
 					RiverSize.depth(stem.flow[i]), RiverSize.depth(stem.flow[i + 1]),
 					level, drowned(stem, i, level), drowned(stem, i + 1, level),
 					stem.inLake[i] && stem.inLake[i + 1],
 					(stem.level[above] - stem.level[below]) / Math.max(1.0, along[below] - along[above]),
-					turn(stem, along, i)));
+					turn(stem, along, i), brink));
 		}
 
 		return pieces;
+	}
+
+	private static Brink brink(final RiverStem stem, final int i) {
+		double alongX = stem.x[i + 1] - stem.x[i - 1];
+		double alongZ = stem.z[i + 1] - stem.z[i - 1];
+		double length = Math.max(1e-9, Math.hypot(alongX, alongZ));
+
+		return new Brink(stem.x[i], stem.z[i], alongX / length, alongZ / length);
 	}
 
 	private static double drowned(final RiverStem stem, final int i, final double level) {

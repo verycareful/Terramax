@@ -1,6 +1,7 @@
 package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.terrain.HeightField;
+import com.fury.terramax.core.util.GradientNoise2D;
 import com.fury.terramax.core.util.Hashing;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,11 @@ import java.util.stream.IntStream;
  */
 final class RiverLevels {
 	private static final long SALT_POOL = 0x6A09E667F3BCC909L;
+	private static final long SALT_WIDTH = 0x3BB67AE8584CAA73L;
+
+	/** How uneven the width of a river is, over stretches this many widths long. */
+	private static final double WIDTH_RANGE = 0.4;
+	private static final double WIDTH_STRETCH = 3.5;
 
 	/** Blocks the water stays under its banks. */
 	private static final double FREEBOARD = 1.0;
@@ -52,10 +58,12 @@ final class RiverLevels {
 
 	private final long seed;
 	private final HeightField ground;
+	private final GradientNoise2D uneven;
 
 	RiverLevels(final long seed, final HeightField ground) {
 		this.seed = seed;
 		this.ground = ground;
+		this.uneven = new GradientNoise2D(seed ^ SALT_WIDTH);
 	}
 
 	/**
@@ -68,6 +76,7 @@ final class RiverLevels {
 		Map<RiverStem, double[]> limits = new ConcurrentHashMap<>();
 		Map<RiverStem, double[]> grounds = new ConcurrentHashMap<>();
 		stems.parallelStream().forEach(stem -> {
+			stem.half = halfWidths(stem);
 			grounds.put(stem, IntStream.range(0, stem.points())
 					.mapToDouble(i -> lowestAcross(stem, i)).toArray());
 			limits.put(stem, limits(tree, stem, grounds.get(stem)));
@@ -150,13 +159,26 @@ final class RiverLevels {
 		return limit;
 	}
 
+	private double[] halfWidths(final RiverStem stem) {
+		double[] half = new double[stem.points()];
+
+		for (int i = 0; i < half.length; i++) {
+			double width = RiverSize.width(stem.flow[i]);
+			double stretch = width * WIDTH_STRETCH;
+			half[i] = width / 2.0
+					* (1.0 + WIDTH_RANGE * uneven.sample(stem.x[i] / stretch, stem.z[i] / stretch));
+		}
+
+		return half;
+	}
+
 	private double lowestAcross(final RiverStem stem, final int i) {
 		int before = Math.max(0, i - 1);
 		int after = Math.min(stem.points() - 1, i + 1);
 		double alongX = stem.x[after] - stem.x[before];
 		double alongZ = stem.z[after] - stem.z[before];
 		double length = Math.max(1e-9, Math.hypot(alongX, alongZ));
-		double half = RiverSize.width(stem.flow[i]) / 2.0 + BANK;
+		double half = stem.half[i] + BANK;
 		double lowest = Double.MAX_VALUE;
 
 		for (double share : half < SMALL_HALF ? ACROSS_SMALL : ACROSS) {

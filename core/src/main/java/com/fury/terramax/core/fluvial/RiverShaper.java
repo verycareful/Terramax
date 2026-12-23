@@ -1,6 +1,7 @@
 package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.terrain.HeightField;
+import com.fury.terramax.core.util.FractalNoise2D;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -9,14 +10,26 @@ import java.util.TreeMap;
 
 /** Turns rivers on the lattice into rivers with a path, bends and water. */
 final class RiverShaper {
+	private static final long SALT_RAGGED = 0x510E527FADE682D1L;
+
+	/** Blocks between the bumps of a bank. */
+	private static final double RAGGED_WAVELENGTH = 18.0;
+
 	private final long seed;
 	private final HeightField uplift;
 	private final RiverLevels levels;
+	private final FractalNoise2D ragged;
 
 	RiverShaper(final long seed, final HeightField uplift) {
 		this.seed = seed;
 		this.uplift = uplift;
 		this.levels = new RiverLevels(seed, uplift);
+		this.ragged = FractalNoise2D.standard(seed ^ SALT_RAGGED, 2, RAGGED_WAVELENGTH);
+	}
+
+	/** Noise that breaks up banks and the edges of falls. */
+	FractalNoise2D ragged() {
+		return ragged;
 	}
 
 	/** Shapes a whole tree. */

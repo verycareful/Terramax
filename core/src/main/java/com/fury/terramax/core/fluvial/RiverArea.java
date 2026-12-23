@@ -345,7 +345,7 @@ public final class RiverArea {
 			}
 		}
 
-		return pieces.isEmpty() ? RiversBeside.NONE : new RiversBeside(pieces);
+		return pieces.isEmpty() ? RiversBeside.NONE : new RiversBeside(pieces, shaper.ragged());
 	}
 
 	private Rivers rivers(final int tree, final RiverShaper shaper) {

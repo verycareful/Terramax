@@ -94,12 +94,12 @@ final class LakeGrid {
 
 	/** Lowest the ground may lie here. In a lake, this is its bed. */
 	double lowestAt(final double x, final double z) {
-		return lowest == null ? NO_LIMIT : lowest.at(x, z);
+		return lowest == null ? NO_LIMIT : lowest.smoothAt(x, z);
 	}
 
 	/** True where this point is under a lake, whose bed neither rises nor wears. */
 	boolean covers(final double x, final double z) {
-		return lowest != null && lowest.at(x, z) < levels.nearest(x, z);
+		return lowest != null && lowest.smoothAt(x, z) < levels.nearest(x, z);
 	}
 
 	void writeTo(final DataOutputStream out) throws IOException {

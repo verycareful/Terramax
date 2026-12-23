@@ -31,6 +31,10 @@ final class RiverGrid {
 	/** Rise per block of the lowest ground, going away from a lower river: a valley side. */
 	private static final double FLOOR_RISE = 0.6;
 
+	/** Rise per block of the slope a river cuts into a lake's bank, and blocks beside the lake it leaves whole. */
+	private static final double RIM_CUT = 1.2;
+	private static final double RIM_KEPT = 24.0;
+
 	/** Stands for no floor at all. */
 	private static final double NO_FLOOR = -1e4;
 
@@ -131,6 +135,33 @@ final class RiverGrid {
 	/** The height a river holds the ground at, on it and within {@code reach} of its middle. NaN elsewhere. */
 	double heldAt(final double reach, final double uplift, final double x, final double z) {
 		return heldAt(drainage, reach, uplift, x, z);
+	}
+
+	/**
+	 * Lowest the ground may lie for the lakes around it. A river that passes well clear of a lake
+	 * cuts a slope into the bank of its rim.
+	 */
+	double lakeFloorAt(final double x, final double z) {
+		double floor = lakes.lowestAt(x, z);
+		RiverSample river = drainage.riversBeside(x, z).at(x, z);
+
+		if (river.distance() == Double.MAX_VALUE
+				|| river.level() + RIM_CUT * river.edge() >= floor || isLakeNear(x, z)) {
+			return floor;
+		}
+
+		return river.level() + RIM_CUT * Math.max(0.0, river.edge());
+	}
+
+	private boolean isLakeNear(final double x, final double z) {
+		for (int k = 0; k < Neighbours.COUNT; k++) {
+			if (drainage.lakeSurfaceAt(x + Neighbours.DX[k] * RIM_KEPT, z + Neighbours.DZ[k] * RIM_KEPT)
+					> WindowSolver.SHORE) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

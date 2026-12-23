@@ -4,12 +4,19 @@ import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.fluvial.Rivers.Piece;
+import com.fury.terramax.core.util.FractalNoise2D;
 import java.util.List;
 
 /** What the rivers beside a place make of it. */
 public final class RiversBeside {
+	/** How far noise moves a bank and the edge of a fall: in half widths, and at most in blocks. */
+	private static final double BANK_RAGGED = 0.35;
+	private static final double MOST_RAGGED = 5.0;
+	private static final double FALL_RAGGED = 0.9;
+	private static final double MOST_RAGGED_FALL = 14.0;
+
 	/** No river near. */
-	public static final RiversBeside NONE = new RiversBeside(List.of());
+	public static final RiversBeside NONE = new RiversBeside(List.of(), null);
 
 	/** Least depth at the bank, so that water fills a block there. */
 	private static final double LEAST_DEPTH = 1.0;
@@ -25,7 +32,11 @@ public final class RiversBeside {
 	/** Every piece of river that may have a say here. */
 	private final List<Piece> pieces;
 
-	RiversBeside(final List<Piece> pieces) {
+	private final FractalNoise2D ragged;
+
+	/** @param ragged noise around zero that breaks up banks and the edges of falls */
+	RiversBeside(final List<Piece> pieces, final FractalNoise2D ragged) {
+		this.ragged = ragged;
 		this.pieces = pieces;
 	}
 
@@ -43,10 +54,19 @@ public final class RiversBeside {
 		double bed = Double.POSITIVE_INFINITY;
 		double bank = RiverSample.NO_BANK;
 
+		double uneven = pieces.isEmpty() ? 0.0 : ragged.sample(x, z);
+
 		for (Piece piece : pieces) {
 			double t = piece.along(x, z);
 			double distance = piece.distance(x, z, t);
-			double half = lerp(piece.half0(), piece.half1(), t);
+			double plain = lerp(piece.half0(), piece.half1(), t);
+			double half = plain + Math.min(MOST_RAGGED, plain * BANK_RAGGED) * uneven;
+
+			// Water under a fall does not reach round behind it.
+			if (piece.brink() != null
+					&& piece.brink().past(x, z) < Math.min(MOST_RAGGED_FALL, plain * FALL_RAGGED) * uneven) {
+				distance = Math.max(distance, half);
+			}
 
 			if (distance - half < edge) {
 				edge = distance - half;

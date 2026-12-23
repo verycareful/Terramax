@@ -47,6 +47,9 @@ final class RiverStem {
 	double[] baseZ;
 	double[] baseRoom;
 
+	/** Half the width at each point. */
+	double[] half;
+
 	/** Water level at each point, in whole blocks. */
 	double[] level;
 
@@ -88,6 +91,7 @@ final class RiverStem {
 		z = Arrays.copyOf(z, last + 1);
 		flow = Arrays.copyOf(flow, last + 1);
 		bed = Arrays.copyOf(bed, last + 1);
+		half = Arrays.copyOf(half, last + 1);
 		inLake = Arrays.copyOf(inLake, last + 1);
 		into = null;
 	}
@@ -98,7 +102,13 @@ final class RiverStem {
 		double length = along[along.length - 1];
 
 		for (int i = 0; i < flow.length; i++) {
-			flow[i] *= Math.min(1.0, (length - along[i]) / SEEPING);
+			double left = Math.min(1.0, (length - along[i]) / SEEPING);
+
+			if (half != null) {
+				half[i] *= RiverSize.width(flow[i] * left) / RiverSize.width(flow[i]);
+			}
+
+			flow[i] *= left;
 		}
 	}
 
