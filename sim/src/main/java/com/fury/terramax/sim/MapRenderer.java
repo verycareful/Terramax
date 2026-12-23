@@ -9,7 +9,7 @@ import com.fury.terramax.core.climate.SurfaceClimate;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.Wind;
 import com.fury.terramax.core.climate.WindField;
-import com.fury.terramax.core.fluvial.BasinIndex;
+import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.plate.PlateSample;
 import com.fury.terramax.core.region.RegionMap;
@@ -226,13 +226,11 @@ public final class MapRenderer {
 		REGION_ID,
 
 		/**
-		 * A stable colour per drainage basin, hashed from its outlet.
+		 * A stable colour per drainage basin, hashed from where its water ends up.
 		 *
-		 * <p><b>The layer that exposes a seam instantly.</b> Basins are keyed by the
-		 * outlet they drain to rather than by the tile that resolved them, precisely so
-		 * that two tiles containing the same straddling basin agree. If that ever broke,
-		 * this render would show a colour change running dead straight along a tile
-		 * boundary, through terrain that contains no straight lines at all.
+		 * <p><b>The layer that exposes a seam instantly.</b> If two areas ever disagreed about
+		 * a river they share, this render would show a colour change running dead straight along
+		 * their border, through terrain that contains no straight lines at all.
 		 *
 		 * <p>Correct output has basin edges that wander along ridges, since a basin
 		 * boundary is a drainage divide.
@@ -516,7 +514,7 @@ public final class MapRenderer {
 			final TileRenderer.TileListener listener, final TileRenderer.Cancelled cancelled) {
 		// Two surfaces, and the split is the point. A layer showing elevation drops the
 		// carve once a pixel is wider than the valley it cuts, because that carve
-		// cannot be drawn and costs a priority flood per basin to compute: measured at
+		// cannot be drawn and costs a priority flood per area to compute: measured at
 		// 87 percent of a continental render. A layer showing drainage keeps it, since
 		// there the carve is the content rather than an invisible detail.
 		HeightField surface = world.surfaceFor(view.blocksPerPixel());
@@ -546,7 +544,7 @@ public final class MapRenderer {
 					elevationColour(surface.heightAt(worldX, worldZ), minY, maxY, seaLevel).getRGB();
 			case REGION_TYPE -> regionTypeColour(plates, regions, worldX, worldZ);
 			case REGION_ID -> regionIdColour(plates, regions, worldX, worldZ);
-			case BASIN_ID -> basinIdColour(world.basins(), field, worldX, worldZ, seaLevel);
+			case BASIN_ID -> basinIdColour(world.drainage(), field, worldX, worldZ, seaLevel);
 			case DRAINAGE -> drainageColour(world, field, worldX, worldZ, minY, maxY, seaLevel);
 			case DISCHARGE -> dischargeColour(world, field, worldX, worldZ, seaLevel);
 			case HILLSLOPE -> hillslopeColour(world, field, worldX, worldZ, seaLevel);
@@ -740,14 +738,13 @@ public final class MapRenderer {
 	}
 
 	private static int basinIdColour(
-			final BasinIndex basins, final HeightField field,
+			final DrainageMap drainage, final HeightField field,
 			final double worldX, final double worldZ, final int seaLevel) {
 		if (field.heightAt(worldX, worldZ) <= seaLevel) {
 			return OCEAN.getRGB();
 		}
 
-		long outlet = basins.outletAt(worldX, worldZ);
-		long id = Hashing.hash(0L, BasinIndex.unpackCellX(outlet), BasinIndex.unpackCellZ(outlet));
+		long id = Hashing.hash(0L, drainage.mouthAt(worldX, worldZ), 0L);
 		float hue = ((id >>> 40) & 0xFFFF) / (float) 0x10000;
 
 		return Color.getHSBColor(hue, PLATE_SATURATION, PLATE_BRIGHTNESS).getRGB();

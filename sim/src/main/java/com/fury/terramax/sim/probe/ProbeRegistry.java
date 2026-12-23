@@ -30,6 +30,8 @@ public final class ProbeRegistry {
 			new FindRangeTypeProbe(),
 			new MarginWalkProbe(),
 			new BasinProbe(),
+			new RiverAreasProbe(),
+			new WaterBalanceProbe(),
 			new ChunkCostProbe(),
 			new DrainageCostProbe());
 

@@ -1,4 +1,4 @@
-package com.fury.terramax.core.erosion;
+package com.fury.terramax.core.util;
 
 import java.lang.ref.SoftReference;
 import java.util.LinkedHashMap;
@@ -10,21 +10,17 @@ import java.util.stream.IntStream;
 /**
  * Values on a grid laid over the whole world, kept in square tiles.
  *
- * <p>Neighbouring windows look up nearly the same ground, and looking it up costs more than
- * wearing it down. A value depends on its place in the world alone, so it makes no difference
- * which window asked first. Tiles are given up when memory runs short.
+ * <p>Neighbouring squares look up nearly the same ground, and looking it up costs more than
+ * working on it. A value depends on its place in the world alone, so it makes no difference
+ * which square asked first. Tiles are given up when memory runs short.
  *
  * @param <T> all values of one tile, row by row
  */
-final class SharedTiles<T> {
-	/** Blocks along the side of a tile. Every cell size divides it. */
-	private static final double TILE_BLOCKS = 1_024.0;
-
-	/** A few more than four neighbouring windows need together. */
-	private static final int TILES_KEPT = 1_400;
-
+public final class SharedTiles<T> {
 	/** Grid nodes along the side of a tile. */
-	final int side;
+	private final int side;
+
+	private final int tilesKept;
 
 	private final Maker<T> maker;
 
@@ -34,20 +30,20 @@ final class SharedTiles<T> {
 
 		@Override
 		protected boolean removeEldestEntry(final Map.Entry<Place, Tile> eldest) {
-			return size() > TILES_KEPT;
+			return size() > tilesKept;
 		}
 	};
 
 	/** Works out a tile. Runs on many threads, and must not ask for other tiles. */
 	@FunctionalInterface
-	interface Maker<T> {
+	public interface Maker<T> {
 		/** @param firstX number of the tile's first node along x, counted from the world's origin */
 		T make(long firstX, long firstZ, int side);
 	}
 
 	/** Takes over one node: its number in the tile, and in the grid being filled. */
 	@FunctionalInterface
-	interface Reader<T> {
+	public interface Reader<T> {
 		void read(T tile, int from, int to);
 	}
 
@@ -94,13 +90,15 @@ final class SharedTiles<T> {
 		}
 	}
 
-	SharedTiles(final double cell, final Maker<T> maker) {
-		this.side = (int) (TILE_BLOCKS / cell);
+	/** @param side grid nodes along the side of a tile */
+	public SharedTiles(final int side, final int tilesKept, final Maker<T> maker) {
+		this.side = side;
+		this.tilesKept = tilesKept;
 		this.maker = maker;
 	}
 
-	/** Reads a square of nodes, working out in parallel what no window has needed before. */
-	void read(final long firstX, final long firstZ, final int size, final Reader<T> reader) {
+	/** Reads a square of nodes, working out in parallel what no square has needed before. */
+	public void read(final long firstX, final long firstZ, final int size, final Reader<T> reader) {
 		long west = Math.floorDiv(firstX, side);
 		long north = Math.floorDiv(firstZ, side);
 		int across = (int) (Math.floorDiv(firstX + size - 1, side) - west) + 1;
@@ -108,7 +106,7 @@ final class SharedTiles<T> {
 		List<Tile> wanted = IntStream.range(0, across * down)
 				.mapToObj(t -> tile(new Place(west + t % across, north + t / across))).toList();
 
-		// Tiles another window is busy with come last, so that no thread waits while there is work.
+		// Tiles another square is busy with come last, so that no thread waits while there is work.
 		List<Tile> busy = wanted.parallelStream()
 				.filter(tile -> !copy(tile.getUnlessBusy(), tile.place, firstX, firstZ, size, reader))
 				.toList();

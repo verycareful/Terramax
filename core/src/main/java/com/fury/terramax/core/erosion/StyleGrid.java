@@ -1,5 +1,7 @@
 package com.fury.terramax.core.erosion;
 
+import com.fury.terramax.core.util.SharedTiles;
+
 /** Ground styles on a plain grid, which need only be finer than they change. */
 final class StyleGrid {
 
@@ -25,7 +27,7 @@ final class StyleGrid {
 	}
 
 	static SharedTiles<GroundStyle[]> tiles(final StyleField field, final double cell) {
-		return new SharedTiles<>(cell, (firstX, firstZ, side) -> {
+		return WindowTiles.of(cell, (firstX, firstZ, side) -> {
 			GroundStyle[] tile = new GroundStyle[side * side];
 
 			for (int c = 0; c < tile.length; c++) {

@@ -18,6 +18,13 @@ public record WorldSettings(
 		DrainageSettings drainage,
 		ErosionSettings erosion) {
 
+	public WorldSettings {
+		if (drainage.channelFlow() > erosion.rivers().minDischarge()) {
+			throw new IllegalArgumentException(
+					"every river that holds the ground must be a channel, or erosion will miss it");
+		}
+	}
+
 	/**
 	 * The generation version that new worlds are created with.
 	 *

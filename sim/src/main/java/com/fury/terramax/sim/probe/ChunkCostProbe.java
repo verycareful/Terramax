@@ -16,7 +16,7 @@ import com.fury.terramax.sim.TerrainModel;
  * is the only honest way to read the middle of it.
  *
  * <p>Timed over ground that is already solved. The first column in a new area waits for
- * climate, basins and erosion windows, which is reported on its own line: it is paid once
+ * climate, rivers and erosion windows, which is reported on its own line: it is paid once
  * for millions of columns.
  */
 public final class ChunkCostProbe implements Probe {

@@ -3,8 +3,6 @@ package com.fury.terramax.sim.probe;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.fury.terramax.core.fluvial.BasinIndex;
-import com.fury.terramax.core.fluvial.DrainageSettings;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.sim.MapView;
 import com.fury.terramax.sim.TerrainModel;
@@ -13,29 +11,13 @@ import com.fury.terramax.sim.WorldBounds;
 /**
  * Basin count, lakes, playas, and how much land drains to no sea.
  *
- * <p><b>The largest basin figure is the margin assumption under measurement.</b>
- * Basins are keyed by outlet so that two province tiles containing the same straddling
- * basin agree by construction, and that holds only while the province margin exceeds
- * the largest basin. A figure approaching the margin means the bound is not safe on
- * this seed and the design has to widen it.
- *
  * <p>The endorheic and playa shares are how a terrain change is judged downstream:
  * they are what say whether closed basins are being made, and they need running
- * repeatedly while tuning. They used to be buried in a batch run that also produced
- * forty renders and took a quarter of an hour, which meant in practice they were
- * measured once per change rather than once per attempt.
+ * repeatedly while tuning.
  */
 public final class BasinProbe implements Probe {
 	/** Samples per axis. Land only, so the effective count is well under the square. */
 	private static final int GRID = 200;
-
-	/**
-	 * How much wider than a basin its tile margin has to be.
-	 *
-	 * <p>A basin straddling a tile edge sits half in each tile, so half its span has to
-	 * clear both extents, with room to spare for the divides around it.
-	 */
-	private static final double MARGIN_FACTOR = 1.5;
 
 	@Override
 	public String name() {
@@ -50,7 +32,6 @@ public final class BasinProbe implements Probe {
 	@Override
 	public ProbeResult run(final TerrainModel model, final ProbeContext context) {
 		TerrainModel.Snapshot world = model.snapshot();
-		BasinIndex basins = world.basins();
 		HeightField terrain = world.coarse();
 
 		MapView view = context.view();
@@ -74,7 +55,7 @@ public final class BasinProbe implements Probe {
 
 				// minX, minZ, maxX, maxZ, count
 				double[] box = extents.computeIfAbsent(
-						basins.outletAt(worldX, worldZ),
+						world.drainage().mouthAt(worldX, worldZ),
 						key -> new double[] {worldX, worldZ, worldX, worldZ, 0.0});
 
 				box[0] = Math.min(box[0], worldX);
@@ -92,8 +73,6 @@ public final class BasinProbe implements Probe {
 			largest = Math.max(largest, Math.max(box[2] - box[0], box[3] - box[1]));
 			largestArea = Math.max(largestArea, box[4]);
 		}
-
-		double marginBlocks = DrainageSettings.defaults().provinceMarginBlocks();
 
 		// Water statistics over the same samples, so lakes are reported against many
 		// basins rather than whichever one the probe happened to pick.
@@ -135,8 +114,7 @@ public final class BasinProbe implements Probe {
 		out.blank();
 		out.row("BASINS, over " + land + " land samples");
 		out.row("  distinct basins        %,d", extents.size());
-		out.row("  largest span         %,.0f blocks   [needs %,.0f margin, has %,.0f]",
-				largest, largest * MARGIN_FACTOR, marginBlocks);
+		out.row("  largest span         %,.0f blocks", largest);
 		out.row("  largest share          %.1f%% of land in view",
 				land == 0 ? 0.0 : 100.0 * largestArea / land);
 
@@ -150,11 +128,6 @@ public final class BasinProbe implements Probe {
 		out.row("  playas                 %.2f%% of land   [Earth about 0.3%%]", 100.0 * playa / land);
 		out.row("  endorheic              %.1f%% of land drains to no sea   [Earth about 18%%]",
 				100.0 * endorheic / land);
-
-		if (largest * MARGIN_FACTOR > marginBlocks) {
-			out.row("  *** largest basin needs %,.0f blocks of margin and has "
-					+ "%,.0f; two tiles could disagree about it", largest * MARGIN_FACTOR, marginBlocks);
-		}
 
 		return out.build();
 	}

@@ -1,14 +1,10 @@
 package com.fury.terramax.core.fluvial;
 
-import com.fury.terramax.core.terrain.HeightField;
+import java.util.Arrays;
 import java.util.function.IntToDoubleFunction;
 
 /**
- * A bounded square lattice that can be flooded, routed and accumulated.
- *
- * <p>Used by both routing tiers: tier 1 at 8,000 blocks to assign basin identity, tier
- * 2 at 1,000 blocks to build one basin's network. The algorithms are identical and
- * only the extent and the spacing differ, so they live here once.
+ * A bounded lattice that can be flooded, routed and accumulated.
  *
  * <p><b>Priority-flood is what makes the water surface monotonic.</b> After filling,
  * every cell that is not an outlet has a neighbour at or below it, and flow terminates
@@ -26,8 +22,15 @@ import java.util.function.IntToDoubleFunction;
  * <p>The order cells leave the heap is kept for a third reason. It rises monotonically
  * in filled elevation, so reversing it is a valid topological order for accumulation
  * and no separate sort is needed.
+ *
+ * <p><b>That order is the same in every lattice that covers the same ground.</b> Cells of
+ * equal level leave by the height of their own ground, then by their place. Two lattices
+ * therefore route a lake bed the same way and add up a river's water in the same order,
+ * to the last bit. Lowest ground first also leads a river through the lowest part of a hollow,
+ * where it would run once it has cut through the sill. Any order blind to the ground lays
+ * rows of parallel channels across it.
  */
-public final class FlowLattice {
+final class FlowLattice {
 	/** Eight neighbours, in the order used to alternate cardinal and diagonal. */
 	private static final int[] NEIGHBOUR_X = {1, 1, 0, -1, -1, -1, 0, 1};
 	private static final int[] NEIGHBOUR_Z = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -45,13 +48,8 @@ public final class FlowLattice {
 	private final int[] downstream;
 	private final double[] accumulated;
 
-	// Released once the network is built. These exist only to get from a sampled
-	// surface to a routed one, and a cached basin that keeps them holds twice the
-	// memory it needs for the rest of the world's life.
-	private int[] floodParent;
-	private int[] processOrder;
-
-	private int processed;
+	private final int[] floodParent;
+	private final int[] processOrder;
 
 	public FlowLattice(
 			final int width, final int depth, final double spacingBlocks,
@@ -119,6 +117,14 @@ public final class FlowLattice {
 		return originZ + (iz + 0.5) * spacing;
 	}
 
+	/** A cell's number in the world, the same in every lattice of this spacing. */
+	long worldCell(final int i) {
+		long x = Math.round(originX / spacing) + cellX(i);
+		long z = Math.round(originZ / spacing) + cellZ(i);
+
+		return x << Integer.SIZE | z & 0xFFFFFFFFL;
+	}
+
 	public double surface(final int i) {
 		return surface[i];
 	}
@@ -135,24 +141,8 @@ public final class FlowLattice {
 		return accumulated[i];
 	}
 
-	public int[] processOrder() {
+	int[] processOrder() {
 		return processOrder;
-	}
-
-	/**
-	 * How many cells the flood actually reached.
-	 *
-	 * <p>Should equal {@link #size()}: every cell is connected to the lattice edge
-	 * through the grid, and the edge is always seeded. Anything less means cells whose
-	 * runoff never entered the accumulation at all, so it is worth being able to check
-	 * rather than assume.
-	 */
-	public int processed() {
-		return processed;
-	}
-
-	public boolean isOutlet(final int i) {
-		return downstream[i] < 0;
 	}
 
 	/** True where the cell sits below its own filled level, so it is under water. */
@@ -160,15 +150,9 @@ public final class FlowLattice {
 		return filled[i] > surface[i];
 	}
 
-	/** Fills the surface from a height field. One sample per cell centre. */
-	public void sampleSurface(final HeightField source) {
-		for (int iz = 0; iz < depth; iz++) {
-			double z = worldZ(iz);
-
-			for (int ix = 0; ix < width; ix++) {
-				surface[index(ix, iz)] = source.heightAt(worldX(ix), z);
-			}
-		}
+	/** The ground at every cell, row by row, for the caller to fill in. */
+	double[] surface() {
+		return surface;
 	}
 
 	/**
@@ -182,7 +166,7 @@ public final class FlowLattice {
 	 */
 	public void floodFill(final double baseLevel) {
 		boolean[] seen = new boolean[size()];
-		MinHeap open = new MinHeap(size());
+		MinHeap open = new MinHeap(filled, surface);
 
 		for (int i = 0; i < size(); i++) {
 			int ix = cellX(i);
@@ -193,11 +177,11 @@ public final class FlowLattice {
 				filled[i] = surface[i];
 				floodParent[i] = -1;
 				seen[i] = true;
-				open.push(surface[i], i);
+				open.push(i);
 			}
 		}
 
-		processed = 0;
+		int processed = 0;
 
 		while (!open.isEmpty()) {
 			int i = open.pop();
@@ -225,7 +209,7 @@ public final class FlowLattice {
 				filled[j] = Math.max(surface[j], filled[i]);
 				floodParent[j] = i;
 				seen[j] = true;
-				open.push(filled[j], j);
+				open.push(j);
 			}
 		}
 	}
@@ -268,11 +252,6 @@ public final class FlowLattice {
 		}
 	}
 
-	/** Accumulation with nothing lost along the way. */
-	public void accumulate(final IntToDoubleFunction gainAt) {
-		accumulate(gainAt, i -> 1.0);
-	}
-
 	/**
 	 * Pushes flow downstream, gaining locally and losing along the way.
 	 *
@@ -292,138 +271,110 @@ public final class FlowLattice {
 	 * @param retentionAt share of inherited flow surviving this cell, above 0 up to 1
 	 */
 	public void accumulate(final IntToDoubleFunction gainAt, final IntToDoubleFunction retentionAt) {
-		java.util.Arrays.fill(accumulated, 0.0);
+		gather(gainAt, retentionAt, accumulated);
+	}
+
+	/** The same, into an array of the caller's. */
+	void gather(
+			final IntToDoubleFunction gainAt, final IntToDoubleFunction retentionAt,
+			final double[] totals) {
+		Arrays.fill(totals, 0.0);
 
 		// Reverse pop order is a valid topological order. Pop order is nondecreasing
 		// in filled elevation, and every downstream link points to a cell strictly
 		// lower or to a flood parent popped earlier, so a cell is always visited here
 		// before the cell it drains into.
-		for (int rank = processed - 1; rank >= 0; rank--) {
+		for (int rank = size() - 1; rank >= 0; rank--) {
 			int i = processOrder[rank];
 			double total = Math.max(0.0,
-					accumulated[i] * retentionAt.applyAsDouble(i) + gainAt.applyAsDouble(i));
-			accumulated[i] = total;
+					totals[i] * retentionAt.applyAsDouble(i) + gainAt.applyAsDouble(i));
+			totals[i] = total;
 
 			int next = downstream[i];
 
 			if (next >= 0) {
-				accumulated[next] += total;
+				totals[next] += total;
 			}
 		}
 	}
 
-	/**
-	 * Frees the arrays only construction needed.
-	 *
-	 * <p>The flood tree and the pop order get a basin from sampled heights to a routed
-	 * network, and nothing reads them afterwards. Keeping them roughly doubles what a
-	 * cached basin costs, and a continental render holds many basins at once.
-	 */
-	public void compact() {
-		floodParent = null;
-		processOrder = null;
-	}
+	/** The cell where each cell's water ends up. */
+	int[] mouths() {
+		int[] mouth = new int[size()];
 
-	/** Follows downstream to the terminal cell, which is this cell's outlet. */
-	public int outletOf(final int start) {
-		int i = start;
-
-		// Guard rather than trust. A cycle here would hang world generation, and a
-		// bounded walk that returns a wrong answer is far easier to diagnose than a
-		// generator that never returns.
-		for (int guard = size(); guard > 0; guard--) {
-			int next = downstream[i];
-
-			if (next < 0) {
-				return i;
-			}
-
-			i = next;
+		// Pop order reaches a cell after the cell it drains into.
+		for (int i : processOrder) {
+			mouth[i] = downstream[i] < 0 ? i : mouth[downstream[i]];
 		}
 
-		return i;
+		return mouth;
 	}
 
 	/**
-	 * A binary min-heap over (elevation, cell) pairs.
+	 * A binary min-heap of cells, by filled level, then the height of the ground, then place.
 	 *
 	 * <p>Hand-rolled because {@code PriorityQueue} would box every entry, and this is
-	 * pushed once per cell: 16,384 times for a province tile and up to 90,000 for a
-	 * large basin.
+	 * pushed once per cell of a lattice of a hundred thousand.
 	 */
 	private static final class MinHeap {
-		private final double[] keys;
-		private final int[] values;
+		private final double[] level;
+		private final double[] ground;
+		private final int[] cells;
 
 		private int count;
 
-		MinHeap(final int capacity) {
-			this.keys = new double[capacity + 1];
-			this.values = new int[capacity + 1];
+		MinHeap(final double[] level, final double[] ground) {
+			this.level = level;
+			this.ground = ground;
+			this.cells = new int[level.length];
 		}
 
 		boolean isEmpty() {
 			return count == 0;
 		}
 
-		void push(final double key, final int value) {
-			int i = count++;
-			keys[i] = key;
-			values[i] = value;
-
-			while (i > 0) {
-				int parent = (i - 1) >>> 1;
-
-				if (keys[parent] <= keys[i]) {
-					break;
-				}
-
-				swap(parent, i);
-				i = parent;
+		private boolean isBefore(final int a, final int b) {
+			if (level[a] != level[b]) {
+				return level[a] < level[b];
 			}
+
+			return ground[a] != ground[b] ? ground[a] < ground[b] : a < b;
+		}
+
+		void push(final int cell) {
+			int i = count++;
+
+			while (i > 0 && isBefore(cell, cells[(i - 1) >>> 1])) {
+				cells[i] = cells[(i - 1) >>> 1];
+				i = (i - 1) >>> 1;
+			}
+
+			cells[i] = cell;
 		}
 
 		int pop() {
-			int top = values[0];
-
-			count--;
-			keys[0] = keys[count];
-			values[0] = values[count];
-
+			int top = cells[0];
+			int moved = cells[--count];
 			int i = 0;
 
-			while (true) {
-				int left = i * 2 + 1;
-				int right = left + 1;
-				int smallest = i;
+			while (2 * i + 1 < count) {
+				int child = 2 * i + 1;
 
-				if (left < count && keys[left] < keys[smallest]) {
-					smallest = left;
+				if (child + 1 < count && isBefore(cells[child + 1], cells[child])) {
+					child++;
 				}
 
-				if (right < count && keys[right] < keys[smallest]) {
-					smallest = right;
-				}
-
-				if (smallest == i) {
+				if (!isBefore(cells[child], moved)) {
 					break;
 				}
 
-				swap(smallest, i);
-				i = smallest;
+				cells[i] = cells[child];
+				i = child;
 			}
 
+			cells[i] = moved;
+
 			return top;
-		}
-
-		private void swap(final int a, final int b) {
-			double key = keys[a];
-			keys[a] = keys[b];
-			keys[b] = key;
-
-			int value = values[a];
-			values[a] = values[b];
-			values[b] = value;
 		}
 	}
 }

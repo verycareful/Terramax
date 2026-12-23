@@ -1,26 +1,7 @@
 package com.fury.terramax.core.fluvial;
 
 /**
- * Tuning for the drainage subsystem.
- *
- * <p>Two groups, matching the two tiers, plus the carve and the query.
- *
- * <p><b>{@code provinceMarginBlocks} is the assumption the whole design rests on.</b>
- * Basins are keyed by outlet cell rather than by tile, which is what makes them
- * seamless: two tiles that both contain a basin straddling their shared edge find the
- * same outlet, so they agree by construction rather than by luck.
- *
- * <p>The condition is not quite "margin exceeds the largest basin". A basin straddling
- * a tile edge sits half in each tile, so what has to clear both extent edges is half
- * its span, plus enough room that the divides bounding it are also decided by
- * topography rather than by where the extent was cut. Requiring the margin to exceed
- * 1.5 times the largest basin gives that.
- *
- * <p>Measured, the largest basin found is 142,800 blocks across, so 214,000 would
- * satisfy the condition. 512,000 is used instead because it costs almost nothing: one
- * tile solve goes from 16,384 nodes to 36,864, about a second, amortised over the 16
- * million chunks a tile covers. This is the guarantee the whole tiering rests on and
- * it is not worth running close to the bound to save a second.
+ * Tuning for the drainage subsystem: how areas are solved, the carve and the query.
  *
  * <p><b>{@code baseLevelY} is -35, not sea level, and that is deliberate.</b> Rivers
  * grade to the low glacial stand as Earth's did, and the present sea then floods their
@@ -29,16 +10,10 @@ package com.fury.terramax.core.fluvial;
  * revisiting a single channel elevation. Grading to y=0 instead would mean redoing
  * every channel in the world when the coast work lands.
  *
- * <p><b>{@code basinLatticeBlocks} is 1,000 and cannot be much coarser.</b> Ranges are
+ * <p><b>{@code latticeBlocks} is 1,000 and cannot be much coarser.</b> Ranges are
  * about 5,000 blocks wide and regions sit 2,300 apart, so anything coarser cannot
  * resolve a gap through a ridge or the edge of a plateau. Water gaps are a named
  * target, and a lattice that cannot see a range cannot cut through one.
- *
- * <p><b>{@code provinceLatticeBlocks} is 8,000 because tier 1 answers only one
- * question.</b> It assigns basin identity, nothing else, and which way a basin drains
- * is a question about tens of thousands of blocks. Running tier 1 at tier 2's
- * resolution over its margined extent would be 16 million nodes rather than 16
- * thousand, to learn the same answer.
  *
  * <p><b>{@code closedBasinMinDepthBlocks} is what keeps endorheic basins rare.</b> A
  * 1,000-block lattice over noisy uplift finds hundreds of shallow depressions per
@@ -57,27 +32,19 @@ package com.fury.terramax.core.fluvial;
  * all. Valley depth becomes a consequence of relief and discharge rather than a
  * constant, which is the whole claim of making rivers primary.
  *
- * <p>Reading beds off the uplift surface instead, as this first did, meant the carve
- * interpolated between uplift-derived values and could never cut below them. Measured,
- * it removed a mean of 4.7 blocks and cut more than 10 blocks on 8 percent of land: a
- * smoothing pass in a river's clothes.
- *
  * <p>The constant sets how fast the profile climbs inland, and it cuts both ways. Too
  * large and the profile meets the ground a short way upstream, so only coasts incise.
  * Too small and it stays near sea level far inland, giving canyons everywhere.
  *
- * <p>Four values here have no defensible starting guess and are found in the simulator
- * against the drainage statistics:
- * {@code floodplainWidthFactor}, {@code hillslopeExponent},
- * {@code detailFloorFraction} and {@code evaporationFactor}. The numbers below are a
- * place to begin measuring from, not claims about what is right.
- *
- * @param provinceLatticeBlocks      tier 1 node spacing
- * @param provinceTileBlocks         tier 1 tile size, the unit that gets cached
- * @param provinceMarginBlocks       tier 1 overlap; must exceed 1.5x the largest basin
- * @param basinLatticeBlocks         tier 2 node spacing
+ * @param latticeBlocks              node spacing
+ * @param areaBlocks                 side of the square solved and kept at once
+ * @param areaMarginBlocks           how far a solve reaches past its area, and how much further with each new try
+ * @param areaMarginLimitBlocks      furthest a solve may reach, which bounds its memory. Areas that need more may disagree with their neighbours
  * @param baseLevelY                 elevation rivers grade to, the low glacial stand
- * @param channelSpacingTargetBlocks tier 2 channel density, set by quantile not constant
+ * @param channelSpacingTargetBlocks channel density aimed at
+ * @param channelCatchmentCells      cells draining through one that make it a channel. A size rather than a flow, so
+ *                                   that dry land has its valleys too
+ * @param channelFlow                flow that makes a channel however small its catchment
  * @param slopeAreaExponent          exponent in the slope-area relation; makes headwaters steep
  * @param channelGradientScale       constant in the slope-area relation for channels; sets how deeply rivers incise
  * @param floodplainWidthFactor      how far a floodplain reaches toward the divide, per unit discharge
@@ -86,15 +53,17 @@ package com.fury.terramax.core.fluvial;
  * @param evaporationFactor          scales the vapour deficit that decides whether a lake spills
  * @param closedBasinMinDepthBlocks  sill depth below which a depression is incised through, not closed
  * @param bucketSizeBlocks           spatial index cell for the nearest-channel search
- * @param basinCacheLimit            tier 2 solves held resident; sized for wide renders, not for play
+ * @param areaCacheLimit             solved areas held; sized for wide renders, not for play
  */
 public record DrainageSettings(
-		double provinceLatticeBlocks,
-		double provinceTileBlocks,
-		double provinceMarginBlocks,
-		double basinLatticeBlocks,
+		double latticeBlocks,
+		double areaBlocks,
+		double areaMarginBlocks,
+		double areaMarginLimitBlocks,
 		double baseLevelY,
 		double channelSpacingTargetBlocks,
+		int channelCatchmentCells,
+		double channelFlow,
 		double slopeAreaExponent,
 		double channelGradientScale,
 		double floodplainWidthFactor,
@@ -103,28 +72,30 @@ public record DrainageSettings(
 		double evaporationFactor,
 		double closedBasinMinDepthBlocks,
 		double bucketSizeBlocks,
-		int basinCacheLimit) {
+		int areaCacheLimit) {
 
 	public DrainageSettings {
-		if (provinceMarginBlocks < provinceTileBlocks * 0.25) {
-			throw new IllegalArgumentException(
-					"province margin must be a substantial fraction of the tile, or basins "
-							+ "straddling a tile edge will be resolved differently by each side");
+		if (latticeBlocks <= 0.0) {
+			throw new IllegalArgumentException("lattice spacing must be positive");
 		}
 
-		if (basinLatticeBlocks <= 0.0 || provinceLatticeBlocks <= 0.0) {
-			throw new IllegalArgumentException("lattice spacings must be positive");
+		if (areaBlocks % latticeBlocks != 0.0 || areaMarginBlocks % latticeBlocks != 0.0) {
+			throw new IllegalArgumentException(
+					"areas and their margins must be whole numbers of cells, or neighbouring "
+							+ "areas will sample different ground");
 		}
 	}
 
 	public static DrainageSettings defaults() {
 		return new DrainageSettings(
-				8_000.0,      // provinceLatticeBlocks
-				512_000.0,    // provinceTileBlocks
-				512_000.0,    // provinceMarginBlocks
-				1_000.0,      // basinLatticeBlocks
+				1_000.0,      // latticeBlocks
+				128_000.0,    // areaBlocks
+				64_000.0,     // areaMarginBlocks
+				1_024_000.0,  // areaMarginLimitBlocks
 				-35.0,        // baseLevelY
 				6_000.0,      // channelSpacingTargetBlocks
+				8,            // channelCatchmentCells
+				0.0002,       // channelFlow
 				0.5,          // slopeAreaExponent
 				0.0005,       // channelGradientScale
 				0.35,         // floodplainWidthFactor
@@ -133,45 +104,6 @@ public record DrainageSettings(
 				1.0,          // evaporationFactor
 				75.0,         // closedBasinMinDepthBlocks
 				2_000.0,      // bucketSizeBlocks
-				1_024);       // basinCacheLimit
-	}
-
-	/**
-	 * A copy with one value changed, so a sweep does not have to restate the
-	 * others. Restating them is how a swept constant quietly ends up applied to the
-	 * wrong field.
-	 */
-	public DrainageSettings withChannelGradient(final double scale) {
-		return new DrainageSettings(
-				provinceLatticeBlocks, provinceTileBlocks, provinceMarginBlocks,
-				basinLatticeBlocks, baseLevelY, channelSpacingTargetBlocks,
-				slopeAreaExponent, scale, floodplainWidthFactor,
-				hillslopeExponent, detailFloorFraction, evaporationFactor,
-				closedBasinMinDepthBlocks, bucketSizeBlocks, basinCacheLimit);
-	}
-
-	public DrainageSettings withClosedBasinDepth(final double blocks) {
-		return new DrainageSettings(
-				provinceLatticeBlocks, provinceTileBlocks, provinceMarginBlocks,
-				basinLatticeBlocks, baseLevelY, channelSpacingTargetBlocks,
-				slopeAreaExponent, channelGradientScale, floodplainWidthFactor,
-				hillslopeExponent, detailFloorFraction, evaporationFactor,
-				blocks, bucketSizeBlocks, basinCacheLimit);
-	}
-
-	/** Province lattice cells across one tile plus both margins. */
-	public int provinceExtentCells() {
-		return (int) Math.round(
-				(provinceTileBlocks + 2.0 * provinceMarginBlocks) / provinceLatticeBlocks);
-	}
-
-	/** Province lattice cells across one tile, without margin. */
-	public int provinceTileCells() {
-		return (int) Math.round(provinceTileBlocks / provinceLatticeBlocks);
-	}
-
-	/** Province lattice cells in one margin. */
-	public int provinceMarginCells() {
-		return (int) Math.round(provinceMarginBlocks / provinceLatticeBlocks);
+				256);         // areaCacheLimit
 	}
 }

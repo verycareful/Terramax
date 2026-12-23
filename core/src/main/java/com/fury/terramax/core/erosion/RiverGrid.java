@@ -3,6 +3,7 @@ package com.fury.terramax.core.erosion;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.util.FractalNoise2D;
+import com.fury.terramax.core.util.SharedTiles;
 import java.util.Arrays;
 import java.util.stream.Stream;
 
@@ -85,7 +86,7 @@ final class RiverGrid {
 
 	static SharedTiles<RiverTile> tiles(
 			final DrainageMap drainage, final ErosionSettings.Rivers settings, final double cell) {
-		return new SharedTiles<>(cell, (firstX, firstZ, side) -> {
+		return WindowTiles.of(cell, (firstX, firstZ, side) -> {
 			double[] distance = new double[side * side];
 			double[] bed = new double[side * side];
 			double[] lakeLevel = new double[side * side];

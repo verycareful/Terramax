@@ -5,7 +5,6 @@ import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.WindField;
 import com.fury.terramax.core.erosion.ErosionSettings;
-import com.fury.terramax.core.fluvial.BasinIndex;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSettings;
 import com.fury.terramax.core.plate.PlateMap;
@@ -73,7 +72,7 @@ public final class TerrainModel {
 	public record Snapshot(
 			PlateMap plates, RegionMap regions, TerrainHeight terrain,
 			TemperatureField temperature, WindField wind, MoistureScale moisture,
-			UpliftHeight uplift, BasinIndex basins, DrainageMap drainage,
+			UpliftHeight uplift, DrainageMap drainage,
 			CarvedHeight coarseTerrain, double erosionCell) {
 
 		/**
@@ -92,7 +91,7 @@ public final class TerrainModel {
 		 *
 		 * <p>Like {@link #terrainFor}, with a third rung for the widest views: once a pixel
 		 * is wider than the valley a channel cuts, what is left is the uncarved uplift
-		 * surface, which costs no basin solves at all. At 840,000 blocks across 96 pixels
+		 * surface, which needs no rivers at all. At 840,000 blocks across 96 pixels
 		 * the carved surface took 88.9 seconds against 11.5 without, for valleys far too
 		 * narrow to occupy a pixel.
 		 *
@@ -208,7 +207,7 @@ public final class TerrainModel {
 		this.snapshot = new Snapshot(
 				world.plates(), world.regions(), world.terrain(),
 				world.temperature(), world.wind(), moisture,
-				world.uplift(), world.basins(), world.drainage(),
+				world.uplift(), world.drainage(),
 				new CarvedHeight(seed, world.uplift(), world.drainage(), terrainSettings),
 				erosionSettings.fine().cell());
 	}

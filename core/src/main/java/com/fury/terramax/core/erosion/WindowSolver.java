@@ -1,5 +1,6 @@
 package com.fury.terramax.core.erosion;
 
+import com.fury.terramax.core.util.SharedTiles;
 import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
@@ -111,7 +112,7 @@ public final class WindowSolver {
 	}
 
 	private SharedTiles<double[]> upliftTiles(final double cell) {
-		return new SharedTiles<>(cell, (firstX, firstZ, side) -> {
+		return WindowTiles.of(cell, (firstX, firstZ, side) -> {
 			ErosionGrid tile = new ErosionGrid(seed, cell, side, firstX, firstZ);
 
 			for (int c = 0; c < tile.nodes(); c++) {

@@ -8,7 +8,6 @@ import com.fury.terramax.core.erosion.ErodedGround;
 import com.fury.terramax.core.erosion.ErosionSettings;
 import com.fury.terramax.core.erosion.WindowFiles;
 import com.fury.terramax.core.erosion.WindowSolver;
-import com.fury.terramax.core.fluvial.BasinIndex;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.region.RegionClimate;
@@ -39,7 +38,7 @@ public record TerramaxWorld(
 		PlateMap plates, TectonicHeight tectonic,
 		TemperatureField temperature, WindField wind, MoistureField gatingMoisture,
 		RegionMap regions, UpliftHeight uplift,
-		BasinIndex basins, DrainageMap drainage,
+		DrainageMap drainage,
 		TerrainHeight terrain, TerrainHeight roughTerrain) {
 
 	/**
@@ -84,15 +83,8 @@ public record TerramaxWorld(
 		// nothing eroded away. Drainage routes over it.
 		UpliftHeight uplift = new UpliftHeight(seed, tectonic, regions, settings.terrain());
 
-		// Tier 1 of drainage: a canonical basin for every point, keyed by the outlet it
-		// drains to. Routes tectonics rather than the full uplift surface, because its
-		// 8,000-block lattice cannot represent region relief and reading uplift would
-		// drag in the whole moisture field at province scale.
-		BasinIndex basins = new BasinIndex(tectonic, settings.drainage());
-
-		// Tier 2, which routes the full uplift surface, where a plateau does redirect a
-		// river.
-		DrainageMap drainage = new DrainageMap(uplift, gating, basins, settings.drainage());
+		// Routes the full uplift surface, where a plateau does redirect a river.
+		DrainageMap drainage = new DrainageMap(uplift, gating, settings.drainage());
 
 		// Erosion wears the two sides of a range differently, so it reads rain on the ordinary
 		// lattice: the gating one is too coarse to tell them apart.
@@ -105,7 +97,7 @@ public record TerramaxWorld(
 
 		return new TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,
-				uplift, basins, drainage,
+				uplift, drainage,
 				new TerrainHeight(uplift, drainage,
 						new ErodedGround(solver::solve, erosion.window()),
 						solver.rocks(), solver.covers()),

@@ -5,7 +5,7 @@ import com.fury.terramax.sim.TerrainModel;
 /**
  * Time a drainage query costs on top of the terrain column underneath it.
  *
- * <p>Warmed first. A cold measurement here would be measuring basin construction and
+ * <p>Warmed first. A cold measurement here would be measuring the solve of an area and
  * JIT compilation rather than the query, which is the thing being asked about.
  *
  * <p>Also reports how often the carve had to be clamped to stop a channel standing
@@ -61,7 +61,7 @@ public final class DrainageCostProbe implements Probe {
 		out.row("DRAINAGE COST");
 		out.row("  %,d columns over %d chunks in %,.0f ms", columns, BENCH_CHUNKS, elapsedMs);
 		out.row("  %.3f ms per chunk from drainage alone", elapsedMs / BENCH_CHUNKS);
-		out.row("  basins solved %,d", world.drainage().solvedBasins());
+		out.row("  areas solved %,d", world.drainage().solvedAreas());
 
 		out.row("  channel above column %,d, mean %.2f blocks, worst %.1f"
 						+ "   [steep ground, not a defect]",
