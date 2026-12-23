@@ -12,11 +12,14 @@ import com.fury.terramax.core.world.WorldSettings;
 import com.google.common.base.Suppliers;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 
 import org.jspecify.annotations.Nullable;
 
@@ -43,6 +46,20 @@ public final class TerrainColumns {
 	public TerrainColumns(final long seed, final int generationVersion) {
 		this.world = TerramaxWorld.create(seed, WorldSettings.forGenerationVersion(generationVersion));
 		this.generationVersion = generationVersion;
+	}
+
+	/** The terrain of a level, or empty if it is not a Terramax world. */
+	public static Optional<TerrainColumns> of(final ServerLevel level) {
+		if (!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) {
+			return Optional.empty();
+		}
+
+		OptionalInt version = TerrainFunction.generationVersionOf(
+				generator.generatorSettings().value().noiseRouter().finalDensity());
+		TerrainSource source = (TerrainSource) (Object) level.getChunkSource().randomState();
+
+		return version.isPresent()
+				? Optional.of(source.terramax$columns(version.getAsInt())) : Optional.empty();
 	}
 
 	public TerramaxWorld world() {

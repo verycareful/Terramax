@@ -13,14 +13,12 @@ import com.fury.terramax.core.world.WorldSettings;
 import com.fury.terramax.worldgen.CoverBlocks;
 import com.fury.terramax.worldgen.RockBlocks;
 import com.fury.terramax.worldgen.TerrainColumns;
-import com.fury.terramax.worldgen.TerrainFunction;
-import com.fury.terramax.worldgen.TerrainSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.OptionalInt;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.DoubleFunction;
 
@@ -36,7 +34,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 
 /**
  * Compares the ground in generated chunks, the cover, snow and ice on it and the rocks down to
@@ -134,20 +131,15 @@ final class TerrainProbe {
 	private static boolean start(final CommandSourceStack source, final List<Place> places) {
 		ServerLevel level = source.getLevel();
 
-		if (!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) {
-			return false;
-		}
+		Optional<TerrainColumns> columns = TerrainColumns.of(level);
 
-		OptionalInt version = TerrainFunction.generationVersionOf(
-				generator.generatorSettings().value().noiseRouter().finalDensity());
-
-		if (version.isEmpty()) {
+		if (columns.isEmpty()) {
 			return false;
 		}
 
 		Thread thread = new Thread(() -> {
 			try {
-				run(source, places, version.getAsInt());
+				run(source, places, columns.get());
 			} catch (RuntimeException failure) {
 				Terramax.LOGGER.error("Terrain probe failed", failure);
 				source.getServer().execute(() ->
@@ -162,14 +154,14 @@ final class TerrainProbe {
 
 	/** Reports each place as soon as it is measured. */
 	private static void run(
-			final CommandSourceStack source, final List<Place> places, final int version) {
+			final CommandSourceStack source, final List<Place> places, final TerrainColumns columns) {
+		int version = columns.generationVersion();
 		ServerLevel level = source.getLevel();
 		long worldSeed = level.getSeed();
 		TerrainHeight expected = TerramaxWorld.create(
 				worldSeed, WorldSettings.forGenerationVersion(version)).terrain();
-		TerrainSource terrain = (TerrainSource) (Object) level.getChunkSource().randomState();
 		report(source, "World seed %d, core seed %d, generation version %d",
-				worldSeed, terrain.terramax$columns(version).world().seed(), version);
+				worldSeed, columns.world().seed(), version);
 
 		List<double[]> all = new ArrayList<>();
 		int wrongFluids = 0;

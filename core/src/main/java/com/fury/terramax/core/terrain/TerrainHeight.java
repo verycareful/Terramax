@@ -5,9 +5,11 @@ import com.fury.terramax.core.erosion.ErodedGround;
 import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.erosion.LooseGround;
 import com.fury.terramax.core.erosion.RockField;
+import com.fury.terramax.core.erosion.Traveller;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.geology.Rock;
+import java.util.Collection;
 import java.util.OptionalDouble;
 import java.util.function.DoubleFunction;
 
@@ -45,6 +47,11 @@ public final class TerrainHeight implements HeightField {
 	/** The height here if it can be read at once, or empty where it is yet to be solved. */
 	public OptionalDouble heightIfSolved(final double worldX, final double worldZ) {
 		return ground.heightIfSolved(worldX, worldZ);
+	}
+
+	/** Gets the ground ready where these travellers are heading. See {@link ErodedGround#prepareFor}. */
+	public void prepareFor(final Collection<Traveller> travellers) {
+		ground.prepareFor(travellers);
 	}
 
 	/** The soil and rubble lying on the rock here. */

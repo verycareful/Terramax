@@ -4,15 +4,13 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.terrain.HeightField;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import java.util.function.ToDoubleFunction;
 
 /**
@@ -22,28 +20,24 @@ import java.util.function.ToDoubleFunction;
  * its usable square ends, so no window's edge shows. Which windows count, and for how much,
  * follows from the position alone, so the height never depends on what was asked before.
  *
- * <p>The first column in a new area waits for its windows. Later ones only read them.
+ * <p>The first column in a new area waits for its windows, unless
+ * {@link #prepareFor} had them solved in time. Later ones only read them.
  */
 public final class ErodedGround implements HeightField {
-	/** Windows solved at once, in the whole process. Each needs about a gigabyte meanwhile. */
-	private static final int SOLVES_AT_ONCE = 2;
-
-	private static final long IDLE_SECONDS = 30L;
-
-	/**
-	 * Threads that do nothing else.
-	 *
-	 * <p>Solving on the asking thread could lock up the game: while a chunk worker waits for
-	 * its part of a parallel loop it may pick up another chunk, and that chunk may need the
-	 * very window the worker is in the middle of.
-	 */
-	private static final ExecutorService SOLVERS = createSolvers();
+	/** One in this many kept windows may be an early one, so that they never crowd out the rest. */
+	private static final int KEPT_PER_EARLY = 2;
 
 	private final Solve solve;
 	private final double spacing;
+	private final int earlyLimit;
 
 	/** Most recently used last. Guarded by itself. */
 	private final Map<Long, CompletableFuture<ErodedWindow>> windows;
+
+	/** Windows to solve early, soonest needed first. Guarded by {@link #windows}. */
+	private List<WindowForecast.Wanted> early = List.of();
+
+	private final SolveQueue.EarlySource earlySource = this::nextEarly;
 
 	/** Solves the window around a centre. */
 	@FunctionalInterface
@@ -54,6 +48,7 @@ public final class ErodedGround implements HeightField {
 	public ErodedGround(final Solve solve, final ErosionSettings.Window settings) {
 		this.solve = solve;
 		this.spacing = settings.spacing();
+		this.earlyLimit = settings.cacheLimit() / KEPT_PER_EARLY;
 		this.windows = new LinkedHashMap<>(16, 0.75f, true) {
 			private static final long serialVersionUID = 1L;
 
@@ -63,20 +58,6 @@ public final class ErodedGround implements HeightField {
 				return size() > settings.cacheLimit();
 			}
 		};
-	}
-
-	private static ExecutorService createSolvers() {
-		ThreadPoolExecutor pool = new ThreadPoolExecutor(
-				SOLVES_AT_ONCE, SOLVES_AT_ONCE, IDLE_SECONDS, TimeUnit.SECONDS,
-				new LinkedBlockingQueue<>(), task -> {
-					Thread thread = new Thread(task, "terramax-erosion");
-					thread.setDaemon(true);
-
-					return thread;
-				});
-		pool.allowCoreThreadTimeOut(true);
-
-		return pool;
 	}
 
 	@Override
@@ -106,6 +87,45 @@ public final class ErodedGround implements HeightField {
 				fade.blend(solved, window -> window.exposureAt(worldX, worldZ).inland()),
 				fade.blend(solved, window -> window.exposureAt(worldX, worldZ).rise()),
 				fade.blend(solved, window -> window.exposureAt(worldX, worldZ).lee()));
+	}
+
+	/**
+	 * Gets the ground ready where these travellers are heading, in place of what was asked for
+	 * this way before. Never waits. An empty collection calls it off.
+	 */
+	public void prepareFor(final Collection<Traveller> travellers) {
+		List<WindowForecast.Wanted> wanted = WindowForecast.of(travellers, spacing, earlyLimit);
+
+		synchronized (windows) {
+			early = wanted;
+
+			// Reading a window marks it as used, which keeps the ones travellers are near.
+			for (WindowForecast.Wanted window : wanted) {
+				windows.get(key(window.place().indexX(), window.place().indexZ()));
+			}
+		}
+
+		SolveQueue.SHARED.offerEarly(earlySource);
+	}
+
+	private Optional<SolveQueue.EarlySolve> nextEarly() {
+		synchronized (windows) {
+			for (WindowForecast.Wanted window : early) {
+				WindowForecast.Place place = window.place();
+				Long key = key(place.indexX(), place.indexZ());
+
+				// A window that failed is left alone here. The first column to need it tries again.
+				if (!windows.containsKey(key)) {
+					CompletableFuture<ErodedWindow> fresh = new CompletableFuture<>();
+					windows.put(key, fresh);
+
+					return Optional.of(new SolveQueue.EarlySolve(
+							solving(fresh, place.indexX(), place.indexZ()), window.soon()));
+				}
+			}
+
+			return Optional.empty();
+		}
 	}
 
 	private List<CompletableFuture<ErodedWindow>> windowsOf(final Fade fade) {
@@ -185,6 +205,7 @@ public final class ErodedGround implements HeightField {
 
 	private CompletableFuture<ErodedWindow> window(final long indexX, final long indexZ) {
 		Long key = key(indexX, indexZ);
+		CompletableFuture<ErodedWindow> fresh = new CompletableFuture<>();
 
 		synchronized (windows) {
 			CompletableFuture<ErodedWindow> known = windows.get(key);
@@ -194,11 +215,25 @@ public final class ErodedGround implements HeightField {
 				return known;
 			}
 
-			CompletableFuture<ErodedWindow> fresh = CompletableFuture.supplyAsync(
-					() -> solve.window(indexX * spacing, indexZ * spacing), SOLVERS);
 			windows.put(key, fresh);
-
-			return fresh;
 		}
+
+		// The queue asks for early windows while it holds its own lock, so it is never called
+		// from inside the lock above.
+		SolveQueue.SHARED.submit(solving(fresh, indexX, indexZ));
+
+		return fresh;
+	}
+
+	/** Solves a window and hands it, or whatever went wrong, to those who wait for it. */
+	private Runnable solving(
+			final CompletableFuture<ErodedWindow> result, final long indexX, final long indexZ) {
+		return () -> {
+			try {
+				result.complete(solve.window(indexX * spacing, indexZ * spacing));
+			} catch (Throwable failure) {
+				result.completeExceptionally(failure);
+			}
+		};
 	}
 }

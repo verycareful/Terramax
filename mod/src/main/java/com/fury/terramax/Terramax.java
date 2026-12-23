@@ -1,6 +1,7 @@
 package com.fury.terramax;
 
 import com.fury.terramax.command.TerramaxCommands;
+import com.fury.terramax.worldgen.GroundAhead;
 import com.fury.terramax.worldgen.TerramaxWorldgen;
 
 import net.fabricmc.api.ModInitializer;
@@ -21,6 +22,7 @@ public class Terramax implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		TerramaxWorldgen.register();
+		GroundAhead.register();
 		TerramaxCommands.register();
 
 		LOGGER.info("Terramax initialised");

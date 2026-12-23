@@ -10,6 +10,8 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.geology.RockHistory;
 import com.fury.terramax.core.terrain.UpliftHeight;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.ForkJoinTask;
 import java.util.stream.IntStream;
 
 /**
@@ -121,7 +123,17 @@ public final class WindowSolver {
 	private record Surroundings(ErosionGrid uplift, StyleGrid styles, RiverGrid rivers) {
 	}
 
-	/** Solves the window around a centre. Takes seconds, on this thread and the common pool. */
+	/** The pool this thread belongs to, so that a solve held to a few cores stays on them. */
+	private static ForkJoinPool currentPool() {
+		ForkJoinPool pool = ForkJoinTask.getPool();
+
+		return pool == null ? ForkJoinPool.commonPool() : pool;
+	}
+
+	/**
+	 * Solves the window around a centre. Takes seconds, on this thread and its pool, or the
+	 * common pool if it has none.
+	 */
 	public ErodedWindow solve(final double centreX, final double centreZ) {
 		ErosionSettings.Window window = settings.window();
 		double usable = window.spacing();
@@ -129,7 +141,7 @@ public final class WindowSolver {
 		Surroundings around = surroundings(
 				forWindows, centreX, centreZ, fineHalf + window.wideMargin());
 		CompletableFuture<DrownedMouths> mouths = CompletableFuture.supplyAsync(() ->
-				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable));
+				around.rivers().mouths(settings.rivers(), centreX, centreZ, usable), currentPool());
 		ErosionSettings.Stage fine = settings.fine();
 		Eroded eroded = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin());
 
