@@ -10,14 +10,11 @@ import com.fury.terramax.core.terrain.HeightField;
  * @param lake   whether that water is a lake rather than the sea
  * @param warmth temperature at the ground, in degrees C
  * @param patch  noise that moves the edges between covers
- * @param grain  the same for single blocks, within half of {@link #GRAIN} either way
+ * @param ragged the same over a few blocks, which breaks them up into clumps
  */
 record Site(
 		double x, double z, HeightField ground, double surface, double depth, boolean lake,
-		Exposure exposure, double rain, double warmth, double patch, double grain) {
-	/** Width of the band in which single blocks of two covers mix. */
-	static final double GRAIN = 0.12;
-
+		Exposure exposure, double rain, double warmth, double patch, double ragged) {
 	/** Blocks between the places a slope is measured over, and those a gully is. */
 	private static final double SLOPE_REACH = 3.0;
 	private static final double GULLY_REACH = 10.0;

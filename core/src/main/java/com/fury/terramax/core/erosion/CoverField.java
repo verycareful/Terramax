@@ -5,7 +5,6 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.util.FractalNoise2D;
-import com.fury.terramax.core.util.Hashing;
 
 /**
  * Tells what lies on the rock from what brought it there.
@@ -16,16 +15,21 @@ import com.fury.terramax.core.util.Hashing;
  * closes over the soil. Where nothing loose stays, the rock is bare. {@link SnowField} lays snow
  * and ice over all of it.
  *
- * <p>Noise only moves the edges between covers, so that none runs along a contour.
+ * <p>Noise only moves the edges between covers, so that none runs along a contour. It works in
+ * clumps: a random value for each block would speckle wide bands of level ground.
  */
 public final class CoverField {
 	private static final long SALT_PATCH = 0x428A2F98L;
 	private static final long SALT_WIDE = 0x71374491L;
 	private static final long SALT_DRIFT = 0xB5C0FBCFL;
-	private static final long SALT_GRAIN = 0xE9B5DBA5L;
+	private static final long SALT_RAGGED = 0xE9B5DBA5L;
 	private static final long SALT_CLUMP = 0x3956C25BL;
 
 	private static final double BLOCK_CENTRE = 0.5;
+
+	/** Width in blocks of the clumps that edges between covers break up in, and their say. */
+	private static final double RAGGED_WIDTH = 9.0;
+	private static final double RAGGED_SAY = 0.2;
 
 	/** Loose ground thinner than this leaves the top block rock. */
 	private static final double LEAST_DEPTH = 0.5;
@@ -44,7 +48,10 @@ public final class CoverField {
 
 	/** How far the edge of the stirred bed wanders over long and short distances. */
 	private static final double STIR_WANDER = 0.25;
-	private static final double STIR_PATCH = 0.12;
+	private static final double STIR_PATCH = 0.2;
+
+	/** Share of the clumps' say on the sea bed, so level that at full strength they cover it in spots. */
+	private static final double STIR_RAGGED = 0.15;
 
 	/** Depth past which only the finest clay arrives, and how far that wanders. */
 	private static final double CLAY_DEPTH = 60.0;
@@ -132,12 +139,12 @@ public final class CoverField {
 	private static final double PATCH_SAY = 0.8;
 	private static final double DRY_CREST = 0.15;
 
-	private final long seed;
 	private final RockField rocks;
 	private final TemperatureField temperature;
 	private final ErosionSettings.Rivers rivers;
 	private final FractalNoise2D patch;
 	private final FractalNoise2D wide;
+	private final FractalNoise2D ragged;
 	private final WindStreaks drift;
 	private final WindStreaks clump;
 	private final SnowField snow;
@@ -145,12 +152,12 @@ public final class CoverField {
 	CoverField(
 			final long seed, final RockField rocks, final TemperatureField temperature,
 			final PrevailingWind wind, final ErosionSettings.Rivers rivers) {
-		this.seed = seed;
 		this.rocks = rocks;
 		this.temperature = temperature;
 		this.rivers = rivers;
 		this.patch = FractalNoise2D.standard(seed ^ SALT_PATCH, 4, 70.0);
 		this.wide = FractalNoise2D.standard(seed ^ SALT_WIDE, 3, 420.0);
+		this.ragged = FractalNoise2D.standard(seed ^ SALT_RAGGED, 2, RAGGED_WIDTH);
 		this.drift = new WindStreaks(FractalNoise2D.standard(seed ^ SALT_DRIFT, 2, 80.0),
 				wind, DRIFT_STEP, DRIFT_STEPS);
 		this.clump = new WindStreaks(FractalNoise2D.standard(seed ^ SALT_CLUMP, 2, CLUMP_WIDTH),
@@ -173,8 +180,7 @@ public final class CoverField {
 		Site site = new Site(x, z, ground, surface, waterLevel - surface,
 				waterLevel > WindowSolver.SHORE, ground.exposureAt(x, z), style.rain(),
 				style.seaTemperature() - temperature.cooling(surface), patch.sample(x, z),
-				(Hashing.unitDouble(seed ^ SALT_GRAIN, (long) Math.floor(x), (long) Math.floor(z), 0)
-						- 0.5) * Site.GRAIN);
+				RAGGED_SAY * ragged.sample(x, z));
 
 		if (holdsWater(surface, waterLevel)) {
 			return underWater(site).under(snow.onWater(site, isNear(river, 0.0)));
@@ -229,7 +235,8 @@ public final class CoverField {
 		double waves = site.lake() ? LAKE_WAVES : reaching(site.exposure());
 		double wander = wide.sample(site.x(), site.z());
 		double stirred = site.depth() / (STILL_WAVE_DEPTH + OPEN_WAVE_DEPTH * waves)
-				+ STIR_WANDER * wander + STIR_PATCH * site.patch() + site.grain();
+				+ STIR_WANDER * wander + STIR_PATCH * site.patch()
+				+ STIR_RAGGED * site.ragged();
 
 		if (stirred < 1.0) {
 			return GroundCover.of(waves < SHELTERED && site.rain() > MUDDY_RAIN
@@ -264,7 +271,7 @@ public final class CoverField {
 					site.x() + Neighbours.DX[k] * reach, site.z() + Neighbours.DZ[k] * reach));
 		}
 
-		return highest - site.surface() > CUT_IN * (1.0 + site.patch() + site.grain());
+		return highest - site.surface() > CUT_IN * (1.0 + site.patch() + site.ragged());
 	}
 
 	/** The kind of beach here, or none. */
@@ -299,7 +306,7 @@ public final class CoverField {
 		double desert = (1.0 - smoothstep(site.rain() / DESERT_RAIN))
 				* smoothstep((site.warmth() - DESERT_FROM) / DESERT_RANGE);
 
-		if (desert + DESERT_PATCH * site.patch() + site.grain() > MOSTLY_DESERT) {
+		if (desert + DESERT_PATCH * site.patch() + site.ragged() > MOSTLY_DESERT) {
 			return desert(site, loose);
 		}
 
@@ -323,6 +330,6 @@ public final class CoverField {
 		double kept = Math.max(watered, COOL_GRASS * (1.0 - smoothstep(warmth / COOL_RANGE)));
 
 		return kept * smoothstep((warmth - GRASS_FROM) / GRASS_RANGE)
-				+ PATCH_SAY * site.patch() - DRY_CREST * site.exposure().rise() + site.grain();
+				+ PATCH_SAY * site.patch() - DRY_CREST * site.exposure().rise() + site.ragged();
 	}
 }
