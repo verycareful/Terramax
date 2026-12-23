@@ -21,7 +21,8 @@ import java.util.function.ToDoubleFunction;
  * follows from the position alone, so the height never depends on what was asked before.
  *
  * <p>The first column in a new area waits for its windows, unless
- * {@link #prepareFor} had them solved in time. Later ones only read them.
+ * {@link #prepareFor} had them solved in time or a {@link WindowStore} still has them. Later
+ * ones only read them.
  */
 public final class ErodedGround implements HeightField {
 	/** One in this many kept windows may be an early one, so that they never crowd out the rest. */
@@ -38,6 +39,8 @@ public final class ErodedGround implements HeightField {
 	private List<WindowForecast.Wanted> early = List.of();
 
 	private final SolveQueue.EarlySource earlySource = this::nextEarly;
+
+	private volatile WindowStore store = WindowStore.NONE;
 
 	/** Solves the window around a centre. */
 	@FunctionalInterface
@@ -65,6 +68,11 @@ public final class ErodedGround implements HeightField {
 		Fade fade = fadeAt(worldX, worldZ);
 
 		return fade.blend(windowsOf(fade), window -> window.heightAt(worldX, worldZ));
+	}
+
+	/** Looks for windows here before solving them, and leaves every solved one here. */
+	public void keepIn(final WindowStore windowStore) {
+		store = windowStore;
 	}
 
 	/** The loose ground lying on the rock here. Solves what it needs, as {@link #heightAt} does. */
@@ -120,7 +128,7 @@ public final class ErodedGround implements HeightField {
 					windows.put(key, fresh);
 
 					return Optional.of(new SolveQueue.EarlySolve(
-							solving(fresh, place.indexX(), place.indexZ()), window.soon()));
+							() -> loadOrSolve(fresh, place.indexX(), place.indexZ()), window.soon()));
 				}
 			}
 
@@ -218,22 +226,50 @@ public final class ErodedGround implements HeightField {
 			windows.put(key, fresh);
 		}
 
-		// The queue asks for early windows while it holds its own lock, so it is never called
-		// from inside the lock above.
-		SolveQueue.SHARED.submit(solving(fresh, indexX, indexZ));
+		// Read on this thread: a read takes milliseconds, and in the queue it would wait behind
+		// solves that take seconds. The queue asks for early windows while it holds its own lock,
+		// so it is never called from inside the lock above.
+		if (!load(fresh, indexX, indexZ)) {
+			SolveQueue.SHARED.submit(() -> solve(fresh, indexX, indexZ));
+		}
 
 		return fresh;
 	}
 
-	/** Solves a window and hands it, or whatever went wrong, to those who wait for it. */
-	private Runnable solving(
+	private void loadOrSolve(
 			final CompletableFuture<ErodedWindow> result, final long indexX, final long indexZ) {
-		return () -> {
-			try {
-				result.complete(solve.window(indexX * spacing, indexZ * spacing));
-			} catch (Throwable failure) {
-				result.completeExceptionally(failure);
-			}
-		};
+		if (!load(result, indexX, indexZ)) {
+			solve(result, indexX, indexZ);
+		}
+	}
+
+	/** Settles a window from the store. False if it has to be solved. */
+	private boolean load(
+			final CompletableFuture<ErodedWindow> result, final long indexX, final long indexZ) {
+		try {
+			store.load(indexX, indexZ).ifPresent(result::complete);
+		} catch (Throwable failure) {
+			result.completeExceptionally(failure);
+		}
+
+		return result.isDone();
+	}
+
+	/** Solves a window and hands it, or whatever went wrong, to those who wait for it. */
+	private void solve(
+			final CompletableFuture<ErodedWindow> result, final long indexX, final long indexZ) {
+		ErodedWindow window;
+
+		try {
+			window = solve.window(indexX * spacing, indexZ * spacing);
+		} catch (Throwable failure) {
+			result.completeExceptionally(failure);
+
+			return;
+		}
+
+		// Whoever waits goes on before the window is stored.
+		result.complete(window);
+		store.save(indexX, indexZ, window);
 	}
 }

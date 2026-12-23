@@ -2,6 +2,10 @@ package com.fury.terramax.core.erosion;
 
 import static com.fury.terramax.core.util.Interpolation.lerp;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
 /** Values on a plain square grid, read back between its four nearest nodes. */
 record Lattice(double originX, double originZ, double cell, int size, double[] values) {
 	double at(final double x, final double z) {
@@ -33,5 +37,22 @@ record Lattice(double originX, double originZ, double cell, int size, double[] v
 		}
 
 		return new Lattice(originX + fromX * cell, originZ + fromZ * cell, cell, kept, part);
+	}
+
+	void writeTo(final DataOutputStream out) throws IOException {
+		out.writeDouble(originX);
+		out.writeDouble(originZ);
+		out.writeDouble(cell);
+		out.writeInt(size);
+		PackedValues.writeDoubles(out, values, size);
+	}
+
+	static Lattice readFrom(final DataInputStream in) throws IOException {
+		double originX = in.readDouble();
+		double originZ = in.readDouble();
+		double cell = in.readDouble();
+		int size = in.readInt();
+
+		return new Lattice(originX, originZ, cell, size, PackedValues.readDoubles(in, size));
 	}
 }

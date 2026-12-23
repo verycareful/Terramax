@@ -3,6 +3,10 @@ package com.fury.terramax.core.erosion;
 import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
 /**
  * Valleys the sea has flooded.
  *
@@ -27,5 +31,18 @@ record DrownedMouths(Lattice away, Lattice bed, LakeGrid lakes, double halfWidth
 		double lowered = lerp(bed.at(x, z), height, smoothstep((distance - halfWidth) / reach));
 
 		return Math.min(height, Math.max(lowered, lakes.lowestAt(x, z)));
+	}
+
+	void writeTo(final DataOutputStream out) throws IOException {
+		away.writeTo(out);
+		bed.writeTo(out);
+		lakes.writeTo(out);
+		out.writeDouble(halfWidth);
+		out.writeDouble(reach);
+	}
+
+	static DrownedMouths readFrom(final DataInputStream in) throws IOException {
+		return new DrownedMouths(Lattice.readFrom(in), Lattice.readFrom(in),
+				LakeGrid.readFrom(in), in.readDouble(), in.readDouble());
 	}
 }

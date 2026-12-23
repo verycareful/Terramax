@@ -1,6 +1,9 @@
 package com.fury.terramax.core.erosion;
 
 import com.fury.terramax.core.climate.Wind;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.function.IntToDoubleFunction;
 
@@ -40,6 +43,18 @@ record ExposureGrid(Lattice waves, Lattice inland, Lattice rise, Lattice lee) {
 
 	Exposure at(final double x, final double z) {
 		return new Exposure(waves.at(x, z), inland.at(x, z), rise.at(x, z), lee.at(x, z));
+	}
+
+	void writeTo(final DataOutputStream out) throws IOException {
+		waves.writeTo(out);
+		inland.writeTo(out);
+		rise.writeTo(out);
+		lee.writeTo(out);
+	}
+
+	static ExposureGrid readFrom(final DataInputStream in) throws IOException {
+		return new ExposureGrid(Lattice.readFrom(in), Lattice.readFrom(in),
+				Lattice.readFrom(in), Lattice.readFrom(in));
 	}
 
 	/** The ground on a plain grid, and what is worked out from it. */

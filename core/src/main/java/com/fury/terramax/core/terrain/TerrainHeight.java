@@ -6,6 +6,7 @@ import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.erosion.LooseGround;
 import com.fury.terramax.core.erosion.RockField;
 import com.fury.terramax.core.erosion.Traveller;
+import com.fury.terramax.core.erosion.WindowStore;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.geology.Rock;
@@ -52,6 +53,11 @@ public final class TerrainHeight implements HeightField {
 	/** Gets the ground ready where these travellers are heading. See {@link ErodedGround#prepareFor}. */
 	public void prepareFor(final Collection<Traveller> travellers) {
 		ground.prepareFor(travellers);
+	}
+
+	/** Keeps solved ground here. See {@link ErodedGround#keepIn}. */
+	public void keepIn(final WindowStore store) {
+		ground.keepIn(store);
 	}
 
 	/** The soil and rubble lying on the rock here. */

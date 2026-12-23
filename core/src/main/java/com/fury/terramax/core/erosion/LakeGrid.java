@@ -2,6 +2,9 @@ package com.fury.terramax.core.erosion;
 
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.util.FractalNoise2D;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.Arrays;
 
 /**
@@ -102,6 +105,20 @@ final class LakeGrid {
 	/** True where this point is under a lake, whose bed neither rises nor wears. */
 	boolean covers(final double x, final double z) {
 		return lowest != null && lowest.at(x, z) < levels.nearest(x, z);
+	}
+
+	void writeTo(final DataOutputStream out) throws IOException {
+		out.writeBoolean(lowest != null);
+
+		if (lowest != null) {
+			levels.writeTo(out);
+			lowest.writeTo(out);
+		}
+	}
+
+	static LakeGrid readFrom(final DataInputStream in) throws IOException {
+		return in.readBoolean()
+				? new LakeGrid(Lattice.readFrom(in), Lattice.readFrom(in)) : NONE;
 	}
 
 	LakeGrid crop(final double centreX, final double centreZ, final double half) {

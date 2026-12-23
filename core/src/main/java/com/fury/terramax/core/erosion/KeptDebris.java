@@ -1,5 +1,9 @@
 package com.fury.terramax.core.erosion;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
 /** The loose ground of a window's usable middle, in one byte a node for each value. */
 record KeptDebris(Bytes depths, Bytes rubble) {
 	/** Blocks to a step of a kept depth. Deeper than 255 steps is kept as 255. */
@@ -22,6 +26,16 @@ record KeptDebris(Bytes depths, Bytes rubble) {
 				Math.max(0.0, depths.heightAt(x, z)), Math.clamp(rubble.heightAt(x, z), 0.0, 1.0));
 	}
 
+	void writeTo(final DataOutputStream out) throws IOException {
+		depths.writeTo(out);
+		rubble.writeTo(out);
+	}
+
+	static KeptDebris readFrom(final DataInputStream in, final long seed) throws IOException {
+		return new KeptDebris(
+				Bytes.readFrom(in, seed, DEPTH_STEP), Bytes.readFrom(in, seed, SHARE_STEP));
+	}
+
 	/** One value a node, read back in the same way as heights. */
 	private static final class Bytes extends JitteredNodes {
 		private static final int MAX = 255;
@@ -29,10 +43,9 @@ record KeptDebris(Bytes depths, Bytes rubble) {
 		private final byte[] steps;
 		private final double step;
 
-		private Bytes(final ErosionGrid grid, final KeptHeights.Part part, final long seed,
-				final byte[] steps, final double step) {
-			super(seed, grid.cell, part.size(),
-					grid.firstX + part.fromI(), grid.firstZ + part.fromJ());
+		private Bytes(final long seed, final double cell, final int size,
+				final long firstX, final long firstZ, final byte[] steps, final double step) {
+			super(seed, cell, size, firstX, firstZ);
 			this.steps = steps;
 			this.step = step;
 		}
@@ -45,7 +58,25 @@ record KeptDebris(Bytes depths, Bytes rubble) {
 				steps[c] = (byte) Math.min(MAX, Math.round(values[part.node(grid, c)] / step));
 			}
 
-			return new Bytes(grid, part, seed, steps, step);
+			return new Bytes(seed, grid.cell, part.size(),
+					grid.firstX + part.fromI(), grid.firstZ + part.fromJ(), steps, step);
+		}
+
+		void writeTo(final DataOutputStream out) throws IOException {
+			writePlace(out);
+			out.write(steps);
+		}
+
+		static Bytes readFrom(final DataInputStream in, final long seed, final double step)
+				throws IOException {
+			double cell = in.readDouble();
+			int size = in.readInt();
+			long firstX = in.readLong();
+			long firstZ = in.readLong();
+			byte[] steps = new byte[size * size];
+			in.readFully(steps);
+
+			return new Bytes(seed, cell, size, firstX, firstZ, steps, step);
 		}
 
 		@Override

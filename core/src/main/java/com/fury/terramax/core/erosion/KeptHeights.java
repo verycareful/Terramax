@@ -1,5 +1,9 @@
 package com.fury.terramax.core.erosion;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
 /**
  * The usable middle of a solved grid.
  *
@@ -31,6 +35,19 @@ final class KeptHeights extends JitteredNodes {
 
 		return new KeptHeights(seed, grid.cell, part.size,
 				grid.firstX + part.fromI, grid.firstZ + part.fromJ, heights);
+	}
+
+	void writeTo(final DataOutputStream out) throws IOException {
+		writePlace(out);
+		PackedValues.writeFloats(out, heights, size);
+	}
+
+	static KeptHeights readFrom(final DataInputStream in, final long seed) throws IOException {
+		double cell = in.readDouble();
+		int size = in.readInt();
+
+		return new KeptHeights(seed, cell, size, in.readLong(), in.readLong(),
+				PackedValues.readFloats(in, size));
 	}
 
 	/** The square of a grid's nodes that a window keeps. */

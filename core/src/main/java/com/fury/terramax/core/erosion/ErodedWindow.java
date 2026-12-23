@@ -1,5 +1,9 @@
 package com.fury.terramax.core.erosion;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
 /** One solved square of ground. Safe to share between threads. */
 public final class ErodedWindow {
 	private final KeptHeights heights;
@@ -32,5 +36,19 @@ public final class ErodedWindow {
 
 	Exposure exposureAt(final double x, final double z) {
 		return exposure == null ? Exposure.UNKNOWN : exposure.at(x, z);
+	}
+
+	/** Writes a window solved in full. {@link #readFrom} gives back the same ground to the last bit. */
+	void writeTo(final DataOutputStream out) throws IOException {
+		heights.writeTo(out);
+		debris.writeTo(out);
+		exposure.writeTo(out);
+		mouths.writeTo(out);
+	}
+
+	static ErodedWindow readFrom(final DataInputStream in, final long seed) throws IOException {
+		return new ErodedWindow(
+				KeptHeights.readFrom(in, seed), KeptDebris.readFrom(in, seed),
+				ExposureGrid.readFrom(in), DrownedMouths.readFrom(in));
 	}
 }

@@ -1,6 +1,8 @@
 package com.fury.terramax.core.erosion;
 
 import com.fury.terramax.core.util.Hashing;
+import java.io.DataOutputStream;
+import java.io.IOException;
 
 /**
  * Heights on a square grid whose nodes are moved off their places at random.
@@ -37,6 +39,14 @@ abstract class JitteredNodes {
 		this.firstX = firstX;
 		this.firstZ = firstZ;
 		this.jitterSeed = (long) cell * CELL_SALT + seed;
+	}
+
+	/** Writes the constructor's arguments in their order, except the seed. */
+	final void writePlace(final DataOutputStream out) throws IOException {
+		out.writeDouble(cell);
+		out.writeInt(size);
+		out.writeLong(firstX);
+		out.writeLong(firstZ);
 	}
 
 	abstract double nodeX(int i, int j);

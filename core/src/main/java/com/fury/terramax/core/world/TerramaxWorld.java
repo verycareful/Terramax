@@ -6,6 +6,7 @@ import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.WindField;
 import com.fury.terramax.core.erosion.ErodedGround;
 import com.fury.terramax.core.erosion.ErosionSettings;
+import com.fury.terramax.core.erosion.WindowFiles;
 import com.fury.terramax.core.erosion.WindowSolver;
 import com.fury.terramax.core.fluvial.BasinIndex;
 import com.fury.terramax.core.fluvial.DrainageMap;
@@ -15,6 +16,9 @@ import com.fury.terramax.core.region.RegionMap;
 import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.terrain.UpliftHeight;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.function.BiConsumer;
 
 /**
  * One world, assembled from a seed and its settings.
@@ -23,7 +27,7 @@ import com.fury.terramax.core.terrain.UpliftHeight;
  * describe the same world for the same seed. The seed is the world seed itself: nothing
  * derives a second one from it.
  *
- * <p>Immutable, and safe to share between threads.
+ * <p>Always describes the same ground, and is safe to share between threads.
  *
  * @param gatingMoisture the coarse moisture lattice that regions and rivers read
  * @param terrain        the finished surface
@@ -108,5 +112,20 @@ public record TerramaxWorld(
 				new TerrainHeight(uplift, drainage,
 						new ErodedGround(solver::solveRoughly, erosion.rough()),
 						solver.rocks(), solver.covers()));
+	}
+
+	/**
+	 * Keeps eroded ground in a folder from now on, and reads back what is there. Close the
+	 * files before the folder is given up.
+	 *
+	 * @param trouble told of files that cannot be used or written
+	 */
+	public WindowFiles keepGroundIn(
+			final Path folder, final BiConsumer<String, IOException> trouble) throws IOException {
+		WindowFiles files = WindowFiles.open(
+				folder, seed, CodeFingerprint.read() + "\n" + settings, trouble);
+		terrain.keepIn(files);
+
+		return files;
 	}
 }

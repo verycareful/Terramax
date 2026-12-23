@@ -7,6 +7,8 @@
 // That guarantee is what makes the simulator trustworthy. It runs the identical
 // code the game runs, because only one copy of the maths exists.
 
+import java.security.MessageDigest
+
 plugins {
 	id 'java-library'
 }
@@ -27,3 +29,32 @@ java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
+
+/** Writes a digest of every compiled class, by which stored ground is told from out-of-date ground. */
+abstract class FingerprintCode extends DefaultTask {
+	@InputFiles
+	@PathSensitive(PathSensitivity.RELATIVE)
+	abstract ConfigurableFileCollection getClasses()
+
+	@OutputDirectory
+	abstract DirectoryProperty getInto()
+
+	@TaskAction
+	void write() {
+		def digest = MessageDigest.getInstance('SHA-256')
+		def files = new TreeMap<String, File>()
+		classes.asFileTree.visit { if (!it.directory) files[it.relativePath.pathString] = it.file }
+		files.each { path, file ->
+			digest.update(path.getBytes('UTF-8'))
+			digest.update(MessageDigest.getInstance('SHA-256').digest(file.bytes))
+		}
+		into.file('terramax-core.fingerprint').get().asFile.text = digest.digest().encodeHex().toString()
+	}
+}
+
+def fingerprintCode = tasks.register('fingerprintCode', FingerprintCode) {
+	classes.from(sourceSets.main.java.classesDirectory)
+	into = layout.buildDirectory.dir('generated/fingerprint')
+}
+
+sourceSets.main.resources.srcDir(fingerprintCode)
