@@ -3,6 +3,7 @@ package com.fury.terramax.core.erosion;
 import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
+import java.util.Arrays;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
@@ -114,6 +115,9 @@ final class DebrisStage {
 	/** Rubble a node gives away for each block of excess. */
 	private final double[] giving;
 
+	/** Slope each node rests at while heaps spread. */
+	private final double[] rests;
+
 	/** The next {@link #fallen}, kept apart because neighbours still read the present one. */
 	private final double[] nextFallen;
 	private final WaterRouting routing;
@@ -149,6 +153,7 @@ final class DebrisStage {
 		this.area = new double[nodes];
 		this.scratch = new double[nodes];
 		this.giving = new double[nodes];
+		this.rests = new double[nodes];
 		this.nextFallen = new double[nodes];
 		this.routing = new WaterRouting(grid, ground.outlet, scratch);
 		this.roots = new float[nodes];
@@ -166,8 +171,9 @@ final class DebrisStage {
 		for (int step = 0; step < settings.steps(); step++) {
 			routing.update();
 			forEachFreeNode(this::breakUp);
-			IntStream.range(0, routing.blockCount()).parallel()
-					.forEach(b -> slide(routing.block(b)));
+			Arrays.parallelSetAll(area, c -> grid.cell * grid.cell);
+			Arrays.parallelSetAll(moving, c -> 0.0);
+			routing.forEachCatchment(catchment -> catchment.downstream(this::slide));
 			forEachFreeNode(this::overgrow);
 			forEachFreeNode(this::level);
 
@@ -234,11 +240,6 @@ final class DebrisStage {
 
 	/** Moves loose ground down one catchment, from its ridges to its outlets. */
 	private void slide(final NodeList order) {
-		for (int q = 0; q < order.size(); q++) {
-			area[order.get(q)] = grid.cell * grid.cell;
-			moving[order.get(q)] = 0.0;
-		}
-
 		for (int q = order.size() - 1; q >= 0; q--) {
 			int c = order.get(q);
 			int down = routing.downstream[c];
@@ -287,7 +288,10 @@ final class DebrisStage {
 
 	/** Lets heaps steeper than they rest fall to every lower side. */
 	private void spread() {
-		forEachFreeNode(c -> giving[c] = givenPerBlock(c));
+		forEachFreeNode(c -> {
+			rests[c] = restSlope(c);
+			giving[c] = givenPerBlock(c, rests[c]);
+		});
 		forEachFreeNode(this::exchange);
 		forEachFreeNode(c -> {
 			loose[c] = scratch[c];
@@ -306,12 +310,11 @@ final class DebrisStage {
 				heights[from] - heights[to] - rest * Neighbours.LENGTH[k] * grid.cell);
 	}
 
-	private double givenPerBlock(final int c) {
+	private double givenPerBlock(final int c, final double rest) {
 		if (loose[c] <= 0.0) {
 			return 0.0;
 		}
 
-		double rest = restSlope(c);
 		double sum = 0.0;
 		double most = 0.0;
 
@@ -331,7 +334,7 @@ final class DebrisStage {
 	}
 
 	private void exchange(final int c) {
-		double rest = restSlope(c);
+		double rest = rests[c];
 		double gained = 0.0;
 		double lost = 0.0;
 
@@ -343,7 +346,7 @@ final class DebrisStage {
 			}
 
 			if (giving[next] > 0.0) {
-				gained += giving[next] * excess(next, c, k, restSlope(next));
+				gained += giving[next] * excess(next, c, k, rests[next]);
 			}
 		}
 

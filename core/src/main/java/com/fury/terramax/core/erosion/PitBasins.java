@@ -1,6 +1,7 @@
 package com.fury.terramax.core.erosion;
 
 import java.util.Arrays;
+import java.util.function.IntUnaryOperator;
 
 /** The basins of the pits in one block of rows, and the passes that lead out of them. */
 final class PitBasins {
@@ -11,7 +12,13 @@ final class PitBasins {
 
 	/** The nodes of every basin, one basin after another. */
 	private final NodeList nodes = new NodeList();
-	private final NodeList level = new NodeList();
+	private NodeList level = new NodeList();
+
+	/** The next {@link #level}, kept to be used again. */
+	private NodeList spare = new NodeList();
+
+	/** Where each group begins in the level nodes, then where the last one ends. */
+	private int[] groupStarts = new int[1];
 
 	/** End of each basin's nodes, and of its passes. */
 	private final NodeList nodeEnds = new NodeList();
@@ -41,6 +48,36 @@ final class PitBasins {
 	/** Nodes with nothing lower around them once the ponds are full. */
 	NodeList level() {
 		return level;
+	}
+
+	/** Sorts the level nodes into groups. */
+	void groupLevel(final int groups, final IntUnaryOperator groupOf) {
+		int[] starts = new int[groups + 1];
+
+		for (int q = 0; q < level.size(); q++) {
+			starts[groupOf.applyAsInt(level.get(q)) + 1]++;
+		}
+
+		for (int g = 0; g < groups; g++) {
+			starts[g + 1] += starts[g];
+		}
+
+		int[] next = starts.clone();
+		spare.resize(level.size());
+
+		for (int q = 0; q < level.size(); q++) {
+			int c = level.get(q);
+			spare.set(next[groupOf.applyAsInt(c)]++, c);
+		}
+
+		NodeList sorted = spare;
+		spare = level;
+		level = sorted;
+		groupStarts = starts;
+	}
+
+	int groupStart(final int group) {
+		return groupStarts[group];
 	}
 
 	void addPit(final int node) {

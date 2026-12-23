@@ -17,12 +17,34 @@ final class Beds {
 	private static final double ASH_THICKNESS = 7.0;
 	private static final double FLOW_SPREAD = 0.7;
 
+	/** Blocks of depth each entry of {@link #firstBed} stands for. */
+	private static final double DEPTH_STEP = 4.0;
+
 	private final double[] floors;
 	private final Rock[] rocks;
+
+	/** The bed at the top of each step of depth, from which a search goes down. */
+	private final int[] firstBed;
 
 	private Beds(final double[] floors, final Rock[] rocks) {
 		this.floors = floors;
 		this.rocks = rocks;
+		this.firstBed = new int[(int) (floors[floors.length - 1] / DEPTH_STEP) + 1];
+
+		for (int step = 1; step < firstBed.length; step++) {
+			firstBed[step] = bedFrom(firstBed[step - 1], step * DEPTH_STEP);
+		}
+	}
+
+	/** The bed at a depth, or the lowest one. No bed above {@code first} may reach so deep. */
+	private int bedFrom(final int first, final double depth) {
+		int bed = first;
+
+		while (bed < floors.length - 1 && floors[bed] < depth) {
+			bed++;
+		}
+
+		return bed;
 	}
 
 	/** Layers of a sea and its shores, which change as the water rises and falls. */
@@ -65,9 +87,9 @@ final class Beds {
 	}
 
 	Rock at(final double depth) {
-		int found = Arrays.binarySearch(floors, depth);
+		int step = Math.clamp((long) (depth / DEPTH_STEP), 0, firstBed.length - 1);
 
-		return rocks[Math.min(rocks.length - 1, found < 0 ? -found - 1 : found)];
+		return rocks[bedFrom(firstBed[step], depth)];
 	}
 
 	private static final class Builder {

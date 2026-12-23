@@ -1,6 +1,8 @@
 package com.fury.terramax.core.erosion;
 
+import com.fury.terramax.core.util.Hashing;
 import java.util.Arrays;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
@@ -11,7 +13,7 @@ import java.util.stream.IntStream;
  * <p>Most ground runs downhill to an outlet, and the rest into pits. A pit fills until it
  * spills over its lowest pass, perhaps into another pit. {@link PitBasins} finds the levels.
  * Water then crosses each pond, and the ground falls apart into catchments that never touch
- * each other, kept in blocks to be worked on side by side.
+ * each other, kept as {@link Branch branches} to be worked on side by side.
  *
  * <p>The routes are the same however many threads there are.
  */
@@ -24,6 +26,9 @@ final class WaterRouting {
 
 	/** Label of a node no neighbour lies below, until the flood finds its way out. */
 	private static final int LEVEL = -2;
+
+	/** Groups the level ground is flooded in, side by side. */
+	private static final int FLOOD_GROUPS = 32;
 
 	/** The node each node drains to, -1 for an outlet, and the distance to it. */
 	final int[] downstream;
@@ -43,14 +48,19 @@ final class WaterRouting {
 	/** The basin each node is caught in, or one of the labels above. */
 	private final int[] label;
 
-	/** Catchments that run to an outlet, each node after the one it drains to. */
-	private final NodeList[] blocks;
+	/** The catchments of the outlets in each few rows. */
+	private final Branch[] blocks;
 
 	private final PitBasins[] pits;
 
 	/** Number of the first basin in each block. */
 	private final int[] firstBasin;
-	private final FloodQueue queue = new FloodQueue();
+
+	/** One for each group of level ground. */
+	private final FloodQueue[] queues = new FloodQueue[FLOOD_GROUPS];
+
+	/** Nodes each block has yet to climb from, going up from its pits. */
+	private final NodeList[] waiting;
 
 	/** Water level, which stands above the ground in a pond. */
 	private final double[] filled;
@@ -70,10 +80,13 @@ final class WaterRouting {
 		this.toSouth = new double[nodes];
 		this.toSouthEast = new double[nodes];
 		this.toSouthWest = new double[nodes];
-		this.blocks = new NodeList[(size + BLOCK_ROWS - 1) / BLOCK_ROWS];
+		this.blocks = new Branch[(size + BLOCK_ROWS - 1) / BLOCK_ROWS];
 		this.pits = new PitBasins[blocks.length];
 		this.firstBasin = new int[blocks.length + 1];
-		Arrays.setAll(blocks, b -> new NodeList());
+		this.waiting = new NodeList[blocks.length];
+		Arrays.setAll(blocks, b -> new Branch());
+		Arrays.setAll(waiting, b -> new NodeList());
+		Arrays.setAll(queues, g -> new FloodQueue());
 		Arrays.setAll(pits, b -> new PitBasins());
 
 		forEachRow(this::measureRow);
@@ -105,13 +118,9 @@ final class WaterRouting {
 		}
 	}
 
-	int blockCount() {
-		return blocks.length;
-	}
-
-	/** Catchments that never drain into another block. */
-	NodeList block(final int b) {
-		return blocks[b];
+	/** Works on all catchments side by side, each as one branch with its children. */
+	void forEachCatchment(final Consumer<Branch> work) {
+		Arrays.stream(blocks).parallel().forEach(work);
 	}
 
 	/** Finds the routes for the heights as they are now. */
@@ -126,10 +135,10 @@ final class WaterRouting {
 		if (firstBasin[blocks.length] > 0) {
 			forEachBlock(this::climbFromPits);
 			forEachBlock(this::findPasses);
-			double[] spill = PitBasins.spillLevels(pits, firstBasin, queue);
+			double[] spill = PitBasins.spillLevels(pits, firstBasin, queues[0]);
 			forEachBlock(b -> fill(b, spill));
 			forEachBlock(this::crossPonds);
-			floodLevelGround();
+			IntStream.range(0, FLOOD_GROUPS).parallel().forEach(this::floodLevelGround);
 		}
 
 		forEachBlock(this::gatherBlock);
@@ -160,21 +169,13 @@ final class WaterRouting {
 		double level = levels[c];
 		double steepest = 0.0;
 		int best = -1;
-		double length = 0.0;
 
 		for (int k = 0; k < Neighbours.COUNT; k++) {
-			int next = c + Neighbours.DZ[k] * size + Neighbours.DX[k];
-			double fall = level - levels[next];
+			double slope = (level - levels[next(c, k)]) / distance(c, k);
 
-			if (fall > 0.0) {
-				double blocksAway = distance(c, k);
-				double slope = fall / blocksAway;
-
-				if (slope > steepest) {
-					steepest = slope;
-					best = next;
-					length = blocksAway;
-				}
+			if (slope > steepest) {
+				steepest = slope;
+				best = k;
 			}
 		}
 
@@ -182,10 +183,15 @@ final class WaterRouting {
 			return false;
 		}
 
-		downstream[c] = best;
-		run[c] = length;
+		downstream[c] = next(c, best);
+		run[c] = distance(c, best);
 
 		return true;
+	}
+
+	/** A neighbour of a node that is not on the edge of the grid. */
+	private int next(final int c, final int k) {
+		return c + Neighbours.DZ[k] * size + Neighbours.DX[k];
 	}
 
 	/** Distance to a neighbour, numbered as in {@link Neighbours}. */
@@ -212,36 +218,61 @@ final class WaterRouting {
 
 	/** Climbs from the outlets of a few rows to everything that drains to them. */
 	private void gatherBlock(final int b) {
-		NodeList block = blocks[b];
+		Branch block = blocks[b];
 		block.clear();
 
 		for (int c = firstNode(b); c < endNode(b); c++) {
 			if (outlet[c]) {
-				int next = block.size();
-				addDonors(c, block);
-				climb(block, next);
+				block.startAt(c, this::addDonors);
+			}
+		}
+
+		block.climb(this::addDonors);
+	}
+
+	/**
+	 * Adds everything that drains to a pit, each stream to its end before the next.
+	 *
+	 * @param rest an empty list to work with
+	 */
+	private void climb(final int pit, final NodeList nodes, final NodeList rest) {
+		addDonors(rest, pit);
+
+		while (rest.size() > 0) {
+			int c = rest.removeLast();
+			nodes.add(c);
+			addDonors(rest, c);
+		}
+	}
+
+	/** The last neighbour goes in first, so that the first one is taken out first. */
+	private void addDonors(final NodeList to, final int c) {
+		if (isOnEdge(c)) {
+			for (int k = Neighbours.COUNT - 1; k >= 0; k--) {
+				int from = neighbour(c % size, c / size, k);
+
+				if (from >= 0 && downstream[from] == c) {
+					to.add(from);
+				}
+			}
+
+			return;
+		}
+
+		for (int k = Neighbours.COUNT - 1; k >= 0; k--) {
+			int from = next(c, k);
+
+			if (downstream[from] == c) {
+				to.add(from);
 			}
 		}
 	}
 
-	/** Adds everything that drains to the nodes of a list from {@code next} on. */
-	private void climb(final NodeList nodes, final int next) {
-		for (int q = next; q < nodes.size(); q++) {
-			addDonors(nodes.get(q), nodes);
-		}
-	}
-
-	private void addDonors(final int c, final NodeList block) {
+	/** Only outlets are. */
+	private boolean isOnEdge(final int c) {
 		int i = c % size;
-		int j = c / size;
 
-		for (int k = 0; k < Neighbours.COUNT; k++) {
-			int from = neighbour(i, j, k);
-
-			if (from >= 0 && downstream[from] == c) {
-				block.add(from);
-			}
-		}
+		return c < size || c >= size * (size - 1) || i == 0 || i == size - 1;
 	}
 
 	/** The node a step away, or -1 past the edge of the grid. */
@@ -267,7 +298,7 @@ final class WaterRouting {
 
 		for (int p = 0; p < basins.count(); p++) {
 			int from = basins.start(p);
-			climb(basins.nodes(), from);
+			climb(basins.nodes().get(from), basins.nodes(), waiting[b]);
 			basins.end();
 
 			for (int q = from; q < basins.nodes().size(); q++) {
@@ -285,7 +316,7 @@ final class WaterRouting {
 				int c = basins.nodes().get(q);
 
 				for (int k = 0; k < Neighbours.COUNT; k++) {
-					int next = c + Neighbours.DZ[k] * size + Neighbours.DX[k];
+					int next = next(c, k);
 
 					if (label[next] != firstBasin[b] + p) {
 						basins.addPass(label[next], Math.max(heights[c], heights[next]));
@@ -314,20 +345,43 @@ final class WaterRouting {
 		for (int q = 0; q < nodes.size(); q++) {
 			int c = nodes.get(q);
 
-			if (!chooseWayDown(c, filled)) {
+			if (!staysDry(c) && !chooseWayDown(c, filled)) {
 				label[c] = LEVEL;
 				level.add(c);
 			}
 		}
+
+		pits[b].groupLevel(FLOOD_GROUPS, c -> floodGroup(filled[c]));
 	}
 
-	/** Leads level ground, mostly ponds, out the way a flood would come in. */
-	private void floodLevelGround() {
+	/**
+	 * True where water reaches neither a node nor the one it drains to. Water only makes the
+	 * other ways down less steep, so the way chosen without it still holds.
+	 */
+	private boolean staysDry(final int c) {
+		int below = downstream[c];
+
+		return below >= 0 && filled[c] == heights[c] && filled[below] == heights[below];
+	}
+
+	/** Which group floods the ground at a level. Any spread will do. */
+	private static int floodGroup(final double level) {
+		return Math.floorMod(Hashing.hash(0L, Double.doubleToLongBits(level), 0L), FLOOD_GROUPS);
+	}
+
+	/**
+	 * Leads one group's level ground, mostly ponds, out the way a flood would come in.
+	 *
+	 * <p>A flood never leaves its level, and all ground of one level is in one group, so
+	 * groups never touch the same node.
+	 */
+	private void floodLevelGround(final int group) {
+		FloodQueue queue = queues[group];
 		queue.clear();
 
 		for (PitBasins basins : pits) {
-			for (int q = 0; q < basins.level().size(); q++) {
-				queueShore(basins.level().get(q));
+			for (int q = basins.groupStart(group); q < basins.groupStart(group + 1); q++) {
+				queueShore(basins.level().get(q), queue);
 			}
 		}
 
@@ -340,7 +394,7 @@ final class WaterRouting {
 				if (next >= 0 && label[next] == LEVEL && filled[next] == filled[c]) {
 					label[next] = DRAINED;
 					downstream[next] = c;
-					run[next] = grid.distance(c, next);
+					run[next] = distance(c, k);
 					queue.push(filled[next], next);
 				}
 			}
@@ -348,9 +402,9 @@ final class WaterRouting {
 	}
 
 	/** Queues the nodes beside level ground that stand as high as it does and have a way out. */
-	private void queueShore(final int c) {
+	private void queueShore(final int c, final FloodQueue queue) {
 		for (int k = 0; k < Neighbours.COUNT; k++) {
-			int next = c + Neighbours.DZ[k] * size + Neighbours.DX[k];
+			int next = next(c, k);
 
 			if (label[next] != LEVEL && filled[next] == filled[c]) {
 				queue.push(filled[next], next);

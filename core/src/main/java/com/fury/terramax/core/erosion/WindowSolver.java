@@ -48,6 +48,9 @@ public final class WindowSolver {
 	/** How far a river's bed may stand above the lowest ground a nearby lower river allows. */
 	private static final double BED_ABOVE_FLOOR = 8.0;
 
+	/** Below this the rounding is too weak to see. */
+	private static final double LEAST_CREEP = 0.01;
+
 	/** A river holds every node this many cells from it, so that its nodes always join up. */
 	private static final double RIVER_CELLS = 0.75;
 
@@ -290,7 +293,7 @@ public final class WindowSolver {
 		ground.hold[c] = style.hold()
 				* Math.exp(range.grain() * 2.0 * noise.grain().sample(x, z));
 		ground.headArea[c] = range.headWidth() * range.headWidth();
-		ground.creep[c] = range.creep();
+		ground.creep[c] = ground.outlet[c] || range.creep() < LEAST_CREEP ? 0.0 : range.creep();
 		ground.rocks.set(c, history.columnAt(x, z, style.events(budget)));
 	}
 }

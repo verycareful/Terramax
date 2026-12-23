@@ -3,7 +3,7 @@ package com.fury.terramax.core.util;
 /**
  * Single-octave 2D gradient noise, in the Perlin family.
  *
- * <p>Stateless and unbounded. There is no permutation table, so no period and no
+ * <p>Unbounded. There is no permutation table, so no period and no
  * setup cost: lattice gradients come straight from {@link Hashing}. A coordinate
  * ten million blocks out is as cheap and as valid as the origin, which matters
  * because Terramax has no world centre in any meaningful sense.
@@ -18,7 +18,25 @@ public final class GradientNoise2D {
 
 	private static final long SALT_GRADIENT = 31L;
 
+	/** Cells remembered along each axis, a power of two. */
+	private static final int CELLS_ACROSS = 16;
+
 	private final long seed;
+
+	/**
+	 * The cells sampled last, each in the slot its place gives it.
+	 *
+	 * <p>Working out a gradient costs far more than using it, and samples are nearly always
+	 * taken close together. Threads share the slots without a lock: a cell never changes once
+	 * made, so the worst a race does is make one twice.
+	 */
+	private final Cell[] recent = new Cell[CELLS_ACROSS * CELLS_ACROSS];
+
+	/** The gradients at the corners of one lattice cell, named by their step along x, then z. */
+	private record Cell(
+			long x, long z, double x00, double z00, double x10, double z10,
+			double x01, double z01, double x11, double z11) {
+	}
 
 	public GradientNoise2D(final long seed) {
 		this.seed = seed;
@@ -35,10 +53,11 @@ public final class GradientNoise2D {
 		double weightX = fade(fracX);
 		double weightZ = fade(fracZ);
 
-		double corner00 = dotGradient(cellX, cellZ, fracX, fracZ);
-		double corner10 = dotGradient(cellX + 1, cellZ, fracX - 1.0, fracZ);
-		double corner01 = dotGradient(cellX, cellZ + 1, fracX, fracZ - 1.0);
-		double corner11 = dotGradient(cellX + 1, cellZ + 1, fracX - 1.0, fracZ - 1.0);
+		Cell cell = cellAt(cellX, cellZ);
+		double corner00 = cell.x00 * fracX + cell.z00 * fracZ;
+		double corner10 = cell.x10 * (fracX - 1.0) + cell.z10 * fracZ;
+		double corner01 = cell.x01 * fracX + cell.z01 * (fracZ - 1.0);
+		double corner11 = cell.x11 * (fracX - 1.0) + cell.z11 * (fracZ - 1.0);
 
 		double lowerEdge = lerp(corner00, corner10, weightX);
 		double upperEdge = lerp(corner01, corner11, weightX);
@@ -46,18 +65,39 @@ public final class GradientNoise2D {
 		return lerp(lowerEdge, upperEdge, weightZ) * NORMALISATION;
 	}
 
+	private Cell cellAt(final long x, final long z) {
+		int slot = Math.floorMod(z, CELLS_ACROSS) * CELLS_ACROSS + Math.floorMod(x, CELLS_ACROSS);
+		Cell cell = recent[slot];
+
+		if (cell == null || cell.x != x || cell.z != z) {
+			cell = makeCell(x, z);
+			recent[slot] = cell;
+		}
+
+		return cell;
+	}
+
+	private Cell makeCell(final long x, final long z) {
+		double angle00 = angleAt(x, z);
+		double angle10 = angleAt(x + 1, z);
+		double angle01 = angleAt(x, z + 1);
+		double angle11 = angleAt(x + 1, z + 1);
+
+		return new Cell(x, z, Math.cos(angle00), Math.sin(angle00),
+				Math.cos(angle10), Math.sin(angle10), Math.cos(angle01), Math.sin(angle01),
+				Math.cos(angle11), Math.sin(angle11));
+	}
+
 	/**
-	 * Dot product of a lattice corner's gradient with the offset to the sample.
+	 * Direction of the gradient at a lattice corner.
 	 *
 	 * <p>The gradient is a unit vector at a hashed angle rather than one of the
 	 * usual twelve fixed directions. Picking from a small fixed set leaves faint
 	 * axis-aligned structure, which is exactly what domain warping is meant to
 	 * remove, so it would be self-defeating here.
 	 */
-	private double dotGradient(final long cellX, final long cellZ, final double offsetX, final double offsetZ) {
-		double angle = Hashing.unitDouble(seed, cellX, cellZ, SALT_GRADIENT) * Math.TAU;
-
-		return Math.cos(angle) * offsetX + Math.sin(angle) * offsetZ;
+	private double angleAt(final long cellX, final long cellZ) {
+		return Hashing.unitDouble(seed, cellX, cellZ, SALT_GRADIENT) * Math.TAU;
 	}
 
 	/**

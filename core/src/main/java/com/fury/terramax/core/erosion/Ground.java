@@ -24,6 +24,7 @@ final class Ground {
 	/** Catchment area below which streams hardly cut, in square blocks. */
 	final double[] headArea;
 
+	/** How strongly soil rounds the ground, 0 where the height is given. */
 	final double[] creep;
 
 	/** Lowest height the ground may wear to. */

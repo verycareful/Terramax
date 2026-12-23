@@ -1,5 +1,6 @@
 package com.fury.terramax.core.erosion;
 
+import java.util.Arrays;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 
@@ -25,9 +26,6 @@ final class StreamPowerSolver {
 	private static final double CREEP_LIMIT = 0.2;
 
 	private static final int CREEP_PASSES = 5;
-
-	/** Below this the rounding is too weak to see. */
-	private static final double CREEP_MIN = 0.01;
 
 	/** Share of the height its crust carries by which ground can overshoot it. */
 	private static final double OVERSHOOT = 0.25;
@@ -65,17 +63,14 @@ final class StreamPowerSolver {
 
 	/** Adds up the water from the springs down, then cuts from the outlets up. */
 	private void wear(final double dt) {
-		IntStream.range(0, routing.blockCount()).parallel().forEach(b -> {
-			gatherWater(routing.block(b));
-			raiseAndCut(routing.block(b), dt);
+		Arrays.parallelSetAll(area, c -> grid.cell * grid.cell);
+		routing.forEachCatchment(catchment -> {
+			catchment.downstream(this::gatherWater);
+			catchment.upstream(order -> raiseAndCut(order, dt));
 		});
 	}
 
 	private void gatherWater(final NodeList order) {
-		for (int q = 0; q < order.size(); q++) {
-			area[order.get(q)] = grid.cell * grid.cell;
-		}
-
 		for (int q = order.size() - 1; q >= 0; q--) {
 			int c = order.get(q);
 			area[routing.downstream[c]] += area[c];
@@ -118,8 +113,13 @@ final class StreamPowerSolver {
 		double each = Math.min(CREEP_LIMIT, share / passes);
 
 		for (int pass = 0; pass < passes; pass++) {
-			forEachRow(j -> System.arraycopy(heights, j * size, scratch, j * size, size));
-			forEachRow(j -> creepRow(j, each));
+			double[] before = pass % 2 == 0 ? heights : scratch;
+			double[] after = pass % 2 == 0 ? scratch : heights;
+			forEachRow(j -> creepRow(j, each, before, after));
+		}
+
+		if (passes % 2 == 1) {
+			forEachRow(j -> System.arraycopy(scratch, j * size, heights, j * size, size));
 		}
 	}
 
@@ -127,19 +127,23 @@ final class StreamPowerSolver {
 		IntStream.range(0, size).parallel().forEach(row);
 	}
 
-	private void creepRow(final int j, final double each) {
+	private void creepRow(
+			final int j, final double each, final double[] before, final double[] after) {
+		int first = j * size;
+		int last = first + size - 1;
+
 		if (j == 0 || j == size - 1) {
+			System.arraycopy(before, first, after, first, size);
+
 			return;
 		}
 
-		double[] before = scratch;
+		double[] creep = ground.creep;
+		after[first] = before[first];
+		after[last] = before[last];
 
-		for (int c = j * size + 1; c < (j + 1) * size - 1; c++) {
-			if (ground.outlet[c] || ground.creep[c] < CREEP_MIN) {
-				continue;
-			}
-
-			heights[c] += each * ground.creep[c] * (before[c - 1] + before[c + 1]
+		for (int c = first + 1; c < last; c++) {
+			after[c] = before[c] + each * creep[c] * (before[c - 1] + before[c + 1]
 					+ before[c - size] + before[c + size] - 4.0 * before[c]);
 		}
 	}

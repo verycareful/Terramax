@@ -25,6 +25,23 @@ final class NodeList {
 		nodes[size++] = node;
 	}
 
+	void set(final int index, final int node) {
+		nodes[index] = node;
+	}
+
+	/** Makes room for this many nodes, to be put in with {@link #set}. */
+	void resize(final int count) {
+		if (count > nodes.length) {
+			nodes = new int[Math.max(count, 2 * nodes.length)];
+		}
+
+		size = count;
+	}
+
+	int removeLast() {
+		return nodes[--size];
+	}
+
 	void clear() {
 		size = 0;
 	}
