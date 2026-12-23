@@ -12,6 +12,9 @@ import com.fury.terramax.core.util.FractalNoise2D;
  * it into warmer ground. It slides off slopes too steep for it. Moist snow near freezing clings
  * to steeper ground than cold dry snow, and gullies catch what slides off the faces beside
  * them. The steepest gullies turn it to ice, and the faces stay bare.
+ *
+ * <p>Its edges break up in clumps drawn out along the wind. Mixing single blocks instead would
+ * speckle gentle ground, where a hundred blocks can lie within half a degree.
  */
 final class SnowField {
 	/** Warmth no snow or ice lasts in, whatever else helps it. */
@@ -23,7 +26,7 @@ final class SnowField {
 	private static final double LEE_SAY = 1.5;
 	private static final double WIDE_SAY = 1.5;
 	private static final double PATCH_SAY = 1.2;
-	private static final double GRAIN_SAY = 0.6;
+	private static final double CLUMP_SAY = 0.9;
 
 	/** Rain from which more snowfall makes no difference. */
 	private static final double HEAVY_SNOWFALL = 0.03;
@@ -33,7 +36,7 @@ final class SnowField {
 	private static final double MOIST_HOLD = 0.8;
 	private static final double LEE_HOLD = 0.3;
 	private static final double PATCH_HOLD = 0.5;
-	private static final double GRAIN_HOLD = 0.15;
+	private static final double CLUMP_HOLD = 0.25;
 
 	/** Degrees under freezing at which snow is dry. */
 	private static final double DRY_SNOW = 14.0;
@@ -72,11 +75,16 @@ final class SnowField {
 
 	private final TemperatureField temperature;
 	private final FractalNoise2D wide;
+	private final WindStreaks clump;
 
-	/** @param wide noise that moves the edges over hundreds of blocks */
-	SnowField(final TemperatureField temperature, final FractalNoise2D wide) {
+	/**
+	 * @param wide  noise that moves the edges over hundreds of blocks
+	 * @param clump noise that breaks them up over a few
+	 */
+	SnowField(final TemperatureField temperature, final FractalNoise2D wide, final WindStreaks clump) {
 		this.temperature = temperature;
 		this.wide = wide;
+		this.clump = clump;
 	}
 
 	/** The snow or ice on dry ground. */
@@ -85,12 +93,12 @@ final class SnowField {
 			return Frost.NONE;
 		}
 
-		double single = site.grain() / Site.GRAIN;
+		double clumped = clump.sample(site.x(), site.z());
 		double snowfall = smoothstep(site.rain() / HEAVY_SNOWFALL);
 		double lee = site.exposure().lee();
 		double colder = DRY_LINE + SNOWFALL_SAY * snowfall + LEE_SAY * lee
 				+ WIDE_SAY * wide.sample(site.x(), site.z()) + PATCH_SAY * site.patch()
-				+ GRAIN_SAY * single - site.warmth();
+				+ CLUMP_SAY * clumped - site.warmth();
 
 		if (colder <= 0.0) {
 			return Frost.NONE;
@@ -99,7 +107,7 @@ final class SnowField {
 		double slope = site.slope();
 		double hold = (DRY_HOLD
 				+ MOIST_HOLD * snowfall * smoothstep(1.0 + site.warmth() / DRY_SNOW)
-				+ LEE_HOLD * lee + PATCH_HOLD * site.patch() + GRAIN_HOLD * single)
+				+ LEE_HOLD * lee + PATCH_HOLD * site.patch() + CLUMP_HOLD * clumped)
 				* Math.min(1.0, HOLD_AT_LINE + HOLD_PER_DEGREE * colder);
 		double steepness = Math.hypot(1.0, slope);
 
@@ -138,7 +146,7 @@ final class SnowField {
 		double freezes = river ? RIVER_FREEZES
 				: site.lake() ? LAKE_FREEZES : SEA_FREEZES - WAVES_SAY * site.exposure().waves();
 		double uneven = WIDE_SAY * wide.sample(site.x(), site.z()) + PATCH_SAY * site.patch()
-				+ GRAIN_SAY * site.grain() / Site.GRAIN;
+				+ CLUMP_SAY * clump.sample(site.x(), site.z());
 
 		return warmth < freezes + uneven ? Frost.ON_WATER : Frost.NONE;
 	}

@@ -3,7 +3,6 @@ package com.fury.terramax.core.erosion;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.climate.TemperatureField;
-import com.fury.terramax.core.climate.Wind;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.Hashing;
@@ -106,7 +105,7 @@ public final class CoverField {
 	private static final double DRIFT_STEP = 25.0;
 	private static final int DRIFT_STEPS = 5;
 
-	/** The same for the clumps that sand and gravel mix in, their width, and what they weigh. */
+	/** The same for the clumps that sand, gravel and snow mix in, their width, and what they weigh. */
 	private static final double CLUMP_STEP = 3.0;
 	private static final int CLUMP_STEPS = 2;
 	private static final double CLUMP_WIDTH = 9.0;
@@ -136,12 +135,11 @@ public final class CoverField {
 	private final long seed;
 	private final RockField rocks;
 	private final TemperatureField temperature;
-	private final PrevailingWind wind;
 	private final ErosionSettings.Rivers rivers;
 	private final FractalNoise2D patch;
 	private final FractalNoise2D wide;
-	private final FractalNoise2D drift;
-	private final FractalNoise2D clump;
+	private final WindStreaks drift;
+	private final WindStreaks clump;
 	private final SnowField snow;
 
 	CoverField(
@@ -150,13 +148,14 @@ public final class CoverField {
 		this.seed = seed;
 		this.rocks = rocks;
 		this.temperature = temperature;
-		this.wind = wind;
 		this.rivers = rivers;
 		this.patch = FractalNoise2D.standard(seed ^ SALT_PATCH, 4, 70.0);
 		this.wide = FractalNoise2D.standard(seed ^ SALT_WIDE, 3, 420.0);
-		this.drift = FractalNoise2D.standard(seed ^ SALT_DRIFT, 2, 80.0);
-		this.clump = FractalNoise2D.standard(seed ^ SALT_CLUMP, 2, CLUMP_WIDTH);
-		this.snow = new SnowField(temperature, wide);
+		this.drift = new WindStreaks(FractalNoise2D.standard(seed ^ SALT_DRIFT, 2, 80.0),
+				wind, DRIFT_STEP, DRIFT_STEPS);
+		this.clump = new WindStreaks(FractalNoise2D.standard(seed ^ SALT_CLUMP, 2, CLUMP_WIDTH),
+				wind, CLUMP_STEP, CLUMP_STEPS);
+		this.snow = new SnowField(temperature, wide, clump);
 	}
 
 	/**
@@ -309,26 +308,11 @@ public final class CoverField {
 
 	private GroundCover desert(final Site site, final LooseGround loose) {
 		double swept = RISE_SAY * site.exposure().rise() - LEE_SAY * site.exposure().lee()
-				+ DRIFT_SAY * alongWind(drift, site.x(), site.z(), DRIFT_STEP, DRIFT_STEPS)
-				+ CLUMP_SAY * alongWind(clump, site.x(), site.z(), CLUMP_STEP, CLUMP_STEPS);
+				+ DRIFT_SAY * drift.sample(site.x(), site.z())
+				+ CLUMP_SAY * clump.sample(site.x(), site.z());
 
 		return swept < SWEPT ? new GroundCover(Cover.SAND, loose.depth(), SANDSTONE_DEPTH, Frost.NONE)
 				: GroundCover.of(Cover.DESERT_GRAVEL, loose.depth());
-	}
-
-	/** Noise averaged along the wind, which draws it out into streaks that follow its turns. */
-	private double alongWind(
-			final FractalNoise2D noise, final double x, final double z,
-			final double step, final int steps) {
-		Wind blows = wind.directionAt(x, z);
-		double sum = 0.0;
-
-		for (int k = -steps; k <= steps; k++) {
-			sum += noise.sample(x + k * step * blows.eastward(),
-					z + k * step * blows.southward());
-		}
-
-		return sum / (2 * steps + 1);
 	}
 
 	/** How far grass closes over the soil, 0 to 1, moved by patches and drier on crests. */
