@@ -10,6 +10,8 @@ public enum Cover {
 	BARE_SOIL,
 	SAND,
 	GRAVEL,
+	/** Pebbles and coarse sand left where wind has carried the fine sand off. */
+	DESERT_GRAVEL,
 	MUD,
 	CLAY
 }

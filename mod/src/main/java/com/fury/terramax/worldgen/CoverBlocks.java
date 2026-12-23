@@ -5,6 +5,7 @@ import com.fury.terramax.core.erosion.GroundCover;
 
 import java.util.Set;
 
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,6 +16,9 @@ import org.jspecify.annotations.Nullable;
 public final class CoverBlocks {
 	private static final BlockState CLAY = Blocks.CLAY.defaultBlockState();
 	private static final BlockState COARSE_DIRT = Blocks.COARSE_DIRT.defaultBlockState();
+	/** Stands in for a gravel the colour of the sand around it. */
+	private static final BlockState DESERT_GRAVEL =
+			Blocks.DYED_TERRACOTTA.pick(DyeColor.WHITE).defaultBlockState();
 	private static final BlockState DIRT = Blocks.DIRT.defaultBlockState();
 	private static final BlockState GRASS = Blocks.GRASS_BLOCK.defaultBlockState();
 	private static final BlockState GRAVEL = Blocks.GRAVEL.defaultBlockState();
@@ -24,8 +28,8 @@ public final class CoverBlocks {
 
 	/** Sandstone is left out: it is also a rock. */
 	private static final Set<Block> ALL = Set.of(
-			Blocks.CLAY, Blocks.COARSE_DIRT, Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.GRAVEL,
-			Blocks.MUD, Blocks.SAND);
+			Blocks.CLAY, Blocks.COARSE_DIRT, DESERT_GRAVEL.getBlock(), Blocks.DIRT,
+			Blocks.GRASS_BLOCK, Blocks.GRAVEL, Blocks.MUD, Blocks.SAND);
 
 	private CoverBlocks() {
 	}
@@ -52,6 +56,7 @@ public final class CoverBlocks {
 			case BARE_SOIL -> top ? COARSE_DIRT : DIRT;
 			case SAND -> SAND;
 			case GRAVEL -> GRAVEL;
+			case DESERT_GRAVEL -> DESERT_GRAVEL;
 			case MUD -> MUD;
 			case CLAY -> CLAY;
 			case NONE -> throw new IllegalArgumentException("Bare rock has no cover");

@@ -24,6 +24,9 @@ public final class CoverField {
 	private static final long SALT_WIDE = 0x71374491L;
 	private static final long SALT_DRIFT = 0xB5C0FBCFL;
 	private static final long SALT_GRAIN = 0xE9B5DBA5L;
+	private static final long SALT_CLUMP = 0x3956C25BL;
+
+	private static final double BLOCK_CENTRE = 0.5;
 
 	/** Loose ground thinner than this leaves the top block rock. */
 	private static final double LEAST_DEPTH = 0.5;
@@ -109,6 +112,12 @@ public final class CoverField {
 	private static final double DRIFT_STEP = 25.0;
 	private static final int DRIFT_STEPS = 5;
 
+	/** The same for the clumps that sand and gravel mix in, their width, and what they weigh. */
+	private static final double CLUMP_STEP = 3.0;
+	private static final int CLUMP_STEPS = 2;
+	private static final double CLUMP_WIDTH = 9.0;
+	private static final double CLUMP_SAY = 0.2;
+
 	/** Blocks of sandstone under desert sand. */
 	private static final double SANDSTONE_DEPTH = 4.0;
 
@@ -138,6 +147,7 @@ public final class CoverField {
 	private final FractalNoise2D patch;
 	private final FractalNoise2D wide;
 	private final FractalNoise2D drift;
+	private final FractalNoise2D clump;
 
 	CoverField(
 			final long seed, final RockField rocks, final TemperatureField temperature,
@@ -150,6 +160,7 @@ public final class CoverField {
 		this.patch = FractalNoise2D.standard(seed ^ SALT_PATCH, 4, 70.0);
 		this.wide = FractalNoise2D.standard(seed ^ SALT_WIDE, 3, 420.0);
 		this.drift = FractalNoise2D.standard(seed ^ SALT_DRIFT, 2, 80.0);
+		this.clump = FractalNoise2D.standard(seed ^ SALT_CLUMP, 2, CLUMP_WIDTH);
 	}
 
 	/** Everything a column's cover follows from. The slope is worked out only when asked for. */
@@ -180,7 +191,7 @@ public final class CoverField {
 				(Hashing.unitDouble(seed ^ SALT_GRAIN, (long) Math.floor(x), (long) Math.floor(z), 0)
 						- 0.5) * GRAIN);
 
-		if (site.depth() > 0.0) {
+		if (holdsWater(surface, waterLevel)) {
 			return underWater(site);
 		}
 
@@ -200,6 +211,14 @@ public final class CoverField {
 
 		return onLand(site, byRiver && loose.depth() < RIVER_LOAD.depth()
 				&& site.slope() < LEVEL_BED_SLOPE ? RIVER_LOAD : loose);
+	}
+
+	/**
+	 * Whether water fills a block here. Ground and water both fill the blocks whose middle they
+	 * reach, so ground a little under the water's level still stands dry.
+	 */
+	private static boolean holdsWater(final double surface, final double waterLevel) {
+		return Math.ceil(waterLevel - BLOCK_CENTRE) > Math.ceil(surface - BLOCK_CENTRE);
 	}
 
 	/** Whether a river large enough to hold the ground runs within some blocks of its bed's edge. */
@@ -301,23 +320,26 @@ public final class CoverField {
 
 	private GroundCover desert(final Site site, final LooseGround loose) {
 		double swept = RISE_SAY * site.exposure().rise() - LEE_SAY * site.exposure().lee()
-				+ DRIFT_SAY * drift(site.x(), site.z()) + site.grain();
+				+ DRIFT_SAY * alongWind(drift, site.x(), site.z(), DRIFT_STEP, DRIFT_STEPS)
+				+ CLUMP_SAY * alongWind(clump, site.x(), site.z(), CLUMP_STEP, CLUMP_STEPS);
 
 		return swept < SWEPT ? new GroundCover(Cover.SAND, loose.depth(), SANDSTONE_DEPTH)
-				: GroundCover.of(Cover.GRAVEL, loose.depth());
+				: GroundCover.of(Cover.DESERT_GRAVEL, loose.depth());
 	}
 
 	/** Noise averaged along the wind, which draws it out into streaks that follow its turns. */
-	private double drift(final double x, final double z) {
+	private double alongWind(
+			final FractalNoise2D noise, final double x, final double z,
+			final double step, final int steps) {
 		Wind blows = wind.directionAt(x, z);
 		double sum = 0.0;
 
-		for (int k = -DRIFT_STEPS; k <= DRIFT_STEPS; k++) {
-			sum += drift.sample(x + k * DRIFT_STEP * blows.eastward(),
-					z + k * DRIFT_STEP * blows.southward());
+		for (int k = -steps; k <= steps; k++) {
+			sum += noise.sample(x + k * step * blows.eastward(),
+					z + k * step * blows.southward());
 		}
 
-		return sum / (2 * DRIFT_STEPS + 1);
+		return sum / (2 * steps + 1);
 	}
 
 	/** How far grass closes over the soil, 0 to 1, moved by patches and drier on crests. */
