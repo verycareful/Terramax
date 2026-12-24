@@ -4,25 +4,63 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 
-/** What fills the open space of a Terramax world: the sea, and lava at the very bottom. */
-public final class TerramaxFluids {
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What fills the open space of a Terramax world: rivers, lakes and the sea, and lava at the very
+ * bottom.
+ *
+ * <p>Remembers the last column, since the game asks block by block down each one. Belongs to one
+ * chunk and its thread.
+ */
+public final class TerramaxFluids implements Aquifer.FluidPicker {
 	/**
-	 * Lava fills open space below this height, and water from here up to the sea.
+	 * Lava fills open space below this height, and water from here up.
 	 *
 	 * <p>Vanilla draws the line at -54. Between a quarter and a third of the sea floor here
 	 * lies deeper than that, and would be covered in lava.
 	 */
 	private static final int LAVA_LEVEL = -236;
 
-	private TerramaxFluids() {
+	private static final Aquifer.FluidStatus LAVA =
+			new Aquifer.FluidStatus(LAVA_LEVEL, Blocks.LAVA.defaultBlockState());
+
+	private final TerrainColumns columns;
+	private final Aquifer.FluidStatus sea;
+
+	private int lastX;
+	private int lastZ;
+
+	/** The water of the last column, or null before the first. */
+	private Aquifer.@Nullable FluidStatus lastWater;
+
+	public TerramaxFluids(final TerrainColumns columns, final NoiseGeneratorSettings settings) {
+		this.columns = columns;
+		this.sea = new Aquifer.FluidStatus(settings.seaLevel(), settings.defaultFluid());
 	}
 
-	public static Aquifer.FluidPicker picker(final NoiseGeneratorSettings settings) {
-		Aquifer.FluidStatus lava =
-				new Aquifer.FluidStatus(LAVA_LEVEL, Blocks.LAVA.defaultBlockState());
-		Aquifer.FluidStatus sea =
-				new Aquifer.FluidStatus(settings.seaLevel(), settings.defaultFluid());
+	@Override
+	public Aquifer.FluidStatus computeFluid(final int blockX, final int blockY, final int blockZ) {
+		if (blockY < LAVA_LEVEL) {
+			return LAVA;
+		}
 
-		return (blockX, blockY, blockZ) -> blockY < LAVA_LEVEL ? lava : sea;
+		Aquifer.FluidStatus water = lastWater;
+
+		if (water == null || blockX != lastX || blockZ != lastZ) {
+			water = waterOf(blockX, blockZ);
+			lastX = blockX;
+			lastZ = blockZ;
+			lastWater = water;
+		}
+
+		return water;
+	}
+
+	/** Dry ground has the sea's level too, for what a structure opens below it. */
+	private Aquifer.FluidStatus waterOf(final int blockX, final int blockZ) {
+		int level = TerrainColumns.topWaterBlockOf(columns.at(blockX, blockZ)) + 1;
+
+		return level > sea.fluidLevel() ? new Aquifer.FluidStatus(level, sea.fluidType()) : sea;
 	}
 }

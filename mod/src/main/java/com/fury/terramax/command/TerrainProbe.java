@@ -70,6 +70,9 @@ final class TerrainProbe {
 
 	private static final double WORST_PERCENTILE = 0.99;
 
+	/** Below every block, for a column without water. */
+	private static final int NO_WATER = Integer.MIN_VALUE;
+
 	private TerrainProbe() {
 	}
 
@@ -80,13 +83,13 @@ final class TerrainProbe {
 	 * One generated chunk's columns.
 	 *
 	 * @param topSolid   the highest solid block
-	 * @param fluidRight whether the right thing is above it
+	 * @param topWater   the highest still water or ice above it, or {@link #NO_WATER}
 	 * @param above      the block on top of it
 	 * @param highest    the highest block that is not air
 	 * @param blocks     every block from the bottom of the world up to the highest solid one
 	 */
 	private record Ground(
-			ChunkPos pos, int[] topSolid, boolean[] fluidRight, BlockState[] above,
+			ChunkPos pos, int[] topSolid, int[] topWater, BlockState[] above,
 			BlockState[] highest, BlockState[][] blocks) {
 	}
 
@@ -206,7 +209,7 @@ final class TerrainProbe {
 	private static Ground read(final ChunkAccess chunk) {
 		ChunkPos chunkPos = chunk.getPos();
 		int[] topSolid = new int[SectionPos.SECTION_SIZE * SectionPos.SECTION_SIZE];
-		boolean[] fluidRight = new boolean[topSolid.length];
+		int[] topWater = new int[topSolid.length];
 		BlockState[] above = new BlockState[topSolid.length];
 		BlockState[] highest = new BlockState[topSolid.length];
 		BlockState[][] blocks = new BlockState[topSolid.length][];
@@ -217,18 +220,22 @@ final class TerrainProbe {
 			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(
 					blockX, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, blockX, blockZ), blockZ);
 			highest[i] = chunk.getBlockState(pos);
+			topWater[i] = NO_WATER;
 
 			while (!isGround(chunk.getBlockState(pos))) {
+				if (topWater[i] == NO_WATER && isStillWater(chunk.getBlockState(pos))) {
+					topWater[i] = pos.getY();
+				}
+
 				pos.move(0, -1, 0);
 			}
 
 			topSolid[i] = pos.getY();
 			above[i] = chunk.getBlockState(pos.move(0, 1, 0));
-			fluidRight[i] = fluidIsRight(above[i], pos.getY());
 			blocks[i] = column(chunk, blockX, blockZ, topSolid[i]);
 		}
 
-		return new Ground(chunkPos, topSolid, fluidRight, above, highest, blocks);
+		return new Ground(chunkPos, topSolid, topWater, above, highest, blocks);
 	}
 
 	/** Ground, rather than what floats or lies on it. Powder snow stops nothing but fills blocks. */
@@ -272,7 +279,7 @@ final class TerrainProbe {
 			lowest = Math.min(lowest, terrain);
 			highest = Math.max(highest, terrain);
 
-			if (!ground.fluidRight()[i]) {
+			if (!fluidIsRight(ground.topSolid()[i], ground.topWater()[i], column)) {
 				wrongFluids++;
 			}
 
@@ -328,11 +335,17 @@ final class TerrainProbe {
 				== (highest == CoverBlocks.FROZEN_WATER);
 	}
 
-	/** Water or ice on ground below the sea, and nothing but air or plants on ground above it. */
-	private static boolean fluidIsRight(final BlockState aboveGround, final int blockY) {
-		return blockY < DimensionBounds.SEA_LEVEL
-				? aboveGround.getFluidState().is(FluidTags.WATER) || aboveGround == CoverBlocks.FROZEN_WATER
-				: aboveGround.getFluidState().isEmpty();
+	/** Water or ice up to the column's level on ground below it, and none on ground above it. */
+	private static boolean fluidIsRight(final int topSolid, final int topWater, final TerrainColumn column) {
+		int level = TerrainColumns.topWaterBlockOf(column);
+
+		return topWater == (topSolid < level ? level : NO_WATER);
+	}
+
+	/** Water that stays where it is, frozen or not. What runs down a fall is not part of any level. */
+	private static boolean isStillWater(final BlockState state) {
+		return state == CoverBlocks.FROZEN_WATER
+				|| state.getFluidState().is(FluidTags.WATER) && state.getFluidState().isSource();
 	}
 
 	private static String summary(final double[] differences) {

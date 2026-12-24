@@ -1,5 +1,6 @@
 package com.fury.terramax.worldgen;
 
+import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.world.DimensionBounds;
 
 import net.minecraft.core.SectionPos;
@@ -34,8 +35,9 @@ public final class FilledHeight {
 
 		for (int z = 0; z < volume.sizeZ(); z++) {
 			for (int x = 0; x < volume.sizeX(); x++) {
+				TerrainColumn column = columns.at(volume.blockX(x), volume.blockZ(z));
 				highest = Math.max(highest, DimensionBounds.SEA_LEVEL
-						+ columns.at(volume.blockX(x), volume.blockZ(z)).surface());
+						+ Math.max(column.surface(), column.waterLevel()));
 			}
 		}
 
