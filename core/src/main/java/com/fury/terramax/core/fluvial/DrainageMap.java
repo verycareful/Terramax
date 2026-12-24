@@ -16,10 +16,10 @@ import com.fury.terramax.core.util.SharedResults;
 public final class DrainageMap {
 	private final HeightField uplift;
 	private final LandNodes land;
+	private final LandNodes coarseLand;
 	private final RiverShaper shaper;
 	private final DrainageSettings settings;
 
-	private final LakeMap lakes;
 	private final SharedResults<RiverArea> areas;
 
 	/** Reused per thread. The query runs for every column and must not allocate. */
@@ -30,9 +30,11 @@ public final class DrainageMap {
 			final long seed, final HeightField uplift, final MoistureField moisture,
 			final TemperatureField temperature, final DrainageSettings settings) {
 		this.uplift = uplift;
-		this.land = new LandNodes(uplift, moisture, settings.latticeBlocks());
-		this.lakes = new LakeMap(uplift, moisture, temperature, this::areaAt, settings);
-		this.shaper = new RiverShaper(seed, uplift, lakes);
+		this.land = new LandNodes(uplift, moisture, temperature,
+				settings.latticeBlocks(), settings.climateCells());
+		this.coarseLand = new LandNodes(uplift, moisture, temperature,
+				settings.coarse().latticeBlocks(), settings.coarse().climateCells());
+		this.shaper = new RiverShaper(seed, uplift);
 		this.areas = new SharedResults<>(settings.areaCacheLimit());
 		this.settings = settings;
 	}
@@ -56,7 +58,7 @@ public final class DrainageMap {
 		long x = (long) Math.floor(worldX / settings.areaBlocks());
 		long z = (long) Math.floor(worldZ / settings.areaBlocks());
 
-		return areas.at(x, z, () -> RiverArea.solve(x, z, land, settings));
+		return areas.at(x, z, () -> RiverArea.solve(x, z, land, coarseLand, settings));
 	}
 
 	/** Everything the terrain needs to know about drainage at one column. */
@@ -96,27 +98,22 @@ public final class DrainageMap {
 	}
 
 	/**
-	 * Works out the lakes of a square, one map after another. Each takes all threads, and many
-	 * threads that run into the same one unprepared would mostly wait for each other.
+	 * Works out the areas a square lies in, one after another. Many threads that ran into the
+	 * same one unprepared would mostly wait for each other.
 	 */
-	public void prepareLakes(final double centreX, final double centreZ, final double half) {
-		double square = settings.lakes().squareBlocks();
+	public void prepare(final double centreX, final double centreZ, final double half) {
+		double area = settings.areaBlocks();
 
-		for (double z = centreZ - half; z < centreZ + half + square; z += square) {
-			for (double x = centreX - half; x < centreX + half + square; x += square) {
-				lakeSurfaceAt(Math.min(x, centreX + half), Math.min(z, centreZ + half));
+		for (double z = centreZ - half; z < centreZ + half + area; z += area) {
+			for (double x = centreX - half; x < centreX + half + area; x += area) {
+				areaAt(Math.min(x, centreX + half), Math.min(z, centreZ + half));
 			}
 		}
 	}
 
-	/**
-	 * Water level of a lake this point can lie in, or {@link DrainageSample#NO_LAKE}.
-	 *
-	 * <p>Unlike {@link #sample}, which knows lakes on the lattice of rivers for views too wide to
-	 * show more, these are the lakes as they lie in the finished ground.
-	 */
+	/** Water level of a lake this point can lie in, or {@link DrainageSample#NO_LAKE}. */
 	public double lakeSurfaceAt(final double worldX, final double worldZ) {
-		return lakes.levelAt(worldX, worldZ);
+		return areaAt(worldX, worldZ).lakeSurfaceAt(worldX, worldZ);
 	}
 
 	/**

@@ -10,13 +10,19 @@ import java.util.Arrays;
  */
 final class RiverStem {
 	/** Samples of {@link #cellRoom} on each link from cell to cell. */
-	static final int ROOM_SAMPLES = 8;
+	static final int ROOM_SAMPLES = 4;
 
 	/** Blocks over which a river that ends on dry ground seeps away. */
 	private static final double SEEPING = 2_500.0;
 
+	/** Points that a river shortened at its spring keeps at least. */
+	private static final int LEAST_POINTS = 3;
+
 	/** The spring's cell in the world, which tells rivers apart whoever solved them. */
 	final long spring;
+
+	/** Where its water ends up, as a cell of the lattice it was found on. */
+	final int basin;
 
 	/** Middles of the cells it runs through, with the bed and the flow there. */
 	final double[] cellX;
@@ -59,11 +65,18 @@ final class RiverStem {
 	 */
 	boolean[] inLake;
 
+	/**
+	 * Whether the point, though counted to a lake, lies on land the river has to cross to reach the
+	 * open water. It has a bed there, at the level of the lake.
+	 */
+	boolean[] strait;
+
 	RiverStem(
-			final long spring, final double[] cellX, final double[] cellZ,
+			final long spring, final int basin, final double[] cellX, final double[] cellZ,
 			final double[] cellBed, final double[] cellFlow, final double[] cellRoom,
 			final boolean endsInland, final RiverStem into) {
 		this.spring = spring;
+		this.basin = basin;
 		this.cellX = cellX;
 		this.cellZ = cellZ;
 		this.cellBed = cellBed;
@@ -96,6 +109,7 @@ final class RiverStem {
 		bed = Arrays.copyOf(bed, last + 1);
 		half = Arrays.copyOf(half, last + 1);
 		inLake = Arrays.copyOf(inLake, last + 1);
+		strait = Arrays.copyOf(strait, last + 1);
 		into = null;
 	}
 
@@ -113,6 +127,18 @@ final class RiverStem {
 
 			flow[i] *= left;
 		}
+	}
+
+	/** Lets the river begin at one of its points, unless hardly anything would be left of it. */
+	void beginAt(final int first) {
+		if (points() - first < LEAST_POINTS) {
+			return;
+		}
+
+		x = Arrays.copyOfRange(x, first, x.length);
+		z = Arrays.copyOfRange(z, first, z.length);
+		flow = Arrays.copyOfRange(flow, first, flow.length);
+		bed = Arrays.copyOfRange(bed, first, bed.length);
 	}
 
 	/** Ends the river at one of its points, which moves onto a point of another river. */

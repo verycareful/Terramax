@@ -50,6 +50,9 @@ final class RiverLevels {
 	/** Steepest that a river leaves a lake, down to where it has cut its bed. */
 	private static final double OUTLET_FALL = 0.25;
 
+	/** Blocks of water along a river, near the shore of a lake, below which it only grazes a dent in the land. */
+	private static final double GRAZE = 150.0;
+
 	/** Length of a pool in widths, and how unequal pools are. */
 	private static final double POOL_WIDTHS = 3.0;
 	private static final double SHORTEST_POOL = 0.6;
@@ -61,10 +64,10 @@ final class RiverLevels {
 
 	private final long seed;
 	private final HeightField ground;
-	private final LakeMap lakes;
+	private final LakeLevels lakes;
 	private final GradientNoise2D uneven;
 
-	RiverLevels(final long seed, final HeightField ground, final LakeMap lakes) {
+	RiverLevels(final long seed, final HeightField ground, final LakeLevels lakes) {
 		this.seed = seed;
 		this.ground = ground;
 		this.lakes = lakes;
@@ -108,7 +111,7 @@ final class RiverLevels {
 			double[] larger = limits.get(stem.into);
 			double arriving = limit[limit.length - 1];
 
-			if (arriving < larger[stem.joinAt] - DRAWN_DOWN) {
+			if (arriving < standing(stem.into, larger, stem.joinAt) - DRAWN_DOWN) {
 				endInHollow(stem, limit, stems);
 			} else if (!stem.into.inLake[stem.joinAt]) {
 				larger[stem.joinAt] = Math.min(larger[stem.joinAt], arriving);
@@ -130,6 +133,17 @@ final class RiverLevels {
 			cutDown(stem, limit, grounds.get(stem));
 			stem.level = pools(stem, limit, end);
 		}
+	}
+
+	/** How high a river can stand at a point, as low as it has already come down since its spring or a lake. */
+	private static double standing(final RiverStem stem, final double[] limit, final int at) {
+		double lowest = limit[at];
+
+		for (int i = at; i > 0 && !stem.inLake[i]; i--) {
+			lowest = Math.min(lowest, limit[i - 1]);
+		}
+
+		return lowest;
 	}
 
 	/**
@@ -162,23 +176,26 @@ final class RiverLevels {
 	private double[] limits(final RiverStem stem, final double[] lowest, final BitSet joints) {
 		int count = stem.points();
 		double[] limit = new double[count];
-		double[] lake = new double[count];
+		int[] lake = new int[count];
 		stem.inLake = new boolean[count];
+		stem.strait = new boolean[count];
+		double[] along = RiverStem.lengths(stem.x, stem.z);
 
 		for (int i = 0; i < count; i++) {
-			double level = lakes.levelAt(stem.x[i], stem.z[i]);
-			lake[i] = level > lowest[i] ? level : DrainageSample.NO_LAKE;
+			int found = lakes.lakeAt(stem.x[i], stem.z[i], stem.basin);
+			lake[i] = lakes.levelOf(found) > lowest[i] ? found : LakeLevels.NONE;
 		}
 
 		for (int i = 0; i < count; i++) {
-			if (lake[i] == DrainageSample.NO_LAKE) {
+			if (lake[i] == LakeLevels.NONE) {
 				limit[i] = Math.min(lowest[i] - FREEBOARD, stem.bed[i]);
 				continue;
 			}
 
 			int last = lastIn(lake, i, joints);
 			Arrays.fill(stem.inLake, i, last + 1, true);
-			Arrays.fill(limit, i, last + 1, lake[i]);
+			Arrays.fill(limit, i, last + 1, lakes.levelOf(lake[i]));
+			markStraits(stem.strait, lake, along, i, last);
 			i = last;
 		}
 
@@ -187,9 +204,10 @@ final class RiverLevels {
 
 	/**
 	 * The point at which a river leaves the lake it enters at another for good. Where a river
-	 * joins it on a neck of land between, that is the last shore before.
+	 * joins it on a neck of land between, that is the last shore before. Another water at the same
+	 * level is another lake: the river runs on between the two.
 	 */
-	private static int lastIn(final double[] lake, final int enters, final BitSet joints) {
+	private static int lastIn(final int[] lake, final int enters, final BitSet joints) {
 		int shore = enters;
 
 		while (shore + 1 < lake.length && lake[shore + 1] == lake[enters]) {
@@ -207,6 +225,54 @@ final class RiverLevels {
 		}
 
 		return last;
+	}
+
+	/**
+	 * Finds where a river that has touched a lake still has land to cross before the open water, and
+	 * the same on its way out.
+	 *
+	 * @param lake  the lake at each point
+	 * @param along blocks along the river to each point
+	 * @param first the first point that touches the lake, and {@code last} the last
+	 */
+	private static void markStraits(
+			final boolean[] strait, final int[] lake, final double[] along,
+			final int first, final int last) {
+		int from = pastGrazes(lake, along, first, last, 1);
+		int to = pastGrazes(lake, along, last, first, -1);
+
+		for (int i = first; i <= last; i++) {
+			strait[i] = i < from || i > to;
+		}
+	}
+
+	/**
+	 * The first point, going one way, of a stretch of water that is more than a graze. Where there is
+	 * none, the point to begin with.
+	 */
+	private static int pastGrazes(
+			final int[] lake, final double[] along, final int start, final int end, final int step) {
+		int i = start;
+
+		while (i != end + step) {
+			int run = i;
+
+			while (run != end && lake[run + step] == lake[start]) {
+				run += step;
+			}
+
+			if (Math.abs(along[run] - along[i]) >= GRAZE) {
+				return i;
+			}
+
+			i = run + step;
+
+			while (i != end + step && lake[i] != lake[start]) {
+				i += step;
+			}
+		}
+
+		return start;
 	}
 
 	private double[] halfWidths(final RiverStem stem) {

@@ -14,20 +14,20 @@ final class RiverPaths {
 	private static final long SALT_SOUTH = 0x1C69B3F74AC4AE35L;
 
 	/** Passes that take the steps of the lattice out of the line between cells. */
-	private static final int SMOOTHING_PASSES = 3;
+	private static final int SMOOTHING_PASSES = 6;
 
 	/** Blocks between the points of a path. */
 	private static final double POINT_SPACING = 40.0;
 	private static final int LEAST_POINTS = 3;
 
 	/** How far paths wander, and over what length. */
-	private static final double WANDER = 270.0;
-	private static final double WANDER_WAVELENGTH = 1_500.0;
+	private static final double WANDER = 70.0;
+	private static final double WANDER_WAVELENGTH = 700.0;
 
 	/** Steps of leaning, the blocks moved in each, and the furthest a path leans. */
 	private static final int LEAN_STEPS = 60;
 	private static final double LEAN_STEP = 14.0;
-	private static final double LEAN_REACH = 260.0;
+	private static final double LEAN_REACH = 160.0;
 
 	/** Blocks to each side that the fall across the path is measured over, and the fall that halves the step. */
 	private static final double ACROSS = 48.0;
@@ -57,9 +57,9 @@ final class RiverPaths {
 	private final FractalNoise2D east;
 	private final FractalNoise2D south;
 	private final NearGround ground;
-	private final LakeMap lakes;
+	private final LakeLevels lakes;
 
-	RiverPaths(final long seed, final NearGround ground, final LakeMap lakes) {
+	RiverPaths(final long seed, final NearGround ground, final LakeLevels lakes) {
 		this.east = FractalNoise2D.standard(seed ^ SALT_EAST, 2, WANDER_WAVELENGTH);
 		this.south = FractalNoise2D.standard(seed ^ SALT_SOUTH, 2, WANDER_WAVELENGTH);
 		this.ground = ground;
@@ -112,8 +112,8 @@ final class RiverPaths {
 			room[i] -= Math.hypot(stem.x[i] - lineX[i], stem.z[i] - lineZ[i]);
 		}
 
-		if (stem.endsInland && lakes.levelAt(stem.x[count - 1], stem.z[count - 1])
-				== DrainageSample.NO_LAKE) {
+		if (stem.endsInland && lakes.lakeAt(stem.x[count - 1], stem.z[count - 1], stem.basin)
+				== LakeLevels.NONE) {
 			stem.seepAway();
 		}
 

@@ -3,6 +3,7 @@ package com.fury.terramax.core.fluvial;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /** The hollows of a flooded lattice, and where water settles in them. */
 final class Hollows {
@@ -28,13 +29,17 @@ final class Hollows {
 	 * point. Nothing has to be searched for.
 	 */
 	static List<int[]> of(final FlowLattice flow) {
-		int size = flow.size();
-		boolean[] known = new boolean[size];
-		int[] stack = new int[size];
-		int[] group = new int[size];
+		return of(flow, IntStream.range(0, flow.size()).toArray());
+	}
+
+	/** The hollows made up of these cells. No hollow may have only a part of its cells among them. */
+	static List<int[]> of(final FlowLattice flow, final int[] cells) {
+		boolean[] known = new boolean[flow.size()];
+		int[] stack = new int[cells.length];
+		int[] group = new int[cells.length];
 		List<int[]> hollows = new ArrayList<>();
 
-		for (int start = 0; start < size; start++) {
+		for (int start : cells) {
 			if (known[start] || !flow.submerged(start)) {
 				continue;
 			}
@@ -64,9 +69,9 @@ final class Hollows {
 				}
 			}
 
-			int[] cells = Arrays.copyOf(group, count);
-			Arrays.sort(cells);
-			hollows.add(cells);
+			int[] hollow = Arrays.copyOf(group, count);
+			Arrays.sort(hollow);
+			hollows.add(hollow);
 		}
 
 		return hollows;

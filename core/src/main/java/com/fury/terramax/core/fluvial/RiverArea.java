@@ -20,29 +20,18 @@ import java.util.stream.IntStream;
  *
  * <p><b>Two areas agree on every river they share, because each holds all of it.</b> How much
  * water a river carries follows from everything upstream, and how low its bed lies from
- * everything downstream. So the solved square reaches past the area, and further still
- * until no river of the area comes from beyond its edge or ends there. What is left has the
- * same ground and the same order of working in any square that holds it, and comes out the
- * same to the last bit.
+ * everything downstream. {@link WholeBasins} solves enough of the world around the area for that.
+ * What is left has the same ground and the same order of working in any lattice that holds it,
+ * and comes out the same to the last bit.
  */
 public final class RiverArea {
-	/**
-	 * Reference vapour deficit for channel loss.
-	 *
-	 * <p>Air at the 15 degree reference temperature and zero humidity has a deficit of
-	 * 1.0, so this is the length over which such air would take all but 1/e of a river
-	 * passing through it. Real air is damper, so real losses are gentler and scale
-	 * with the deficit actually present.
-	 */
-	private static final double CHANNEL_LOSS_LENGTH_BLOCKS = 400_000.0;
-
 	/** Cells past the area whose channels a search from inside it can reach. */
-	private static final int SEARCH_CELLS = 8;
+	private static final int SEARCH_CELLS = 32;
 
 	/** Cells past the area from which a river can still bend into it. */
-	private static final int RIVER_CELLS = 3;
+	private static final int RIVER_CELLS = 5;
 
-	private final int marginCells;
+	private final double marginBlocks;
 	private final boolean settled;
 	private final double spacing;
 	private final double originX;
@@ -56,10 +45,9 @@ public final class RiverArea {
 	/** The finished rivers of each tree, once somebody needs them. Wide views never do. */
 	private final AtomicReferenceArray<CompletableFuture<Rivers>> rivers;
 
-	/** Water passing through each cell, once closed basins keep theirs. */
-	private final double[] passing;
+	/** The lakes of the whole lattice, since rivers of the area may run far outside it. */
+	private final LakeLevels lakes;
 
-	private final double[] lakeLevel;
 	private final boolean[] terminalLake;
 	private final boolean[] playa;
 	private final boolean[] endorheic;
@@ -78,53 +66,34 @@ public final class RiverArea {
 	public record Comparison(int shared, int different) {
 	}
 
-	private RiverArea(
-			final FlowLattice flow, final LatticeSquare kept, final int marginCells,
-			final boolean settled, final double[] rain, final double[] dryness,
-			final DrainageSettings settings) {
-		this.marginCells = marginCells;
-		this.settled = settled;
+	private RiverArea(final WholeBasins basins, final DrainageSettings settings) {
+		FlowLattice flow = basins.flow();
+		LatticeSquare kept = basins.area().grown(SEARCH_CELLS);
+		this.marginBlocks = basins.margins().widest() * settings.areaMarginBlocks();
+		this.settled = basins.settled();
 		this.spacing = flow.spacing();
-		this.originX = flow.originX() + kept.first() * spacing;
-		this.originZ = flow.originZ() + kept.first() * spacing;
+		this.originX = flow.originX() + kept.firstX() * spacing;
+		this.originZ = flow.originZ() + kept.firstZ() * spacing;
 		this.side = kept.side();
 
-		double[] gain = new double[flow.size()];
-		double[] retention = new double[flow.size()];
-
-		for (int i = 0; i < flow.size(); i++) {
-			gain[i] = runoff(rain[i], settings.evaporationFactor() * dryness[i]);
-			retention[i] = retention(dryness[i], spacing);
-		}
-
-		// Whether a lake spills depends on the water reaching it, and the water below it on
-		// whether it spills. So flow is added up twice, the second time with the closed
-		// basins passing nothing on.
-		flow.accumulate(i -> gain[i], i -> retention[i]);
-		StandingWater water = new StandingWater(flow, rain, dryness, settings);
-		flow.accumulate(
-				i -> water.isSink(i) ? 0.0 : gain[i],
-				i -> water.isSink(i) ? 0.0 : retention[i]);
-
+		StandingWater standing = basins.water();
 		double[] catchment = new double[flow.size()];
-		flow.gather(
-				i -> water.isSink(i) ? 0.0 : 1.0,
-				i -> water.isSink(i) ? 0.0 : 1.0, catchment);
+		flow.gather(i -> 1.0, i -> 1.0, catchment);
+		int[] mouths = flow.mouths();
+		this.lakes = new LakeLevels(flow, standing, mouths);
 
-		ChannelCourses courses = new ChannelCourses(flow, water, catchment, settings);
+		ChannelCourses courses = new ChannelCourses(flow, standing, catchment, settings);
 		this.channels = new ChannelNetwork(courses.within(kept),
 				originX, originZ, side * spacing, settings.bucketSizeBlocks());
 		this.trees = new RiverTrees(
-				flow, water, settings, courses.beds(), i -> gain[i], i -> retention[i])
+				flow, standing, settings, courses.beds(), mouths,
+				basins.gain(), basins.retention())
 				.near(kept.grown(RIVER_CELLS - SEARCH_CELLS));
 		this.treesNear = treesNear();
 		this.rivers = new AtomicReferenceArray<>(trees.size());
 
 		int cells = side * side;
-		int[] mouths = flow.mouths();
-		boolean[] closed = water.endorheic();
-		this.passing = new double[cells];
-		this.lakeLevel = new double[cells];
+		boolean[] closed = standing.endorheic(mouths);
 		this.terminalLake = new boolean[cells];
 		this.playa = new boolean[cells];
 		this.endorheic = new boolean[cells];
@@ -132,13 +101,10 @@ public final class RiverArea {
 
 		for (int c = 0; c < cells; c++) {
 			int i = kept.inLattice(flow, c);
-			passing[c] = flow.accumulated(i);
-			lakeLevel[c] = water.level(i);
-			terminalLake[c] = water.isTerminal(i);
-			playa[c] = water.isPlaya(i);
+			terminalLake[c] = standing.isTerminal(i);
+			playa[c] = standing.isPlaya(i);
 			endorheic[c] = closed[i];
-			mouth[c] = flow.worldCell(
-					flow.surface(i) > settings.baseLevelY() ? mouths[i] : i);
+			mouth[c] = flow.worldCell(standing.isDrowned(i) ? i : mouths[i]);
 		}
 
 		this.risingCells = (int) IntStream.range(0, cells)
@@ -148,88 +114,27 @@ public final class RiverArea {
 				.count();
 	}
 
-	/** Solves the area with these numbers, counted in areas from the world's origin. */
+	/**
+	 * Solves the area with these numbers, counted in areas from the world's origin.
+	 *
+	 * @param coarseLand the same land at the nodes of {@link DrainageSettings#coarse}
+	 */
 	static RiverArea solve(
-			final long areaX, final long areaZ, final LandNodes land,
+			final long areaX, final long areaZ, final LandNodes land, final LandNodes coarseLand,
 			final DrainageSettings settings) {
-		double spacing = settings.latticeBlocks();
-		int areaCells = (int) Math.round(settings.areaBlocks() / spacing);
-		int step = (int) Math.round(settings.areaMarginBlocks() / spacing);
-		int limit = (int) Math.round(settings.areaMarginLimitBlocks() / spacing);
+		double around = (SEARCH_CELLS + ChannelCourses.SMOOTHING_PASSES + 1) * settings.latticeBlocks();
 
-		for (int margin = step; ; margin += step) {
-			long firstX = areaX * areaCells - margin;
-			long firstZ = areaZ * areaCells - margin;
-			int side = areaCells + 2 * margin;
-			FlowLattice flow = new FlowLattice(
-					side, side, spacing, firstX * spacing, firstZ * spacing);
-			double[] rain = new double[flow.size()];
-			double[] dryness = new double[flow.size()];
-			land.read(firstX, firstZ, side, flow.surface(), rain, dryness);
-			flow.floodFill(settings.baseLevelY());
-			flow.route();
+		// A coarse solve takes next to no time and mostly finds the margins the fine one needs.
+		WholeBasins.Margins margins = WholeBasins.of(areaX, areaZ, coarseLand, settings.coarse(),
+				around, WholeBasins.LEAST_MARGINS).margins();
 
-			LatticeSquare kept = new LatticeSquare(margin, areaCells).grown(SEARCH_CELLS);
-			boolean settled = isSettled(flow, kept, settings.baseLevelY());
-
-			if (settled || margin + step > limit) {
-				return new RiverArea(flow, kept, margin, settled, rain, dryness, settings);
-			}
-		}
+		return new RiverArea(
+				WholeBasins.of(areaX, areaZ, land, settings, around, margins), settings);
 	}
 
-	/**
-	 * Runoff: rain less what evaporates before it can leave.
-	 *
-	 * <p><b>Turc-Pike rather than a plain subtraction.</b> Actual evaporation is bounded
-	 * by two different things and which one binds depends on the climate: in a desert
-	 * there is more energy than water, so nearly all the rain evaporates and runoff
-	 * tends to zero; in a rainforest there is more water than energy, so runoff is the
-	 * excess. {@code E = P / sqrt(1 + (P/PET)^2)} moves between those two regimes
-	 * smoothly and never produces negative runoff.
-	 *
-	 * @param potential what would evaporate from open water
-	 */
-	static double runoff(final double rain, final double potential) {
-		double evaporated = potential <= 0.0
-				? 0.0
-				: rain / Math.sqrt(1.0 + (rain / potential) * (rain / potential));
-
-		return Math.max(0.0, rain - evaporated);
-	}
-
-	/** Share of a river's water that is left after a stretch through dry air. */
-	static double retention(final double dryness, final double blocks) {
-		return Math.exp(-blocks * dryness / CHANNEL_LOSS_LENGTH_BLOCKS);
-	}
-
-	/**
-	 * Whether every river near a square lies inside the lattice, from its springs to its end.
-	 *
-	 * <p>Water may cross the edge in a wider lattice, so any river that has a cell next to an
-	 * edge cell may be missing some.
-	 */
-	private static boolean isSettled(
-			final FlowLattice flow, final LatticeSquare kept, final double baseLevel) {
-		int[] mouths = flow.mouths();
-		boolean[] cutOff = new boolean[flow.size()];
-		LatticeSquare inside = new LatticeSquare(2, flow.width() - 4);
-
-		for (int i = 0; i < flow.size(); i++) {
-			cutOff[mouths[i]] |= !inside.holds(flow, i);
-		}
-
-		// Smoothing moves a channel by its neighbours, one cell further with each pass.
-		LatticeSquare seen = kept.grown(ChannelCourses.SMOOTHING_PASSES + 1);
-
-		return IntStream.range(0, seen.side() * seen.side())
-				.map(c -> seen.inLattice(flow, c))
-				.noneMatch(i -> flow.surface(i) > baseLevel && cutOff[mouths[i]]);
-	}
-
-	/** How far past the area had to be solved. */
+	/** How far past the area had to be solved, on the side that needed most. */
 	public double marginBlocks() {
-		return marginCells * spacing;
+		return marginBlocks;
 	}
 
 	/** False where a river of this area reached further than an area may look. */
@@ -297,7 +202,7 @@ public final class RiverArea {
 				int theirs = (z - offsetZ) * side + x - offsetX;
 				shared++;
 
-				if (lakeLevel[mine] != other.lakeLevel[theirs]
+				if (!sameLake(x, z, other)
 						|| terminalLake[mine] != other.terminalLake[theirs]
 						|| playa[mine] != other.playa[theirs]
 						|| endorheic[mine] != other.endorheic[theirs]
@@ -314,6 +219,13 @@ public final class RiverArea {
 		both.retainAll(theirs);
 
 		return new Comparison(shared + all.size(), different + all.size() - both.size());
+	}
+
+	private boolean sameLake(final int x, final int z, final RiverArea other) {
+		double worldX = originX + (x + 0.5) * spacing;
+		double worldZ = originZ + (z + 0.5) * spacing;
+
+		return lakeSurfaceAt(worldX, worldZ) == other.lakeSurfaceAt(worldX, worldZ);
 	}
 
 	/** The channels that start well inside another area as well, so that both must hold them. */
@@ -372,7 +284,7 @@ public final class RiverArea {
 		}
 
 		try {
-			shaper.shape(trees.get(tree));
+			shaper.shape(trees.get(tree), lakes);
 			mine.complete(Rivers.of(trees.get(tree),
 					originX + SEARCH_CELLS * spacing, originZ + SEARCH_CELLS * spacing,
 					(side - 2 * SEARCH_CELLS) * spacing));
@@ -428,29 +340,11 @@ public final class RiverArea {
 	}
 
 	/**
-	 * Standing water level at a point, or {@link DrainageSample#NO_LAKE}.
-	 *
-	 * <p>Takes the highest level among the cell containing the point and the three after it,
-	 * which extends a lake's influence one cell past its edge.
-	 * That matters: the shoreline is drawn where the finished ground crosses this level,
-	 * not where the lattice says the lake ends, so the level has to be available
-	 * slightly outside the lake for the crossing to be found. A shoreline that followed
-	 * the lattice would be a staircase with 1,000-block steps.
+	 * Standing water level at a point, or {@link DrainageSample#NO_LAKE}. Known slightly outside
+	 * a lake as well: the shore is drawn where the finished ground crosses the level.
 	 */
 	double lakeSurfaceAt(final double worldX, final double worldZ) {
-		int c = cellAt(worldX, worldZ);
-
-		return Math.max(
-				Math.max(lakeLevel[c], lakeLevel[c + 1]),
-				Math.max(lakeLevel[c + side], lakeLevel[c + side + 1]));
-	}
-
-	/** Water passing through the cell of a point, or 0 for a point too far outside this area. */
-	double flowAt(final double worldX, final double worldZ) {
-		int x = (int) Math.floor((worldX - originX) / spacing);
-		int z = (int) Math.floor((worldZ - originZ) / spacing);
-
-		return x < 0 || z < 0 || x >= side || z >= side ? 0.0 : passing[z * side + x];
+		return lakes.levelAt(worldX, worldZ);
 	}
 
 	/** True where this point sits on a dried-out closed basin floor. */

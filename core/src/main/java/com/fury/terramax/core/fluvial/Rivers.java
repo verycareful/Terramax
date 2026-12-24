@@ -183,20 +183,24 @@ final class Rivers {
 					stem.half[i], stem.half[i + 1],
 					RiverSize.depth(stem.flow[i]), RiverSize.depth(stem.flow[i + 1]),
 					level, drowned(stem, i, level), drowned(stem, i + 1, level),
-					stem.inLake[i] && stem.inLake[i + 1],
+					isOpenWater(stem, i) && isOpenWater(stem, i + 1),
 					fall[i], fall[i + 1], turn[i], turn[i + 1], brink, lips[i]));
 		}
 
 		return pieces;
 	}
 
-	/** Blocks along the river from each point to where it enters or leaves the lake it lies in, 0 on land. */
+	private static boolean isOpenWater(final RiverStem stem, final int i) {
+		return stem.inLake[i] && !stem.strait[i];
+	}
+
+	/** Blocks along the river from each point to where it enters or leaves the open water it lies in, 0 on land. */
 	private static double[] offshore(final RiverStem stem, final double[] along) {
 		double[] offshore = new double[along.length];
 		double shore = Double.NEGATIVE_INFINITY;
 
 		for (int i = 0; i < along.length; i++) {
-			if (!stem.inLake[i]) {
+			if (!isOpenWater(stem, i)) {
 				shore = along[i];
 			}
 
@@ -206,7 +210,7 @@ final class Rivers {
 		shore = Double.POSITIVE_INFINITY;
 
 		for (int i = along.length - 1; i >= 0; i--) {
-			if (!stem.inLake[i]) {
+			if (!isOpenWater(stem, i)) {
 				shore = along[i];
 			}
 

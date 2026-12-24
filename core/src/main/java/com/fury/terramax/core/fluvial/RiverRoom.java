@@ -6,16 +6,17 @@ import java.util.List;
  * How far a river may stray from its cells without meeting a river of another basin.
  *
  * <p>Two rivers cannot cross if neither strays half as far as the way between their lines
- * of cells. Whether a river runs in a cell of another basin may not be known here, but which
- * cells belong to other basins is, so every line that could join two of them counts.
+ * of cells. How water runs in another basin may not be known here, since that basin can reach past
+ * the lattice, but which cells are not of this one is. So every line that could join two of
+ * them counts.
  */
 final class RiverRoom {
 	/** Share of the way to another basin's cells, short of half, so that a gap remains. */
 	private static final double SHARE = 0.45;
 
 	/** Cells around the river that are looked at, and the distance that is certain to be seen. */
-	private static final int REACH_CELLS = 2;
-	private static final double SEEN_CELLS = 2.5;
+	private static final int REACH_CELLS = 4;
+	private static final double SEEN_CELLS = 4.5;
 
 	/** Half of the eight ways between neighbours. The others are the same lines seen from their far end. */
 	private static final int[] LINK_X = {1, 0, 1, -1};
@@ -64,7 +65,7 @@ final class RiverRoom {
 				for (int k = 0; k < LINK_X.length; k++) {
 					int j = cellAt(flow.cellX(i) + LINK_X[k], flow.cellZ(i) + LINK_Z[k]);
 
-					if (j >= 0 && root[j] == root[i] && !isCut(i, k)) {
+					if (j >= 0 && root[j] != own && !isCut(i, k, own)) {
 						nearest = Math.min(nearest, distance(x, z, i, j));
 					}
 				}
@@ -78,8 +79,8 @@ final class RiverRoom {
 		return x < 0 || z < 0 || x >= flow.width() || z >= flow.depth() ? -1 : flow.index(x, z);
 	}
 
-	/** Whether water runs across a slanted line between two cells, so that nothing runs along it. */
-	private boolean isCut(final int i, final int link) {
+	/** Whether water of this basin runs across a slanted line between two cells, so that nothing runs along it. */
+	private boolean isCut(final int i, final int link, final int own) {
 		if (LINK_X[link] == 0 || LINK_Z[link] == 0) {
 			return false;
 		}
@@ -87,7 +88,8 @@ final class RiverRoom {
 		int beside = flow.index(flow.cellX(i) + LINK_X[link], flow.cellZ(i));
 		int below = flow.index(flow.cellX(i), flow.cellZ(i) + LINK_Z[link]);
 
-		return flow.downstream(beside) == below || flow.downstream(below) == beside;
+		return root[beside] == own && root[below] == own
+				&& (flow.downstream(beside) == below || flow.downstream(below) == beside);
 	}
 
 	private double distance(final double x, final double z, final int from, final int to) {

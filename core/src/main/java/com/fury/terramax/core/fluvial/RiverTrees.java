@@ -15,13 +15,18 @@ import java.util.function.IntToDoubleFunction;
 final class RiverTrees {
 	private final FlowLattice flow;
 	private final StandingWater water;
-	private final DrainageSettings settings;
 	private final double[] beds;
+
+	/** The cell where each cell's water ends up. */
+	private final int[] mouths;
 
 	/** Where a river ends: at sea, in a lake that never fills, or on the floor of a dry pan. */
 	private final boolean[] end;
 
 	private final double[] riverFlow;
+
+	/** Cells a river runs through. One that dry air drinks from stays a river to its end. */
+	private final boolean[] river;
 
 	/** The end each cell's water runs to. */
 	private final int[] root;
@@ -30,27 +35,40 @@ final class RiverTrees {
 	private final int[] firstUp;
 	private final int[] nextUp;
 
-	/** @param beds how low a river's bed lies in each cell */
+	/**
+	 * @param beds   how low a river's bed lies in each cell
+	 * @param mouths the cell where each cell's water ends up
+	 */
 	RiverTrees(
 			final FlowLattice flow, final StandingWater water, final DrainageSettings settings,
-			final double[] beds,
+			final double[] beds, final int[] mouths,
 			final IntToDoubleFunction gain, final IntToDoubleFunction retention) {
 		this.flow = flow;
 		this.water = water;
-		this.settings = settings;
 		this.beds = beds;
+		this.mouths = mouths;
 
 		int size = flow.size();
 		this.end = new boolean[size];
 
 		for (int i = 0; i < size; i++) {
-			end[i] = flow.surface(i) <= settings.baseLevelY() || flow.downstream(i) < 0
-					|| water.isSink(i) || water.isTerminal(i) || water.isPlaya(i);
+			end[i] = water.isEnd(i);
 		}
 
 		this.riverFlow = new double[size];
 		flow.gather(i -> end[i] ? 0.0 : gain.applyAsDouble(i),
 				i -> end[i] ? 0.0 : retention.applyAsDouble(i), riverFlow);
+
+		this.river = new boolean[size];
+
+		for (int rank = size - 1; rank >= 0; rank--) {
+			int i = flow.processOrder()[rank];
+			river[i] = !end[i] && (river[i] || riverFlow[i] >= settings.channelFlow());
+
+			if (river[i]) {
+				river[flow.downstream(i)] = true;
+			}
+		}
 
 		// Pop order reaches a cell after the cell it drains into.
 		this.root = new int[size];
@@ -65,16 +83,12 @@ final class RiverTrees {
 
 		// Backwards, so that each list runs in the order of the lattice.
 		for (int i = size - 1; i >= 0; i--) {
-			if (isRiver(i)) {
+			if (river[i]) {
 				int next = flow.downstream(i);
 				nextUp[i] = firstUp[next];
 				firstUp[next] = i;
 			}
 		}
-	}
-
-	private boolean isRiver(final int i) {
-		return riverFlow[i] >= settings.channelFlow();
 	}
 
 	/** The trees with a river in a square, whole. */
@@ -84,7 +98,7 @@ final class RiverTrees {
 		for (int c = 0; c < square.side() * square.side(); c++) {
 			int i = square.inLattice(flow, c);
 
-			if (isRiver(i)) {
+			if (river[i]) {
 				ends.add(root[i]);
 			}
 		}
@@ -171,8 +185,8 @@ final class RiverTrees {
 		// Its last cell belongs to the sea, a lake or the larger river.
 		q[count - 1] = q[count - 2];
 
-		return new RiverStem(flow.worldCell(cells.getFirst()), x, z, bed, q,
+		return new RiverStem(flow.worldCell(cells.getFirst()), mouths[cells.getFirst()], x, z, bed, q,
 				new RiverRoom(flow, root, cells).alongPath(x, z),
-				into == null && flow.surface(cells.getLast()) > settings.baseLevelY(), into);
+				into == null && flow.surface(cells.getLast()) >= 0.0, into);
 	}
 }

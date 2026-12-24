@@ -12,7 +12,7 @@ final class RiverCrossings {
 	/** The longest piece of a river, which is how far from a crossing its first point can lie. */
 	private static final double LONGEST_PIECE = 128.0;
 
-	/** Points at the start of a river that may lie on another without ending it there. */
+	/** Pieces at the start of a river that may cross another without ending it there. It begins past that one instead. */
 	private static final int AT_SPRING = 2;
 
 	private RiverCrossings() {
@@ -43,6 +43,7 @@ final class RiverCrossings {
 				.thenComparingLong(s -> s.spring));
 
 		for (RiverStem stem : largestFirst) {
+			beginPast(stem, finished);
 			Crossing met = null;
 			RiverStem other = null;
 
@@ -65,6 +66,23 @@ final class RiverCrossings {
 
 			finished.add(stem);
 		}
+	}
+
+	/** Moves the spring of a river that rises on top of another one to where it is clear of it. */
+	private static void beginPast(final RiverStem stem, final List<RiverStem> finished) {
+		int clear = 0;
+
+		for (RiverStem done : finished) {
+			if (Box.of(stem).meets(Box.of(done))) {
+				PointSquares squares = new PointSquares(done.x, done.z, done.points(), SQUARE);
+
+				for (int i = 0; i <= Math.min(AT_SPRING, stem.points() - 2); i++) {
+					clear = crossing(stem, i, done, squares) >= 0 ? Math.max(clear, i + 1) : clear;
+				}
+			}
+		}
+
+		stem.beginAt(clear);
 	}
 
 	private record Box(double west, double east, double north, double south) {
@@ -94,10 +112,7 @@ final class RiverCrossings {
 		PointSquares squares = new PointSquares(b.x, b.z, b.points(), SQUARE);
 
 		for (int i = from; i < a.points() - 1; i++) {
-			int piece = i;
-			double reach = Math.hypot(a.x[i + 1] - a.x[i], a.z[i + 1] - a.z[i]);
-			int found = squares.firstNear(a.x[i], a.z[i], reach + LONGEST_PIECE,
-					j -> j < b.points() - 1 && cross(a, piece, b, j));
+			int found = crossing(a, i, b, squares);
 
 			if (found >= 0) {
 				return new Crossing(i, found);
@@ -105,6 +120,15 @@ final class RiverCrossings {
 		}
 
 		return null;
+	}
+
+	/** The first piece of another river that a piece of one crosses, or -1. */
+	private static int crossing(
+			final RiverStem a, final int piece, final RiverStem b, final PointSquares squares) {
+		double reach = Math.hypot(a.x[piece + 1] - a.x[piece], a.z[piece + 1] - a.z[piece]);
+
+		return squares.firstNear(a.x[piece], a.z[piece], reach + LONGEST_PIECE,
+				j -> j < b.points() - 1 && cross(a, piece, b, j));
 	}
 
 	private static boolean cross(final RiverStem a, final int i, final RiverStem b, final int j) {

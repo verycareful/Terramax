@@ -9,7 +9,7 @@ import java.util.stream.IntStream;
 /** Where the channels of a routed lattice run, and how low their beds lie. */
 final class ChannelCourses {
 	/** Passes of position smoothing applied to channel paths. */
-	static final int SMOOTHING_PASSES = 3;
+	static final int SMOOTHING_PASSES = 6;
 
 	/**
 	 * Smallest flow used in the slope-area relation.
@@ -36,7 +36,7 @@ final class ChannelCourses {
 		this.channel = new boolean[flow.size()];
 
 		for (int i = 0; i < channel.length; i++) {
-			channel[i] = flow.surface(i) > settings.baseLevelY()
+			channel[i] = !water.isDrowned(i)
 					&& (catchment[i] >= settings.channelCatchmentCells()
 							|| flow.accumulated(i) >= settings.channelFlow());
 		}
@@ -54,15 +54,7 @@ final class ChannelCourses {
 		int size = flow.size();
 		int[] order = strahler();
 		int[] stream = streams(order);
-		double[] pointX = new double[size];
-		double[] pointZ = new double[size];
-
-		for (int i = 0; i < size; i++) {
-			pointX[i] = flow.worldX(flow.cellX(i));
-			pointZ[i] = flow.worldZ(flow.cellZ(i));
-		}
-
-		smoothPaths(pointX, pointZ);
+		Paths paths = smoothPaths();
 		List<Segment> segments = new ArrayList<>();
 
 		for (int i = 0; i < size; i++) {
@@ -74,7 +66,8 @@ final class ChannelCourses {
 			}
 
 			segments.add(new Segment(
-					pointX[i], pointZ[i], pointX[next], pointZ[next],
+					paths.x[paths.place[i]], paths.z[paths.place[i]],
+					paths.x[paths.place[next]], paths.z[paths.place[next]],
 					bedAt(i), bedAt(next),
 					flow.accumulated(i), order[i], flow.worldCell(stream[i])));
 		}
@@ -119,13 +112,14 @@ final class ChannelCourses {
 		int[] processOrder = flow.processOrder();
 		double spacing = flow.spacing();
 		double diagonal = spacing * Math.sqrt(2.0);
+		double steepest = slope(MIN_PROFILE_FLOW);
 
 		for (int rank = 0; rank < size; rank++) {
 			int i = processOrder[rank];
 			int next = flow.downstream(i);
 
 			// What reaches a dry pan or the end of a closed basin goes no further down.
-			if (next < 0 || water.isSink(i) || water.isPlaya(i)) {
+			if (next < 0 || water.isPlaya(i)) {
 				channelProfile[i] = Math.max(flow.surface(i), water.level(i));
 				continue;
 			}
@@ -133,14 +127,17 @@ final class ChannelCourses {
 			boolean straight = flow.cellX(i) == flow.cellX(next)
 					|| flow.cellZ(i) == flow.cellZ(next);
 			double run = straight ? spacing : diagonal;
-			double discharge = Math.max(MIN_PROFILE_FLOW, flow.accumulated(i));
-			double slope = settings.channelGradientScale()
-					* Math.pow(discharge, -settings.slopeAreaExponent());
+			double slope = flow.accumulated(i) <= MIN_PROFILE_FLOW
+					? steepest : slope(flow.accumulated(i));
 
 			channelProfile[i] = Math.max(channelProfile[next] + run * slope, water.level(i));
 		}
 
 		return channelProfile;
+	}
+
+	private double slope(final double discharge) {
+		return settings.channelGradientScale() * Math.pow(discharge, -settings.slopeAreaExponent());
 	}
 
 	/**
@@ -228,53 +225,58 @@ final class ChannelCourses {
 	 *
 	 * <p>D8 can only step in eight directions, so a river running at any other angle
 	 * comes out as a staircase. Averaging each channel point toward its upstream and
-	 * downstream neighbours removes the steps while moving the path less than half a
-	 * cell, so the channel stays in the valley the routing put it in.
+	 * downstream neighbours removes the steps while moving the path only a cell or two,
+	 * so the channel stays in the valley the routing put it in.
 	 */
-	private void smoothPaths(
-			final double[] pointX, final double[] pointZ) {
-		int size = flow.size();
-		int[] upstream = new int[size];
-		Arrays.fill(upstream, -1);
+	private Paths smoothPaths() {
+		int[] cells = IntStream.range(0, channel.length).filter(i -> channel[i]).toArray();
+		int[] place = new int[channel.length];
+		double[] x = new double[cells.length];
+		double[] z = new double[cells.length];
+
+		for (int c = 0; c < cells.length; c++) {
+			place[cells[c]] = c;
+			x[c] = flow.worldX(flow.cellX(cells[c]));
+			z[c] = flow.worldZ(flow.cellZ(cells[c]));
+		}
 
 		// One upstream neighbour is enough to smooth against, and the largest is the
 		// one the channel visually continues from.
-		double[] bestFlow = new double[size];
+		int[] down = new int[cells.length];
+		int[] up = new int[cells.length];
+		Arrays.fill(up, -1);
 
-		for (int i = 0; i < size; i++) {
-			int next = flow.downstream(i);
+		for (int c = 0; c < cells.length; c++) {
+			int next = flow.downstream(cells[c]);
+			down[c] = next >= 0 && channel[next] ? place[next] : -1;
 
-			if (!channel[i] || next < 0 || !channel[next]) {
-				continue;
-			}
-
-			if (flow.accumulated(i) > bestFlow[next]) {
-				bestFlow[next] = flow.accumulated(i);
-				upstream[next] = i;
+			if (down[c] >= 0 && (up[down[c]] < 0
+					|| flow.accumulated(cells[c]) > flow.accumulated(cells[up[down[c]]]))) {
+				up[down[c]] = c;
 			}
 		}
-
-		double[] nextX = new double[size];
-		double[] nextZ = new double[size];
 
 		for (int pass = 0; pass < SMOOTHING_PASSES; pass++) {
-			System.arraycopy(pointX, 0, nextX, 0, size);
-			System.arraycopy(pointZ, 0, nextZ, 0, size);
-
-			for (int i = 0; i < size; i++) {
-				int down = flow.downstream(i);
-				int up = upstream[i];
-
-				if (!channel[i] || down < 0 || !channel[down] || up < 0) {
-					continue;
-				}
-
-				nextX[i] = pointX[i] * 0.5 + (pointX[up] + pointX[down]) * 0.25;
-				nextZ[i] = pointZ[i] * 0.5 + (pointZ[up] + pointZ[down]) * 0.25;
-			}
-
-			System.arraycopy(nextX, 0, pointX, 0, size);
-			System.arraycopy(nextZ, 0, pointZ, 0, size);
+			x = smoothed(x, up, down);
+			z = smoothed(z, up, down);
 		}
+
+		return new Paths(place, x, z);
+	}
+
+	private static double[] smoothed(final double[] line, final int[] up, final int[] down) {
+		double[] next = line.clone();
+
+		for (int c = 0; c < line.length; c++) {
+			if (up[c] >= 0 && down[c] >= 0) {
+				next[c] = line[c] * 0.5 + (line[up[c]] + line[down[c]]) * 0.25;
+			}
+		}
+
+		return next;
+	}
+
+	/** Where the channel runs in each channel cell, by the cell's place among them. */
+	private record Paths(int[] place, double[] x, double[] z) {
 	}
 }

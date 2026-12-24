@@ -1,6 +1,12 @@
 package com.fury.terramax.core.fluvial;
 
+import static com.fury.terramax.core.util.Interpolation.lerp;
+
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.function.IntToDoubleFunction;
+import java.util.stream.IntStream;
 
 /**
  * What each hollow of a routed lattice holds: a lake that overflows, one that never fills, or
@@ -12,49 +18,67 @@ import java.util.Arrays;
  * Earth they are common precisely because arid interiors are arid: the Caspian is
  * closed because more water leaves its surface than arrives, not because its rim
  * is unusually high.
+ *
+ * <p>The lattice comes out changed: in a closed basin all water runs to the floor.
  */
 final class StandingWater {
 	/** Water this shallow is not a lake. Below it a closed basin reads as a dry floor. */
 	private static final double PLAYA_DEPTH_BLOCKS = 1.0;
 
 	private final FlowLattice flow;
+	private final Air air;
+	private final IntToDoubleFunction gain;
+	private final IntToDoubleFunction retention;
 	private final DrainageSettings settings;
-	private final double[] rain;
-	private final double[] dryness;
+	private final LakeSettings lakes;
 
-	private final double[] level;
+	/** Size of a cell beside the square that flows are counted in. */
+	private final double cellShare;
+
+	private final float[] level;
 	private final boolean[] terminal;
 	private final boolean[] playa;
-	private final boolean[] sink;
-	private final int[] depression;
+
+	private final List<Closed> closedBasins = new ArrayList<>();
 
 	/**
-	 * @param flow    routed and accumulated as if every hollow spilled: until the water
-	 *                balance is known, there is no telling which do
-	 * @param rain    rain on each cell
-	 * @param dryness how much more water the air over each cell could hold
+	 * A closed basin, by its floor.
+	 *
+	 * @param beyond the cell its water would run to if there were enough to fill it, or -1
+	 */
+	record Closed(int floor, int beyond) {
+	}
+
+	/** @param inflow water that reaches the hollow, and what each cell under water loses */
+	private record Basin(int[] cells, double floor, double inflow, double loss, double highest) {
+	}
+
+	/**
+	 * @param flow      a routed lattice
+	 * @param gain      runoff of a cell
+	 * @param retention share of a river's water that gets through a cell
 	 */
 	StandingWater(
-			final FlowLattice flow, final double[] rain, final double[] dryness,
-			final DrainageSettings settings) {
+			final FlowLattice flow, final Air air, final IntToDoubleFunction gain,
+			final IntToDoubleFunction retention, final DrainageSettings settings) {
 		this.flow = flow;
+		this.air = air;
+		this.gain = gain;
+		this.retention = retention;
 		this.settings = settings;
-		this.rain = rain;
-		this.dryness = dryness;
+		this.lakes = settings.lakes();
+		this.cellShare = settings.cellShare();
 
 		int size = flow.size();
-		this.level = new double[size];
+		this.level = new float[size];
 		this.terminal = new boolean[size];
 		this.playa = new boolean[size];
-		this.sink = new boolean[size];
-		this.depression = new int[size];
-		Arrays.fill(level, DrainageSample.NO_LAKE);
-		Arrays.fill(depression, -1);
+		Arrays.fill(level, Float.NEGATIVE_INFINITY);
 
 		resolve();
 	}
 
-	/** Water level over a cell, or {@link DrainageSample#NO_LAKE}. */
+	/** Water level over a cell in whole blocks, or {@link DrainageSample#NO_LAKE}. */
 	double level(final int i) {
 		return level[i];
 	}
@@ -69,144 +93,174 @@ final class StandingWater {
 		return playa[i];
 	}
 
-	/** True where a closed basin would drain out of itself, and does not. */
-	boolean isSink(final int i) {
-		return sink[i];
+	/** True where the ground lies so low that rivers grade to it, and no lake stands on it. */
+	boolean isDrowned(final int i) {
+		return flow.surface(i) <= settings.baseLevelY() && level[i] == Float.NEGATIVE_INFINITY;
 	}
 
-	private void resolve() {
-		for (int[] hollow : Hollows.of(flow)) {
-			for (int i : hollow) {
-				depression[i] = hollow[0];
-			}
-
-			solve(hollow, hollow.length, flow.filled(hollow[0]));
-		}
+	/** True where a river ends: at sea, in a lake that never fills, or on the floor of a basin. */
+	boolean isEnd(final int i) {
+		return flow.downstream(i) < 0 || terminal[i] || playa[i] || isDrowned(i);
 	}
 
 	/**
-	 * Where one depression's water surface settles, by balancing inflow against
-	 * evaporation from the surface that inflow would create.
+	 * Works out all hollows, then those that show inside the closed ones once these drain
+	 * inward, and so on. Whether a hollow spills depends on the water reaching it, so the flow
+	 * is added up anew each time, in the basins just closed.
+	 */
+	private void resolve() {
+		List<int[]> open = Hollows.of(flow);
+		int[] ranks = IntStream.range(0, flow.size()).toArray();
+		flow.accumulate(gain, retention);
+
+		while (true) {
+			List<Basin> closed = new ArrayList<>();
+
+			for (int[] hollow : open) {
+				Basin basin = settle(hollow);
+
+				if (basin != null) {
+					closed.add(basin);
+				}
+			}
+
+			if (closed.isEmpty()) {
+				break;
+			}
+
+			closed.forEach(basin -> closedBasins.add(
+					new Closed(flow.lowest(basin.cells), beyond(basin.cells))));
+			ranks = flow.drainInward(closed.stream().map(Basin::cells).toList(), ranks);
+			flow.accumulate(gain, retention, ranks);
+			closed.forEach(this::settleClosed);
+			open = Hollows.of(flow, closed.stream().map(Basin::cells)
+					.flatMapToInt(Arrays::stream).filter(i -> level[i] < flow.filled(i)).toArray());
+		}
+
+		// Below a closed basin there is less water than was counted on.
+		flow.accumulate(gain, retention);
+	}
+
+	List<Closed> closedBasins() {
+		return closedBasins;
+	}
+
+	private int beyond(final int[] hollow) {
+		for (int i : hollow) {
+			int next = flow.downstream(i);
+
+			// The rim is no part of the hollow, and it alone stands at the level of the flood.
+			if (next >= 0 && !flow.submerged(next)) {
+				return next;
+			}
+		}
+
+		return -1;
+	}
+
+	/**
+	 * Fills a hollow whose lake overflows, or finds that it is closed.
 	 *
-	 * <p>Three outcomes fall out of where the two are equal: at or above the rim the lake overflows and the basin is
-	 * exorheic, between rim and floor it is a terminal lake, and at or below the floor
-	 * there is not enough water to stand at all and what is left is a dry playa, which
-	 * is where salt collects.
+	 * <p>Water that leaves wears the sill down, and once that has cut below the floor nothing is
+	 * left to fill.
 	 *
 	 * <p>A lake evaporates at the <b>potential</b> rate, not the Turc-Pike rate the land
 	 * around it uses. That difference is the point: open water has an unlimited supply
 	 * to evaporate from, which is why a lake in a desert loses so much more than the
 	 * desert beside it.
+	 *
+	 * @return the hollow if no water leaves it, or else null
 	 */
-	private void solve(final int[] group, final int count, final double spill) {
-		double[] surfaces = new double[count];
+	private Basin settle(final int[] hollow) {
+		int count = hollow.length;
+		double[] ground = new double[count];
 		double inflow = 0.0;
-		double drynessSum = 0.0;
-		double rainSum = 0.0;
+		double rain = 0.0;
+		double dryness = 0.0;
+		double celsius = 0.0;
 
 		for (int k = 0; k < count; k++) {
-			int i = group[k];
-			surfaces[k] = flow.surface(i);
+			int i = hollow[k];
+			int block = air.block(i);
+			ground[k] = flow.surface(i);
 			inflow = Math.max(inflow, flow.accumulated(i));
-			drynessSum += dryness[i];
-			rainSum += rain[i];
+			rain += air.rain()[block];
+			dryness += air.dryness()[block];
+			celsius += air.celsius()[block];
 		}
 
-		Arrays.sort(surfaces);
+		Arrays.sort(ground);
+		double spill = flow.filled(hollow[0]) - wear(count, inflow, celsius / count);
+		double loss = cellShare * (settings.lakeEvaporationFactor() * dryness - rain) / count;
+		Basin basin = new Basin(hollow, ground[0], inflow, loss, spill);
+		double whole = Math.floor(spill);
 
-		// A sill this shallow does not survive, and neither does the hollow behind it.
-		// A river ponding behind a few blocks of rock incises through the sill, and the
-		// same incision drains what was ponded, so the depression ends up as ordinary
-		// valley floor rather than as a lake.
-		//
-		// Both halves of that matter. Letting every sampling artifact in the lattice close
-		// a basin puts most of an arid region beyond reach of the sea. Filling these to the
-		// rim instead puts a fifth of the land under water, against about 2 percent on Earth.
-		if (spill - surfaces[0] < settings.closedBasinMinDepthBlocks()) {
-			return;
+		if (whole - ground[0] < lakes.leastDepth() || whole <= 0.0) {
+			return ground[0] <= settings.baseLevelY() ? basin : null;
 		}
 
-		double potential = settings.lakeEvaporationFactor() * (drynessSum / count);
-		double lossPerCell = potential - rainSum / count;
-
-		// Where rain outweighs evaporation the loss is negative, and the lake fills to its
-		// rim whatever its catchment does.
-		if (lossPerCell * count <= inflow) {
-			fill(group, count, spill, false);
-			return;
+		if (loss * Hollows.countBelow(ground, spill) > inflow) {
+			return basin;
 		}
 
-		double settled = Hollows.balance(surfaces, lossPerCell, inflow, spill);
-
-		if (settled <= surfaces[0] + PLAYA_DEPTH_BLOCKS) {
-			dryOut(group, count, surfaces[0]);
-		} else {
-			fill(group, count, settled, true);
-		}
-
-		close(group, count);
-	}
-
-	/** Lakes stand at whole blocks, as rivers do, so that the two meet without a step. */
-	private void fill(
-			final int[] group, final int count, final double balance, final boolean neverFull) {
-		double settled = Math.floor(balance);
-
-		for (int k = 0; k < count; k++) {
-			int i = group[k];
-
-			if (flow.surface(i) < settled) {
-				level[i] = settled;
-				terminal[i] = neverFull;
+		for (int i : hollow) {
+			if (flow.surface(i) < whole) {
+				level[i] = (float) whole;
 			}
 		}
+
+		return null;
 	}
 
 	/**
-	 * Marks the salt pan a hollow leaves when it dries out.
-	 *
-	 * <p>The pan is the floor alone. The group covers everything that would be under water
-	 * if the depression filled to its rim, most of which is dry hillside above it.
+	 * Finds where the water of a closed basin stands, by balancing what flows in against what the
+	 * lake loses from the surface that would give it. At or below the floor there is not enough
+	 * to stand at all, and what is left is a dry playa, which is where salt collects.
 	 */
-	private void dryOut(final int[] group, final int count, final double floor) {
-		for (int k = 0; k < count; k++) {
-			playa[group[k]] = flow.surface(group[k]) <= floor + PLAYA_DEPTH_BLOCKS;
+	private void settleClosed(final Basin basin) {
+		// Ground the water reaches without first having to rise over a ridge between.
+		double[] reached = Arrays.stream(basin.cells).mapToDouble(flow::filled).sorted().toArray();
+		double settled = basin.highest;
+
+		if (basin.loss * Hollows.countBelow(reached, settled) > basin.inflow) {
+			settled = Hollows.balance(reached, basin.loss, basin.inflow, settled);
+		}
+
+		double whole = Math.floor(settled);
+		boolean lake = whole - basin.floor >= lakes.leastDepth() && whole > 0.0;
+
+		for (int i : basin.cells) {
+			if (lake && flow.filled(i) < whole) {
+				level[i] = (float) whole;
+				terminal[i] = true;
+			}
+
+			playa[i] = !lake && basin.floor >= 0.0
+					&& flow.filled(i) <= basin.floor + PLAYA_DEPTH_BLOCKS;
 		}
 	}
 
-	/**
-	 * Stops the flow at whichever cells drain out of a hollow.
-	 *
-	 * <p>Membership decides that, not elevation. Every cell in a filled depression
-	 * shares one filled value, and so does the rim it would spill over, which is
-	 * not in the group because it is not submerged. Testing for a lower
-	 * downstream neighbour would therefore never fire.
-	 */
-	private void close(final int[] group, final int count) {
-		for (int k = 0; k < count; k++) {
-			int next = flow.downstream(group[k]);
-			sink[group[k]] = next < 0 || depression[next] != depression[group[k]];
-		}
+	/** Blocks the sill of a hollow has worn down. */
+	private double wear(final int cells, final double inflow, final double celsius) {
+		double area = cells * flow.spacing() * flow.spacing();
+		double time = lerp(lakes.icyWear(), 1.0, Math.clamp((celsius - lakes.icyCelsius())
+				/ (lakes.iceFreeCelsius() - lakes.icyCelsius()), 0.0, 1.0));
+		double whole = inflow < settings.channelFlow() ? lakes.dryWear()
+				: lakes.sillCut() * Math.sqrt(inflow / settings.channelFlow());
+
+		return whole * time / (1.0 + area / lakes.slowWearBlocks());
 	}
 
 	/**
-	 * Marks every cell whose water never reaches the sea.
+	 * Marks every cell whose water never gets down to the level that rivers grade to.
 	 *
-	 * <p><b>Endorheism is a climate outcome here, not a topological one, and it has to
-	 * be.</b> Priority-flood removes every internal sink by construction, so after it
-	 * runs there is no such thing as ground with no way out. What closes a basin is a lake
-	 * that never fills to its rim, or dries out: water arrives, evaporates, and the chain to
-	 * the sea is broken there even though the ground beyond it still slopes downhill.
-	 * Everything upstream is closed with it, which is why the Caspian's catchment is
-	 * endorheic up to the Volga's headwaters.
+	 * @param mouths the cell where each cell's water ends up
 	 */
-	boolean[] endorheic() {
+	boolean[] endorheic(final int[] mouths) {
 		boolean[] closed = new boolean[flow.size()];
 
-		// Pop order visits a cell after the cell it drains into.
-		for (int i : flow.processOrder()) {
-			int next = flow.downstream(i);
-			closed[i] = sink[i] || (next >= 0 && closed[next]);
+		for (int i = 0; i < closed.length; i++) {
+			closed[i] = !isDrowned(mouths[i]);
 		}
 
 		return closed;

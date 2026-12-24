@@ -99,19 +99,26 @@ public final class SharedTiles<T> {
 
 	/** Reads a square of nodes, working out in parallel what no square has needed before. */
 	public void read(final long firstX, final long firstZ, final int size, final Reader<T> reader) {
+		read(firstX, firstZ, size, size, reader);
+	}
+
+	/** The same for a rectangle of nodes. */
+	public void read(
+			final long firstX, final long firstZ, final int width, final int depth,
+			final Reader<T> reader) {
 		long west = Math.floorDiv(firstX, side);
 		long north = Math.floorDiv(firstZ, side);
-		int across = (int) (Math.floorDiv(firstX + size - 1, side) - west) + 1;
-		int down = (int) (Math.floorDiv(firstZ + size - 1, side) - north) + 1;
+		int across = (int) (Math.floorDiv(firstX + width - 1, side) - west) + 1;
+		int down = (int) (Math.floorDiv(firstZ + depth - 1, side) - north) + 1;
 		List<Tile> wanted = IntStream.range(0, across * down)
 				.mapToObj(t -> tile(new Place(west + t % across, north + t / across))).toList();
 
 		// Tiles another square is busy with come last, so that no thread waits while there is work.
 		List<Tile> busy = wanted.parallelStream()
-				.filter(tile -> !copy(tile.getUnlessBusy(), tile.place, firstX, firstZ, size, reader))
+				.filter(tile -> !copy(tile.getUnlessBusy(), tile.place, firstX, firstZ, width, depth, reader))
 				.toList();
 		busy.parallelStream()
-				.forEach(tile -> copy(tile.get(), tile.place, firstX, firstZ, size, reader));
+				.forEach(tile -> copy(tile.get(), tile.place, firstX, firstZ, width, depth, reader));
 	}
 
 	private Tile tile(final Place place) {
@@ -122,7 +129,8 @@ public final class SharedTiles<T> {
 
 	private boolean copy(
 			final T values, final Place place,
-			final long firstX, final long firstZ, final int size, final Reader<T> reader) {
+			final long firstX, final long firstZ, final int width, final int depth,
+			final Reader<T> reader) {
 		if (values == null) {
 			return false;
 		}
@@ -130,9 +138,9 @@ public final class SharedTiles<T> {
 		int offsetX = (int) (place.x() * side - firstX);
 		int offsetZ = (int) (place.z() * side - firstZ);
 
-		for (int j = Math.max(0, -offsetZ); j < Math.min(side, size - offsetZ); j++) {
-			for (int i = Math.max(0, -offsetX); i < Math.min(side, size - offsetX); i++) {
-				reader.read(values, j * side + i, (j + offsetZ) * size + i + offsetX);
+		for (int j = Math.max(0, -offsetZ); j < Math.min(side, depth - offsetZ); j++) {
+			for (int i = Math.max(0, -offsetX); i < Math.min(side, width - offsetX); i++) {
+				reader.read(values, j * side + i, (j + offsetZ) * width + i + offsetX);
 			}
 		}
 

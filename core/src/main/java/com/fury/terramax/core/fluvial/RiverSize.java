@@ -14,6 +14,11 @@ final class RiverSize {
 	private static final double WIDTH_EXPONENT = exponent(LEAST_WIDTH, GREAT_WIDTH);
 	private static final double DEPTH_EXPONENT = exponent(LEAST_DEPTH, GREAT_DEPTH);
 
+	/** The size right at a spring, and how fast a brook grows from it to the smallest river. */
+	private static final double SPRING_WIDTH = 2.5;
+	private static final double SPRING_DEPTH = 1.0;
+	private static final double BROOK_EXPONENT = 0.5;
+
 	private RiverSize() {
 	}
 
@@ -22,11 +27,20 @@ final class RiverSize {
 	}
 
 	static double width(final double flow) {
-		return LEAST_WIDTH * Math.pow(Math.max(1.0, flow / LEAST_FLOW), WIDTH_EXPONENT);
+		return size(flow, SPRING_WIDTH, LEAST_WIDTH, WIDTH_EXPONENT);
 	}
 
 	/** Depth in the middle. */
 	static double depth(final double flow) {
-		return LEAST_DEPTH * Math.pow(Math.max(1.0, flow / LEAST_FLOW), DEPTH_EXPONENT);
+		return size(flow, SPRING_DEPTH, LEAST_DEPTH, DEPTH_EXPONENT);
+	}
+
+	private static double size(
+			final double flow, final double spring, final double least, final double exponent) {
+		double share = flow / LEAST_FLOW;
+
+		return share < 1.0
+				? spring + (least - spring) * Math.pow(Math.max(0.0, share), BROOK_EXPONENT)
+				: least * Math.pow(share, exponent);
 	}
 }

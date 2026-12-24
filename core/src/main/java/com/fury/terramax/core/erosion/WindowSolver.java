@@ -172,7 +172,7 @@ public final class WindowSolver {
 	private Surroundings surroundings(
 			final Lookups shared,
 			final double centreX, final double centreZ, final double half) {
-		drainage.prepareLakes(centreX, centreZ, half);
+		drainage.prepare(centreX, centreZ, half);
 		ErosionGrid raised = upliftGrid(shared, centreX, centreZ, half + UPLIFT_BORDER);
 
 		return new Surroundings(

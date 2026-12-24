@@ -10,19 +10,17 @@ package com.fury.terramax.core.fluvial;
  * revisiting a single channel elevation. Grading to y=0 instead would mean redoing
  * every channel in the world when the coast work lands.
  *
- * <p><b>{@code latticeBlocks} is 1,000 and cannot be much coarser.</b> Ranges are
- * about 5,000 blocks wide and regions sit 2,300 apart, so anything coarser cannot
- * resolve a gap through a ridge or the edge of a plateau. Water gaps are a named
- * target, and a lattice that cannot see a range cannot cut through one.
+ * <p><b>{@code latticeBlocks} is 250, so that rivers see the ridges they meet.</b> Many ridges
+ * are only a few hundred blocks wide. A river planned on a coarser lattice runs straight
+ * through those that lie between its nodes, where a real one would go around or cross at
+ * the lowest gap.
  *
- * <p><b>{@code closedBasinMinDepthBlocks} is what keeps endorheic basins rare.</b> A
- * 1,000-block lattice over noisy uplift finds hundreds of shallow depressions per
- * basin, and letting every one of them close the drainage above it put 78 percent of an
- * arid basin's land beyond reach of the sea, against about 18 percent on Earth. Most of
- * those pits are a few blocks deep, and a river crossing a sill that shallow cuts
- * through it rather than ponding behind it forever. Only a genuinely deep sill survives
- * incision, and those are the basins the design is after: Caspian, Tarim, Great Basin,
- * Lake Eyre.
+ * <p><b>A wearing sill is what keeps endorheic basins rare.</b> Noisy uplift is full of
+ * shallow hollows, and letting every one of them close the drainage above it would put most
+ * of an arid region beyond reach of the sea, against about 18 percent of the land on Earth.
+ * Water that crosses a low sill cuts through it, as {@link LakeSettings} describes. Only a
+ * deep sill survives, and those are the basins the design is after: Caspian, Tarim,
+ * Great Basin, Lake Eyre.
  *
  * <p><b>{@code channelGradientScale} is what makes rivers cut.</b> Channel beds are not
  * read off the uplift surface. They are integrated upstream from each outlet by adding
@@ -37,6 +35,8 @@ package com.fury.terramax.core.fluvial;
  * Too small and it stays near sea level far inland, giving canyons everywhere.
  *
  * @param latticeBlocks              node spacing
+ * @param flowSquareBlocks           side of the square whose rain is a flow of its own size. Flows in these settings are counted so
+ * @param climateCells               cells along the side of the blocks that share one reading of the climate
  * @param areaBlocks                 side of the square solved and kept at once
  * @param areaMarginBlocks           how far a solve reaches past its area, and how much further with each new try
  * @param areaMarginLimitBlocks      furthest a solve may reach, which bounds its memory. Areas that need more may disagree with their neighbours
@@ -57,13 +57,14 @@ package com.fury.terramax.core.fluvial;
  * @param lakeEvaporationFactor      share of the vapour deficit a lake loses from its surface. The deficit is an amount
  *                                   of vapour and rain a rate, and this makes the two comparable: at 1 hardly any land
  *                                   has more rain than loss, and hardly any hollow holds water
- * @param closedBasinMinDepthBlocks  sill depth below which a depression is incised through, not closed
  * @param bucketSizeBlocks           spatial index cell for the nearest-channel search
  * @param areaCacheLimit             solved areas held; sized for wide renders, not for play
  * @param lakes                      how lakes are found and how long they last
  */
 public record DrainageSettings(
 		double latticeBlocks,
+		double flowSquareBlocks,
+		int climateCells,
 		double areaBlocks,
 		double areaMarginBlocks,
 		double areaMarginLimitBlocks,
@@ -78,7 +79,6 @@ public record DrainageSettings(
 		double detailFloorFraction,
 		double evaporationFactor,
 		double lakeEvaporationFactor,
-		double closedBasinMinDepthBlocks,
 		double bucketSizeBlocks,
 		int areaCacheLimit,
 		LakeSettings lakes) {
@@ -88,22 +88,41 @@ public record DrainageSettings(
 			throw new IllegalArgumentException("lattice spacing must be positive");
 		}
 
-		if (areaBlocks % latticeBlocks != 0.0 || areaMarginBlocks % latticeBlocks != 0.0) {
+		double climateBlocks = latticeBlocks * climateCells;
+
+		if (areaBlocks % climateBlocks != 0.0 || areaMarginBlocks % climateBlocks != 0.0) {
 			throw new IllegalArgumentException(
-					"areas and their margins must be whole numbers of cells, or neighbouring "
+					"areas and their margins must be whole numbers of climate blocks, or neighbouring "
 							+ "areas will sample different ground");
 		}
 	}
 
+	/** The same with nodes as far apart as the readings of the climate. */
+	DrainageSettings coarse() {
+		return new DrainageSettings(
+				latticeBlocks * climateCells, flowSquareBlocks, 1, areaBlocks, areaMarginBlocks,
+				areaMarginLimitBlocks, baseLevelY, channelSpacingTargetBlocks, channelCatchmentCells,
+				channelFlow, slopeAreaExponent, channelGradientScale, floodplainWidthFactor,
+				hillslopeExponent, detailFloorFraction, evaporationFactor, lakeEvaporationFactor,
+				bucketSizeBlocks, areaCacheLimit, lakes);
+	}
+
+	/** Size of a cell beside the square that flows are counted in. */
+	double cellShare() {
+		return Math.pow(latticeBlocks / flowSquareBlocks, 2.0);
+	}
+
 	public static DrainageSettings defaults() {
 		return new DrainageSettings(
-				1_000.0,      // latticeBlocks
+				250.0,        // latticeBlocks
+				1_000.0,      // flowSquareBlocks
+				4,            // climateCells
 				128_000.0,    // areaBlocks
 				64_000.0,     // areaMarginBlocks
-				1_024_000.0,  // areaMarginLimitBlocks
+				320_000.0,    // areaMarginLimitBlocks
 				-35.0,        // baseLevelY
 				6_000.0,      // channelSpacingTargetBlocks
-				8,            // channelCatchmentCells
+				128,          // channelCatchmentCells
 				0.0002,       // channelFlow
 				0.5,          // slopeAreaExponent
 				0.0005,       // channelGradientScale
@@ -112,9 +131,8 @@ public record DrainageSettings(
 				0.15,         // detailFloorFraction
 				1.0,          // evaporationFactor
 				0.02,         // lakeEvaporationFactor
-				75.0,         // closedBasinMinDepthBlocks
 				2_000.0,      // bucketSizeBlocks
-				256,          // areaCacheLimit
+				100,          // areaCacheLimit
 				LakeSettings.defaults());
 	}
 }

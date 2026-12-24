@@ -17,15 +17,11 @@ final class RiverShaper {
 
 	private final long seed;
 	private final HeightField uplift;
-	private final LakeMap lakes;
-	private final RiverLevels levels;
 	private final FractalNoise2D ragged;
 
-	RiverShaper(final long seed, final HeightField uplift, final LakeMap lakes) {
+	RiverShaper(final long seed, final HeightField uplift) {
 		this.seed = seed;
 		this.uplift = uplift;
-		this.lakes = lakes;
-		this.levels = new RiverLevels(seed, uplift, lakes);
 		this.ragged = FractalNoise2D.standard(seed ^ SALT_RAGGED, 2, RAGGED_WAVELENGTH);
 	}
 
@@ -34,10 +30,14 @@ final class RiverShaper {
 		return ragged;
 	}
 
-	/** Shapes a whole tree. */
-	void shape(final RiverTree tree) {
+	/**
+	 * Shapes a whole tree.
+	 *
+	 * @param lakes those of the lattice it was found on
+	 */
+	void shape(final RiverTree tree, final LakeLevels lakes) {
 		NearGround ground = new NearGround(uplift);
-		levels.fill(layAndBend(tree, new RiverPaths(seed, ground, lakes), ground));
+		new RiverLevels(seed, uplift, lakes).fill(layAndBend(tree, new RiverPaths(seed, ground, lakes), ground));
 	}
 
 	/**
