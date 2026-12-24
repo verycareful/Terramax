@@ -52,10 +52,15 @@ package com.fury.terramax.core.fluvial;
  * @param floodplainWidthFactor      how far a floodplain reaches toward the divide, per unit discharge
  * @param hillslopeExponent          skew on the channel-to-divide profile; 1.0 is pure smoothstep
  * @param detailFloorFraction        detail amplitude at a channel, as a share of its amplitude at a divide
- * @param evaporationFactor          scales the vapour deficit that decides whether a lake spills
+ * @param evaporationFactor          share of the vapour deficit that dries the land before rain can run off it. Sets
+ *                                   how much water rivers carry
+ * @param lakeEvaporationFactor      share of the vapour deficit a lake loses from its surface. The deficit is an amount
+ *                                   of vapour and rain a rate, and this makes the two comparable: at 1 hardly any land
+ *                                   has more rain than loss, and hardly any hollow holds water
  * @param closedBasinMinDepthBlocks  sill depth below which a depression is incised through, not closed
  * @param bucketSizeBlocks           spatial index cell for the nearest-channel search
  * @param areaCacheLimit             solved areas held; sized for wide renders, not for play
+ * @param lakes                      how lakes are found and how long they last
  */
 public record DrainageSettings(
 		double latticeBlocks,
@@ -72,9 +77,11 @@ public record DrainageSettings(
 		double hillslopeExponent,
 		double detailFloorFraction,
 		double evaporationFactor,
+		double lakeEvaporationFactor,
 		double closedBasinMinDepthBlocks,
 		double bucketSizeBlocks,
-		int areaCacheLimit) {
+		int areaCacheLimit,
+		LakeSettings lakes) {
 
 	public DrainageSettings {
 		if (latticeBlocks <= 0.0) {
@@ -104,8 +111,10 @@ public record DrainageSettings(
 				1.0,          // hillslopeExponent
 				0.15,         // detailFloorFraction
 				1.0,          // evaporationFactor
+				0.02,         // lakeEvaporationFactor
 				75.0,         // closedBasinMinDepthBlocks
 				2_000.0,      // bucketSizeBlocks
-				256);         // areaCacheLimit
+				256,          // areaCacheLimit
+				LakeSettings.defaults());
 	}
 }

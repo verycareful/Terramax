@@ -90,12 +90,12 @@ public final class TerrainHeight implements HeightField {
 		double surface = heightAt(worldX, worldZ);
 
 		return new TerrainColumn(
-				surface, waterLevel(surface, drain, river), drain, river, built, margins);
+				surface, waterLevel(surface, drainage.lakeSurfaceAt(worldX, worldZ), river), drain, river, built, margins);
 	}
 
 	/** A river on its bed, a lake where the drainage left one, the sea where the ground is below it. */
 	private double waterLevel(
-			final double surface, final DrainageSample drain, final RiverSample river) {
+			final double surface, final double lake, final RiverSample river) {
 		if (river.onWater()) {
 			double level = river.levelOver(surface);
 
@@ -104,9 +104,8 @@ public final class TerrainHeight implements HeightField {
 			}
 		}
 
-		// A lake lower than the sea is part of the sea.
-		if (drain.underLake(surface) && drain.lakeSurface() > uplift.seaLevel()) {
-			return drain.lakeSurface();
+		if (lake > surface) {
+			return lake;
 		}
 
 		return surface < uplift.seaLevel() ? uplift.seaLevel() : TerrainColumn.NO_WATER;

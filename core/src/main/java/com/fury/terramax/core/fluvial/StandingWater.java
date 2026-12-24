@@ -14,15 +14,6 @@ import java.util.Arrays;
  * is unusually high.
  */
 final class StandingWater {
-	/**
-	 * Bisection steps when solving a lake level.
-	 *
-	 * <p>Twenty-four halvings resolve a 1,000-block depression to well under a block,
-	 * which is finer than the terrain can express, so the answer is exact for every
-	 * purpose the world has.
-	 */
-	private static final int BISECTION_STEPS = 24;
-
 	/** Water this shallow is not a lake. Below it a closed basin reads as a dry floor. */
 	private static final double PLAYA_DEPTH_BLOCKS = 1.0;
 
@@ -83,53 +74,13 @@ final class StandingWater {
 		return sink[i];
 	}
 
-	/**
-	 * Finds each hollow.
-	 *
-	 * <p>Depressions come out of the flood already grouped: priority-flood raises every
-	 * cell to the level of the lowest rim it sits behind, so one connected run of cells
-	 * sharing a filled elevation is one depression, and that elevation is its spill
-	 * point. Nothing has to be searched for.
-	 */
 	private void resolve() {
-		int size = flow.size();
-		int[] stack = new int[size];
-		int[] group = new int[size];
-
-		for (int start = 0; start < size; start++) {
-			if (depression[start] >= 0 || !flow.submerged(start)) {
-				continue;
+		for (int[] hollow : Hollows.of(flow)) {
+			for (int i : hollow) {
+				depression[i] = hollow[0];
 			}
 
-			double spill = flow.filled(start);
-			int count = 0;
-			int top = 0;
-			stack[top++] = start;
-			depression[start] = start;
-
-			while (top > 0) {
-				int i = stack[--top];
-				group[count++] = i;
-
-				int ix = flow.cellX(i);
-				int iz = flow.cellZ(i);
-
-				for (int nz = Math.max(0, iz - 1); nz <= Math.min(flow.depth() - 1, iz + 1); nz++) {
-					for (int nx = Math.max(0, ix - 1); nx <= Math.min(flow.width() - 1, ix + 1); nx++) {
-						int j = flow.index(nx, nz);
-
-						if (depression[j] < 0 && flow.submerged(j) && flow.filled(j) == spill) {
-							depression[j] = start;
-							stack[top++] = j;
-						}
-					}
-				}
-			}
-
-			// In the order of the lattice, so that sums over a hollow come out the same in
-			// every lattice that holds it.
-			Arrays.sort(group, 0, count);
-			solve(group, count, spill);
+			solve(hollow, hollow.length, flow.filled(hollow[0]));
 		}
 	}
 
@@ -137,9 +88,7 @@ final class StandingWater {
 	 * Where one depression's water surface settles, by balancing inflow against
 	 * evaporation from the surface that inflow would create.
 	 *
-	 * <p>Area grows with level, so loss grows with level while inflow does not. There is
-	 * therefore exactly one crossing and bisection finds it. Three outcomes fall out of
-	 * where that crossing lies: at or above the rim the lake overflows and the basin is
+	 * <p>Three outcomes fall out of where the two are equal: at or above the rim the lake overflows and the basin is
 	 * exorheic, between rim and floor it is a terminal lake, and at or below the floor
 	 * there is not enough water to stand at all and what is left is a dry playa, which
 	 * is where salt collects.
@@ -177,7 +126,7 @@ final class StandingWater {
 			return;
 		}
 
-		double potential = settings.evaporationFactor() * (drynessSum / count);
+		double potential = settings.lakeEvaporationFactor() * (drynessSum / count);
 		double lossPerCell = potential - rainSum / count;
 
 		// Where rain outweighs evaporation the loss is negative, and the lake fills to its
@@ -187,20 +136,7 @@ final class StandingWater {
 			return;
 		}
 
-		double low = surfaces[0];
-		double high = spill;
-
-		for (int step = 0; step < BISECTION_STEPS; step++) {
-			double mid = (low + high) * 0.5;
-
-			if (lossPerCell * countBelow(surfaces, mid) < inflow) {
-				low = mid;
-			} else {
-				high = mid;
-			}
-		}
-
-		double settled = (low + high) * 0.5;
+		double settled = Hollows.balance(surfaces, lossPerCell, inflow, spill);
 
 		if (settled <= surfaces[0] + PLAYA_DEPTH_BLOCKS) {
 			dryOut(group, count, surfaces[0]);
@@ -209,24 +145,6 @@ final class StandingWater {
 		}
 
 		close(group, count);
-	}
-
-	/** How many of the cells have their ground below a candidate water level. */
-	private static int countBelow(final double[] sortedSurfaces, final double level) {
-		int low = 0;
-		int high = sortedSurfaces.length;
-
-		while (low < high) {
-			int mid = (low + high) >>> 1;
-
-			if (sortedSurfaces[mid] < level) {
-				low = mid + 1;
-			} else {
-				high = mid;
-			}
-		}
-
-		return low;
 	}
 
 	/** Lakes stand at whole blocks, as rivers do, so that the two meet without a step. */

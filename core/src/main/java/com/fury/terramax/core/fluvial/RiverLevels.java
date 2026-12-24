@@ -3,6 +3,9 @@ package com.fury.terramax.core.fluvial;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.GradientNoise2D;
 import com.fury.terramax.core.util.Hashing;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,11 +61,13 @@ final class RiverLevels {
 
 	private final long seed;
 	private final HeightField ground;
+	private final LakeMap lakes;
 	private final GradientNoise2D uneven;
 
-	RiverLevels(final long seed, final HeightField ground) {
+	RiverLevels(final long seed, final HeightField ground, final LakeMap lakes) {
 		this.seed = seed;
 		this.ground = ground;
+		this.lakes = lakes;
 		this.uneven = new GradientNoise2D(seed ^ SALT_WIDTH);
 	}
 
@@ -71,7 +76,17 @@ final class RiverLevels {
 	 *
 	 * @param stems its rivers, each after the one it runs into
 	 */
-	void fill(final RiverTree tree, final List<RiverStem> stems) {
+	void fill(final List<RiverStem> stems) {
+		Map<RiverStem, BitSet> joints = new HashMap<>();
+
+		for (RiverStem stem : stems) {
+			joints.put(stem, new BitSet());
+
+			if (stem.into != null) {
+				joints.get(stem.into).set(stem.joinAt);
+			}
+		}
+
 		// What each river may stand at, before pools.
 		Map<RiverStem, double[]> limits = new ConcurrentHashMap<>();
 		Map<RiverStem, double[]> grounds = new ConcurrentHashMap<>();
@@ -79,7 +94,7 @@ final class RiverLevels {
 			stem.half = halfWidths(stem);
 			grounds.put(stem, IntStream.range(0, stem.points())
 					.mapToDouble(i -> lowestAcross(stem, i)).toArray());
-			limits.put(stem, limits(tree, stem, grounds.get(stem)));
+			limits.put(stem, limits(stem, grounds.get(stem), joints.get(stem)));
 		});
 
 		for (RiverStem stem : stems.reversed()) {
@@ -143,20 +158,55 @@ final class RiverLevels {
 		}
 	}
 
-	private static double[] limits(
-			final RiverTree tree, final RiverStem stem, final double[] lowest) {
+	/** @param joints the points other rivers run into */
+	private double[] limits(final RiverStem stem, final double[] lowest, final BitSet joints) {
 		int count = stem.points();
 		double[] limit = new double[count];
+		double[] lake = new double[count];
 		stem.inLake = new boolean[count];
 
 		for (int i = 0; i < count; i++) {
-			double lake = tree.lakeAt(stem.x[i], stem.z[i]);
-			stem.inLake[i] = lake != DrainageSample.NO_LAKE;
-			limit[i] = stem.inLake[i] ? lake
-					: Math.min(lowest[i] - FREEBOARD, stem.bed[i]);
+			double level = lakes.levelAt(stem.x[i], stem.z[i]);
+			lake[i] = level > lowest[i] ? level : DrainageSample.NO_LAKE;
+		}
+
+		for (int i = 0; i < count; i++) {
+			if (lake[i] == DrainageSample.NO_LAKE) {
+				limit[i] = Math.min(lowest[i] - FREEBOARD, stem.bed[i]);
+				continue;
+			}
+
+			int last = lastIn(lake, i, joints);
+			Arrays.fill(stem.inLake, i, last + 1, true);
+			Arrays.fill(limit, i, last + 1, lake[i]);
+			i = last;
 		}
 
 		return limit;
+	}
+
+	/**
+	 * The point at which a river leaves the lake it enters at another for good. Where a river
+	 * joins it on a neck of land between, that is the last shore before.
+	 */
+	private static int lastIn(final double[] lake, final int enters, final BitSet joints) {
+		int shore = enters;
+
+		while (shore + 1 < lake.length && lake[shore + 1] == lake[enters]) {
+			shore++;
+		}
+
+		int last = shore;
+
+		for (int i = shore + 1; i < lake.length; i++) {
+			if (lake[i] == lake[enters]) {
+				last = i;
+			} else if (joints.get(i)) {
+				return last;
+			}
+		}
+
+		return last;
 	}
 
 	private double[] halfWidths(final RiverStem stem) {

@@ -6,10 +6,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.IntToDoubleFunction;
 
 /** Gathers the rivers of a routed lattice into trees. */
@@ -80,25 +79,17 @@ final class RiverTrees {
 
 	/** The trees with a river in a square, whole. */
 	List<RiverTree> near(final LatticeSquare square) {
-		Map<Integer, Map<Long, Double>> lakes = new TreeMap<>();
+		Set<Integer> ends = new TreeSet<>();
 
 		for (int c = 0; c < square.side() * square.side(); c++) {
 			int i = square.inLattice(flow, c);
 
 			if (isRiver(i)) {
-				lakes.computeIfAbsent(root[i], r -> new HashMap<>());
+				ends.add(root[i]);
 			}
 		}
 
-		for (int i = 0; i < flow.size(); i++) {
-			if (water.level(i) != DrainageSample.NO_LAKE && lakes.containsKey(root[i])) {
-				lakes.get(root[i]).put(flow.worldCell(i), water.level(i));
-			}
-		}
-
-		return lakes.entrySet().stream()
-				.map(tree -> new RiverTree(stems(tree.getKey()), tree.getValue(), flow.spacing()))
-				.toList();
+		return ends.stream().map(end -> new RiverTree(stems(end))).toList();
 	}
 
 	/** A river yet to be followed: the cell it ends in, the one before, and what it runs into. */
@@ -162,11 +153,6 @@ final class RiverTrees {
 		return found;
 	}
 
-	private boolean endsDry(final int mouth) {
-		return flow.surface(mouth) > settings.baseLevelY()
-				&& water.level(mouth) == DrainageSample.NO_LAKE;
-	}
-
 	private RiverStem stem(final List<Integer> cells, final RiverStem into) {
 		int count = cells.size();
 		double[] x = new double[count];
@@ -187,6 +173,6 @@ final class RiverTrees {
 
 		return new RiverStem(flow.worldCell(cells.getFirst()), x, z, bed, q,
 				new RiverRoom(flow, root, cells).alongPath(x, z),
-				into == null && endsDry(cells.getLast()), into);
+				into == null && flow.surface(cells.getLast()) > settings.baseLevelY(), into);
 	}
 }

@@ -37,6 +37,9 @@ final class Rivers {
 	/** Widths below a fall in which the river's round ends could still reach above it. */
 	private static final double BRINK_WIDTHS = 1.0;
 
+	/** Blocks that a river still has a bed in a lake, so that it opens into the water. */
+	private static final double MOUTH = 64.0;
+
 	/** Blocks above a fall in which the river's banks could reach past it, besides a width. */
 	private static final double LIP_BLOCKS = 32.0;
 
@@ -156,6 +159,7 @@ final class Rivers {
 		double[] fall = falls(stem, along);
 		double[] turn = turns(stem, along);
 		Brink[] lips = lips(stem, along);
+		double[] offshore = offshore(stem, along);
 		Brink brink = null;
 		double fellAt = 0.0;
 
@@ -163,11 +167,16 @@ final class Rivers {
 			// The water falls at the start of a piece, but not before it has left a lake.
 			double level = levelOf(stem, i);
 
-			if (i > 0 && level < pieces.getLast().level) {
+			if (i > 0 && level < levelOf(stem, i - 1)) {
 				brink = brink(stem, i);
 				fellAt = along[i];
 			} else if (brink != null && along[i] - fellAt > BRINK_WIDTHS * 2.0 * stem.half[i]) {
 				brink = null;
+			}
+
+			// Further out in a lake there is only the lake.
+			if (Math.min(offshore[i], offshore[i + 1]) >= MOUTH) {
+				continue;
 			}
 
 			pieces.add(new Piece(stem.x[i], stem.z[i], stem.x[i + 1], stem.z[i + 1],
@@ -179,6 +188,32 @@ final class Rivers {
 		}
 
 		return pieces;
+	}
+
+	/** Blocks along the river from each point to where it enters or leaves the lake it lies in, 0 on land. */
+	private static double[] offshore(final RiverStem stem, final double[] along) {
+		double[] offshore = new double[along.length];
+		double shore = Double.NEGATIVE_INFINITY;
+
+		for (int i = 0; i < along.length; i++) {
+			if (!stem.inLake[i]) {
+				shore = along[i];
+			}
+
+			offshore[i] = along[i] - shore;
+		}
+
+		shore = Double.POSITIVE_INFINITY;
+
+		for (int i = along.length - 1; i >= 0; i--) {
+			if (!stem.inLake[i]) {
+				shore = along[i];
+			}
+
+			offshore[i] = Math.min(offshore[i], shore - along[i]);
+		}
+
+		return offshore;
 	}
 
 	/** Water level of the piece from one point to the next. */

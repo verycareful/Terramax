@@ -10,12 +10,11 @@ import java.util.Arrays;
 /**
  * The lakes around a window, and the ground that holds them.
  *
- * <p>Drainage finds lakes on a lattice of a thousand blocks and gives each a reach, inside
- * which any ground under its level is water. Real ground dips between those nodes, so at the
- * end of the reach it can lie far under the level, and the water would stand there as a wall.
- * The ground is therefore raised to a rim along the whole edge of the reach, with a bank
- * falling away on both sides. How far the rim reaches into the lake varies from place to place,
- * or its shore would run as straight as the lattice does.
+ * <p>Drainage finds lakes on a lattice and gives each a reach a little past its shore, inside
+ * which any ground under its level is water. Real ground dips between the nodes, so at the
+ * end of the reach it can lie under the level, and the water would stand there as a wall. In
+ * such a gap the ground is raised to a rim, with a bank falling away on both sides. How wide the
+ * rim is varies from place to place, or it would run as straight as the lattice does.
  */
 final class LakeGrid {
 	/** Blocks the rim stands above the water. Reading the grid back rounds a crest off. */
@@ -25,7 +24,7 @@ final class LakeGrid {
 	private static final double BANK_FALL = 0.5;
 
 	/** Furthest the flat top of the rim reaches from the edge. */
-	private static final double RIM_WIDTH = 350.0;
+	private static final double RIM_WIDTH = 48.0;
 
 	/** Stands for no lower limit at all. */
 	private static final double NO_LIMIT = -1e4;
@@ -64,8 +63,12 @@ final class LakeGrid {
 		Arrays.fill(rim, NO_LIMIT);
 
 		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
-			if (level[c] != level[from]) {
-				rim[c] = Math.max(rim[c], Math.max(level[c], level[from]) + RIM);
+			double needed = Math.max(level[c], level[from]) + RIM;
+
+			if (level[c] != level[from] && needed > rim[c] && needed > uplift.heightAt(
+					levels.originX() + c % size * levels.cell(),
+					levels.originZ() + c / size * levels.cell())) {
+				rim[c] = needed;
 			}
 		});
 		System.arraycopy(rim, 0, bank, 0, bank.length);
@@ -76,16 +79,30 @@ final class LakeGrid {
 			}
 		});
 
+		double[] raised = new double[level.length];
+		double[] ground = new double[level.length];
 		double[] low = new double[level.length];
 
 		for (int c = 0; c < low.length; c++) {
 			double x = levels.originX() + c % size * levels.cell();
 			double z = levels.originZ() + c / size * levels.cell();
 			double width = RIM_WIDTH * Math.clamp(0.5 + wander.sample(x, z), 0.0, 1.0);
-			double raised = Math.max(NO_LIMIT, Math.min(rim[c], bank[c] + BANK_FALL * width));
+			raised[c] = Math.max(NO_LIMIT, Math.min(rim[c], bank[c] + BANK_FALL * width));
+			ground[c] = uplift.heightAt(x, z);
+			low[c] = level[c] == DrainageSample.NO_LAKE ? NO_LIMIT
+					: Math.min(level[c] + RIM, ground[c]);
+		}
 
-			low[c] = level[c] == DrainageSample.NO_LAKE ? raised
-					: Math.max(raised, Math.min(level[c] + RIM, uplift.heightAt(x, z)));
+		// Around a lake the limit falls away as a bank does. Dropped at once, it would be smoothed
+		// into the shore and leave a chasm there.
+		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
+			if (level[c] == DrainageSample.NO_LAKE) {
+				low[c] = Math.max(low[c], low[from] - BANK_FALL * blocks);
+			}
+		});
+
+		for (int c = 0; c < low.length; c++) {
+			low[c] = Math.max(raised[c], Math.min(low[c], ground[c]));
 		}
 
 		return new LakeGrid(levels,
@@ -97,9 +114,13 @@ final class LakeGrid {
 		return lowest == null ? NO_LIMIT : lowest.smoothAt(x, z);
 	}
 
-	/** True where this point is under a lake, whose bed neither rises nor wears. */
-	boolean covers(final double x, final double z) {
-		return lowest != null && lowest.smoothAt(x, z) < levels.nearest(x, z);
+	/**
+	 * True where this point is under a lake, whose bed neither rises nor wears. A lake's level is
+	 * known a little past its shore as well, where the land stands over it.
+	 */
+	boolean covers(final double x, final double z, final double uplift) {
+		return lowest != null && uplift < levels.nearest(x, z)
+				&& lowest.smoothAt(x, z) < levels.nearest(x, z);
 	}
 
 	void writeTo(final DataOutputStream out) throws IOException {

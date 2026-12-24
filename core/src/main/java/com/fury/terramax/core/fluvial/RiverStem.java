@@ -27,8 +27,8 @@ final class RiverStem {
 	/** How far the river may stray from the line between the cells, at even steps along it. */
 	final double[] cellRoom;
 
-	/** Whether it runs out in a closed basin without reaching a lake. */
-	final boolean endsDry;
+	/** Whether it runs out in a closed basin rather than in the sea or a larger river. */
+	final boolean endsInland;
 
 	/** The river this one runs into, or null. */
 	RiverStem into;
@@ -53,20 +53,23 @@ final class RiverStem {
 	/** Water level at each point, in whole blocks. */
 	double[] level;
 
-	/** Whether the point lies in a lake its river runs through. */
+	/**
+	 * Whether the point lies in a lake its river runs through. From where a river first meets a
+	 * lake to where it last leaves it there is only the lake, so no bend leads out and back in.
+	 */
 	boolean[] inLake;
 
 	RiverStem(
 			final long spring, final double[] cellX, final double[] cellZ,
 			final double[] cellBed, final double[] cellFlow, final double[] cellRoom,
-			final boolean endsDry, final RiverStem into) {
+			final boolean endsInland, final RiverStem into) {
 		this.spring = spring;
 		this.cellX = cellX;
 		this.cellZ = cellZ;
 		this.cellBed = cellBed;
 		this.cellFlow = cellFlow;
 		this.cellRoom = cellRoom;
-		this.endsDry = endsDry;
+		this.endsInland = endsInland;
 		this.into = into;
 	}
 

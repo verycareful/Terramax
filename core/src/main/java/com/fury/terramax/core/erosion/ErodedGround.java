@@ -97,7 +97,7 @@ public final class ErodedGround implements HeightField {
 		RiversBeside rivers = drainage.riversBeside(worldX, worldZ);
 
 		if (rivers == RiversBeside.NONE) {
-			return height;
+			return holdingLake(worldX, worldZ, height);
 		}
 
 		double lowered = rivers.withDrownedValleys(worldX, worldZ, height);
@@ -113,12 +113,25 @@ public final class ErodedGround implements HeightField {
 			return Math.min(lowered, river.bed());
 		}
 
+		// The banks of a river that meets a lake at its level would shut it off from the water.
+		if (lowered < river.level() && river.level() == drainage.lakeSurfaceAt(worldX, worldZ)) {
+			return lowered;
+		}
+
 		// Where a river has just left a lake it runs lower, still within the lake's reach.
 		double lake = river.edge() < LAKE_BANK && river.level() > WindowSolver.SHORE
 				? highestLakeBeside(worldX, worldZ) : DrainageSample.NO_LAKE;
 
 		return Math.max(lowered, Math.max(river.bank(),
-				lake > river.level() ? lake : RiverSample.NO_BANK));
+				lake > river.level() ? lake : holdingLake(worldX, worldZ, RiverSample.NO_BANK)));
+	}
+
+	/** Lifts the ground right past the end of a lake's reach to the water, or it would stand there as a wall. */
+	private double holdingLake(final double worldX, final double worldZ, final double height) {
+		double lake = highestLakeBeside(worldX, worldZ);
+
+		return lake > height && drainage.lakeSurfaceAt(worldX, worldZ) == DrainageSample.NO_LAKE
+				? lake : height;
 	}
 
 	private double highestLakeBeside(final double worldX, final double worldZ) {

@@ -1,12 +1,9 @@
 package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.climate.MoistureField;
+import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.terrain.HeightField;
-import java.util.Map;
-import java.util.Queue;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import com.fury.terramax.core.util.SharedResults;
 
 /**
  * The whole drainage subsystem behind one lookup.
@@ -22,39 +19,21 @@ public final class DrainageMap {
 	private final RiverShaper shaper;
 	private final DrainageSettings settings;
 
-	/**
-	 * Solved areas, guarded so only one thread solves any given one.
-	 *
-	 * <p>A solve takes a good part of a second, so duplicating it is the expensive mistake.
-	 * A future per key serialises only the threads racing for the same area and leaves every
-	 * other one free, which {@code computeIfAbsent} would not: that holds a bin lock, so an
-	 * unrelated area hashing to the same bin would block behind it.
-	 */
-	private final Map<Place, CompletableFuture<RiverArea>> areas = new ConcurrentHashMap<>();
-
-	/**
-	 * Insertion order, so the cache can be bounded without a lock.
-	 *
-	 * <p>First-in-first-out rather than least-recently-used, which would put a write on the
-	 * hottest path in the generator. The bound exists to stop a world-spanning render
-	 * holding every area it ever touched, not to optimise a hit rate.
-	 */
-	private final Queue<Place> order = new ConcurrentLinkedQueue<>();
+	private final LakeMap lakes;
+	private final SharedResults<RiverArea> areas;
 
 	/** Reused per thread. The query runs for every column and must not allocate. */
 	private final ThreadLocal<NearestChannel> scratch =
 			ThreadLocal.withInitial(NearestChannel::new);
 
-	/** An area, counted in areas from the world's origin. */
-	private record Place(long x, long z) {
-	}
-
 	public DrainageMap(
 			final long seed, final HeightField uplift, final MoistureField moisture,
-			final DrainageSettings settings) {
+			final TemperatureField temperature, final DrainageSettings settings) {
 		this.uplift = uplift;
 		this.land = new LandNodes(uplift, moisture, settings.latticeBlocks());
-		this.shaper = new RiverShaper(seed, uplift);
+		this.lakes = new LakeMap(uplift, moisture, temperature, this::areaAt, settings);
+		this.shaper = new RiverShaper(seed, uplift, lakes);
+		this.areas = new SharedResults<>(settings.areaCacheLimit());
 		this.settings = settings;
 	}
 
@@ -74,49 +53,10 @@ public final class DrainageMap {
 
 	/** The area covering this point, solved once and shared. */
 	public RiverArea areaAt(final double worldX, final double worldZ) {
-		Place place = new Place(
-				(long) Math.floor(worldX / settings.areaBlocks()),
-				(long) Math.floor(worldZ / settings.areaBlocks()));
-		CompletableFuture<RiverArea> pending = areas.get(place);
+		long x = (long) Math.floor(worldX / settings.areaBlocks());
+		long z = (long) Math.floor(worldZ / settings.areaBlocks());
 
-		if (pending != null) {
-			return pending.join();
-		}
-
-		CompletableFuture<RiverArea> mine = new CompletableFuture<>();
-		CompletableFuture<RiverArea> existing = areas.putIfAbsent(place, mine);
-
-		if (existing != null) {
-			return existing.join();
-		}
-
-		try {
-			RiverArea solved = RiverArea.solve(place.x, place.z, land, settings);
-			mine.complete(solved);
-			order.add(place);
-			evictOldest();
-
-			return solved;
-		} catch (RuntimeException | Error failure) {
-			// Never leave an uncompleted future in the map, or every later reader of
-			// this area blocks on it forever and world generation stops.
-			areas.remove(place, mine);
-			mine.completeExceptionally(failure);
-
-			throw failure;
-		}
-	}
-
-	private void evictOldest() {
-		while (areas.size() > settings.areaCacheLimit()) {
-			Place oldest = order.poll();
-
-			if (oldest == null) {
-				return;
-			}
-
-			areas.remove(oldest);
-		}
+		return areas.at(x, z, () -> RiverArea.solve(x, z, land, settings));
 	}
 
 	/** Everything the terrain needs to know about drainage at one column. */
@@ -155,9 +95,28 @@ public final class DrainageMap {
 		return areaAt(worldX, worldZ).riversBeside(worldX, worldZ, shaper);
 	}
 
-	/** Water level of a lake this point can lie in, or {@link DrainageSample#NO_LAKE}. */
+	/**
+	 * Works out the lakes of a square, one map after another. Each takes all threads, and many
+	 * threads that run into the same one unprepared would mostly wait for each other.
+	 */
+	public void prepareLakes(final double centreX, final double centreZ, final double half) {
+		double square = settings.lakes().squareBlocks();
+
+		for (double z = centreZ - half; z < centreZ + half + square; z += square) {
+			for (double x = centreX - half; x < centreX + half + square; x += square) {
+				lakeSurfaceAt(Math.min(x, centreX + half), Math.min(z, centreZ + half));
+			}
+		}
+	}
+
+	/**
+	 * Water level of a lake this point can lie in, or {@link DrainageSample#NO_LAKE}.
+	 *
+	 * <p>Unlike {@link #sample}, which knows lakes on the lattice of rivers for views too wide to
+	 * show more, these are the lakes as they lie in the finished ground.
+	 */
 	public double lakeSurfaceAt(final double worldX, final double worldZ) {
-		return areaAt(worldX, worldZ).lakeSurfaceAt(worldX, worldZ);
+		return lakes.levelAt(worldX, worldZ);
 	}
 
 	/**

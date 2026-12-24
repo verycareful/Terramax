@@ -12,7 +12,8 @@ package com.fury.terramax.core.fluvial;
  * @param discharge        accumulated runoff, relative, driving floodplain width
  * @param order            Strahler order of the nearest channel
  * @param hillslope        0 on a channel, 1 on the divide
- * @param lakeSurface      standing water level here, or {@link #NO_LAKE}
+ * @param lakeSurface      standing water level here on the lattice of rivers, or {@link #NO_LAKE}. For wide views:
+ *                         {@link DrainageMap#lakeSurfaceAt} knows the lakes of the finished ground
  * @param endorheic        whether this basin fails to reach the sea
  */
 public record DrainageSample(
@@ -40,9 +41,5 @@ public record DrainageSample(
 
 	public boolean hasChannel() {
 		return distance < Double.MAX_VALUE;
-	}
-
-	public boolean underLake(final double groundHeight) {
-		return lakeSurface > groundHeight;
 	}
 }

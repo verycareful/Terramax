@@ -57,11 +57,13 @@ final class RiverPaths {
 	private final FractalNoise2D east;
 	private final FractalNoise2D south;
 	private final NearGround ground;
+	private final LakeMap lakes;
 
-	RiverPaths(final long seed, final NearGround ground) {
+	RiverPaths(final long seed, final NearGround ground, final LakeMap lakes) {
 		this.east = FractalNoise2D.standard(seed ^ SALT_EAST, 2, WANDER_WAVELENGTH);
 		this.south = FractalNoise2D.standard(seed ^ SALT_SOUTH, 2, WANDER_WAVELENGTH);
 		this.ground = ground;
+		this.lakes = lakes;
 	}
 
 	/** Lays the path of a river. The one it runs into must be finished. */
@@ -110,7 +112,8 @@ final class RiverPaths {
 			room[i] -= Math.hypot(stem.x[i] - lineX[i], stem.z[i] - lineZ[i]);
 		}
 
-		if (stem.endsDry) {
+		if (stem.endsInland && lakes.levelAt(stem.x[count - 1], stem.z[count - 1])
+				== DrainageSample.NO_LAKE) {
 			stem.seepAway();
 		}
 

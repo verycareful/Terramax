@@ -56,6 +56,9 @@ public final class RiverArea {
 	/** The finished rivers of each tree, once somebody needs them. Wide views never do. */
 	private final AtomicReferenceArray<CompletableFuture<Rivers>> rivers;
 
+	/** Water passing through each cell, once closed basins keep theirs. */
+	private final double[] passing;
+
 	private final double[] lakeLevel;
 	private final boolean[] terminalLake;
 	private final boolean[] playa;
@@ -91,7 +94,7 @@ public final class RiverArea {
 
 		for (int i = 0; i < flow.size(); i++) {
 			gain[i] = runoff(rain[i], settings.evaporationFactor() * dryness[i]);
-			retention[i] = Math.exp(-spacing * dryness[i] / CHANNEL_LOSS_LENGTH_BLOCKS);
+			retention[i] = retention(dryness[i], spacing);
 		}
 
 		// Whether a lake spills depends on the water reaching it, and the water below it on
@@ -120,6 +123,7 @@ public final class RiverArea {
 		int cells = side * side;
 		int[] mouths = flow.mouths();
 		boolean[] closed = water.endorheic();
+		this.passing = new double[cells];
 		this.lakeLevel = new double[cells];
 		this.terminalLake = new boolean[cells];
 		this.playa = new boolean[cells];
@@ -128,6 +132,7 @@ public final class RiverArea {
 
 		for (int c = 0; c < cells; c++) {
 			int i = kept.inLattice(flow, c);
+			passing[c] = flow.accumulated(i);
 			lakeLevel[c] = water.level(i);
 			terminalLake[c] = water.isTerminal(i);
 			playa[c] = water.isPlaya(i);
@@ -185,12 +190,17 @@ public final class RiverArea {
 	 *
 	 * @param potential what would evaporate from open water
 	 */
-	private static double runoff(final double rain, final double potential) {
+	static double runoff(final double rain, final double potential) {
 		double evaporated = potential <= 0.0
 				? 0.0
 				: rain / Math.sqrt(1.0 + (rain / potential) * (rain / potential));
 
 		return Math.max(0.0, rain - evaporated);
+	}
+
+	/** Share of a river's water that is left after a stretch through dry air. */
+	static double retention(final double dryness, final double blocks) {
+		return Math.exp(-blocks * dryness / CHANNEL_LOSS_LENGTH_BLOCKS);
 	}
 
 	/**
@@ -433,6 +443,14 @@ public final class RiverArea {
 		return Math.max(
 				Math.max(lakeLevel[c], lakeLevel[c + 1]),
 				Math.max(lakeLevel[c + side], lakeLevel[c + side + 1]));
+	}
+
+	/** Water passing through the cell of a point, or 0 for a point too far outside this area. */
+	double flowAt(final double worldX, final double worldZ) {
+		int x = (int) Math.floor((worldX - originX) / spacing);
+		int z = (int) Math.floor((worldZ - originZ) / spacing);
+
+		return x < 0 || z < 0 || x >= side || z >= side ? 0.0 : passing[z * side + x];
 	}
 
 	/** True where this point sits on a dried-out closed basin floor. */
