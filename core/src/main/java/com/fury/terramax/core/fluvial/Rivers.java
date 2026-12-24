@@ -25,8 +25,13 @@ final class Rivers {
 	/** Deepest that a drowned river lies under the sea, in depths. */
 	private static final double DROWNED_DEPTHS = 3.0;
 
-	/** Blocks up and down the river that its fall and its bend are measured over. */
+	/** Blocks up and down the river in which a step still makes the water fast, less the further it is. */
 	private static final double FALL_BLOCKS = 100.0;
+
+	/** Most that one step counts for. Under a tall fall the water is no faster further on than under a low one. */
+	private static final double MOST_STEP = 2.0;
+
+	/** Widths up and down the river that its bend is measured over. */
 	private static final double BEND_WIDTHS = 1.5;
 
 	/** Widths below a fall in which the river's round ends could still reach above it. */
@@ -45,13 +50,14 @@ final class Rivers {
 	 * @param drowned height of the bed where the sea has flooded it, or 0 where it has not
 	 * @param inLake  whether it lies in a lake, which has a shore of its own
 	 * @param brink   the fall this piece lies right under, or null
-	 * @param turn    how sharply the river bends here, from 0 to 1, positive if its inside lies
+	 * @param fall0   blocks its water falls per block at the upstream end
+	 * @param turn0   how sharply the river bends there, from 0 to 1, positive if its inside lies
 	 *                where positive offsets do
 	 */
 	record Piece(
 			double x0, double z0, double x1, double z1, double half0, double half1,
 			double depth0, double depth1, double level, double drowned0, double drowned1,
-			boolean inLake, double fall, double turn, Brink brink) {
+			boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink) {
 		boolean isDrowned() {
 			return drowned0 < 0.0 || drowned1 < 0.0;
 		}
@@ -140,20 +146,12 @@ final class Rivers {
 	static List<Piece> pieces(final RiverStem stem) {
 		List<Piece> pieces = new ArrayList<>(stem.points() - 1);
 		double[] along = RiverStem.lengths(stem.x, stem.z);
-		int above = 0;
-		int below = 0;
+		double[] fall = falls(stem, along);
+		double[] turn = turns(stem, along);
 		Brink brink = null;
 		double fellAt = 0.0;
 
 		for (int i = 0; i < stem.points() - 1; i++) {
-			while (along[i] - along[above] > FALL_BLOCKS) {
-				above++;
-			}
-
-			while (below < stem.points() - 1 && along[below] - along[i] < FALL_BLOCKS) {
-				below++;
-			}
-
 			// The water falls at the start of a piece, but not before it has left a lake.
 			double level = stem.inLake[i] ? stem.level[i] : stem.level[i + 1];
 
@@ -169,8 +167,7 @@ final class Rivers {
 					RiverSize.depth(stem.flow[i]), RiverSize.depth(stem.flow[i + 1]),
 					level, drowned(stem, i, level), drowned(stem, i + 1, level),
 					stem.inLake[i] && stem.inLake[i + 1],
-					(stem.level[above] - stem.level[below]) / Math.max(1.0, along[below] - along[above]),
-					turn(stem, along, i), brink));
+					fall[i], fall[i + 1], turn[i], turn[i + 1], brink));
 		}
 
 		return pieces;
@@ -189,23 +186,61 @@ final class Rivers {
 				: Math.min(0.0, Math.max(stem.bed[i], -DROWNED_DEPTHS * RiverSize.depth(stem.flow[i])));
 	}
 
+	/** Blocks the water falls per block at each point, the nearest steps counting most. */
+	private static double[] falls(final RiverStem stem, final double[] along) {
+		double[] falls = new double[along.length];
+
+		for (int step = 0; step < along.length - 1; step++) {
+			double drop = Math.min(MOST_STEP, stem.level[step] - stem.level[step + 1]);
+
+			if (drop <= 0.0) {
+				continue;
+			}
+
+			for (int i = step; i >= 0 && along[step] - along[i] < FALL_BLOCKS; i--) {
+				falls[i] += share(drop, along[step] - along[i]);
+			}
+
+			for (int i = step + 1; i < along.length && along[i] - along[step] < FALL_BLOCKS; i++) {
+				falls[i] += share(drop, along[i] - along[step]);
+			}
+		}
+
+		return falls;
+	}
+
+	private static double share(final double drop, final double away) {
+		return drop * (1.0 - away / FALL_BLOCKS) / FALL_BLOCKS;
+	}
+
+	private static double[] turns(final RiverStem stem, final double[] along) {
+		double[] turns = new double[along.length];
+
+		// A river's ends have no bend.
+		for (int i = 1; i < along.length - 1; i++) {
+			turns[i] = turn(stem, along, i);
+		}
+
+		return turns;
+	}
+
 	private static double turn(final RiverStem stem, final double[] along, final int i) {
 		double reach = BEND_WIDTHS * RiverSize.width(stem.flow[i]);
 		int from = i;
-		int to = i + 1;
+		int to = i;
 
 		while (from > 0 && along[i] - along[from] < reach) {
 			from--;
 		}
 
-		while (to < stem.points() - 1 && along[to] - along[i + 1] < reach) {
+		while (to < stem.points() - 1 && along[to] - along[i] < reach) {
 			to++;
 		}
 
 		double inX = stem.x[i] - stem.x[from];
 		double inZ = stem.z[i] - stem.z[from];
-		double outX = stem.x[to] - stem.x[i + 1];
-		double outZ = stem.z[to] - stem.z[i + 1];
+		double outX = stem.x[to] - stem.x[i];
+		double outZ = stem.z[to] - stem.z[i];
 
 		return Math.clamp(Math.atan2(inX * outZ - inZ * outX, inX * outX + inZ * outZ)
 				/ TIGHT_TURN, -1.0, 1.0);

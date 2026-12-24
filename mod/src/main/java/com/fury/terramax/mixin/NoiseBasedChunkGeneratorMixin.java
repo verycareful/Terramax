@@ -102,7 +102,7 @@ abstract class NoiseBasedChunkGeneratorMixin {
 			final MaterialRule materialRule, final CallbackInfo callback) {
 		terramax$columns(randomState).ifPresent(columns -> {
 			FrostLayer.lay(chunk, columns);
-			FallingWater.mark(chunk, columns);
+			FallingWater.finish(chunk, columns);
 		});
 	}
 

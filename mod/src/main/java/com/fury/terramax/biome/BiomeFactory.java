@@ -1,9 +1,13 @@
 package com.fury.terramax.biome;
 
+import java.util.List;
+
 import net.minecraft.core.HolderGetter;
 import net.minecraft.data.worldgen.BiomeDefaultFeatures;
 import net.minecraft.data.worldgen.biome.OverworldBiomes;
 import net.minecraft.data.worldgen.placement.CavePlacements;
+import net.minecraft.data.worldgen.placement.OrePlacements;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.entity.EntityTypes;
@@ -42,6 +46,19 @@ public final class BiomeFactory {
 	/** Rabbits in pairs or threes. */
 	private static final IntProvider RABBIT_GROUP = UniformInt.of(2, 3);
 
+	/**
+	 * Vanilla's ores, in its order, which every biome must share.
+	 *
+	 * <p>Its own list also puts magma on the bed of any water, however far from a volcano.
+	 */
+	private static final List<ResourceKey<PlacedFeature>> ORES = List.of(
+			OrePlacements.ORE_COAL_UPPER, OrePlacements.ORE_COAL_LOWER, OrePlacements.ORE_IRON_UPPER,
+			OrePlacements.ORE_IRON_MIDDLE, OrePlacements.ORE_IRON_SMALL, OrePlacements.ORE_GOLD,
+			OrePlacements.ORE_GOLD_LOWER, OrePlacements.ORE_REDSTONE, OrePlacements.ORE_REDSTONE_LOWER,
+			OrePlacements.ORE_DIAMOND, OrePlacements.ORE_DIAMOND_MEDIUM, OrePlacements.ORE_DIAMOND_LARGE,
+			OrePlacements.ORE_DIAMOND_BURIED, OrePlacements.ORE_LAPIS, OrePlacements.ORE_LAPIS_BURIED,
+			OrePlacements.ORE_COPPER);
+
 	private BiomeFactory() {
 	}
 
@@ -66,7 +83,7 @@ public final class BiomeFactory {
 		generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, CavePlacements.GLOW_LICHEN);
 		BiomeDefaultFeatures.addDefaultSprings(generation);
 
-		BiomeDefaultFeatures.addDefaultOres(generation);
+		ORES.forEach(ore -> generation.addFeature(GenerationStep.Decoration.UNDERGROUND_ORES, ore));
 		BiomeDefaultFeatures.addDefaultSoftDisks(generation);
 
 		// Savanna grass is the tall-grass-heavy set. Deliberately no addSavannaTrees,

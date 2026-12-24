@@ -9,7 +9,7 @@ package com.fury.terramax.core.fluvial;
  * @param bed       height of the river's floor here, if this column is on the water
  * @param bank      lowest the ground beside it may lie without letting the water out, or
  *                  {@link #NO_BANK}
- * @param fall      blocks its water falls per block, over a stretch around here
+ * @param fall      blocks its water falls per block, the nearest steps counting most
  * @param inside    how far the column lies to the inner side of a bend: 0 on a straight river or
  *                  in its middle, 1 at the inner bank of a tight one, negative toward the outer
  */

@@ -93,10 +93,10 @@ public final class RiversBeside {
 		}
 
 		double half = lerp(nearest.half0(), nearest.half1(), nearestAlong);
-		double inside = nearest.turn() * nearest.side(x, z) * Math.min(1.0, (edge + half) / half);
+		double inside = lerp(nearest.turn0(), nearest.turn1(), nearestAlong) * nearest.side(x, z) * Math.min(1.0, (edge + half) / half);
 
 		return new RiverSample(edge, edge + half, edge < 0.0 ? level : nearest.level(), bed, bank,
-				nearest.fall(), inside);
+				lerp(nearest.fall0(), nearest.fall1(), nearestAlong), inside);
 	}
 
 	/**
