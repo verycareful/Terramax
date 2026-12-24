@@ -85,6 +85,9 @@ final class DebrisStage {
 	/** Share of the room for arriving rubble that one step fills, so that no node towers up. */
 	private static final double FILL_SHARE = 0.5;
 
+	/** Blocks that rubble rolls on over level ground before most of it has stopped. */
+	private static final double RUN_OUT = 12.0;
+
 	/** Share of settled rubble that plants take over in one step. */
 	private static final double OVERGROWN_SHARE = 0.5;
 
@@ -259,11 +262,22 @@ final class DebrisStage {
 
 		double stays = Math.min(loose[c], holds);
 		double arrives = Math.min(moving[c], Math.max(0.0, takes - loose[c]) * FILL_SHARE);
-		double leaves = loose[c] + moving[c] - stays - arrives;
+		double leaves = loose[c] - stays
+				+ (moving[c] - arrives) * rollingOn((rock[c] - below) / run / rubbleSlope(c), run);
 		fallen[c] = fallenShare(stays, fallen[c], arrives);
 		loose[c] = stays + arrives;
 
 		return leaves;
+	}
+
+	/**
+	 * Share of the passing rubble that rolls on past a node. What stops where there is no more room
+	 * for it breaks down, and the water takes it.
+	 *
+	 * @param steepness slope of the rock as a share of the one rubble rests at
+	 */
+	private static double rollingOn(final double steepness, final double run) {
+		return Math.exp(-run / RUN_OUT * Math.clamp(1.0 - steepness, 0.0, 1.0));
 	}
 
 	/** Share of fallen rubble once more of it lands on what is there. */
