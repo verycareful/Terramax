@@ -96,8 +96,12 @@ public final class TerrainHeight implements HeightField {
 	/** A river on its bed, a lake where the drainage left one, the sea where the ground is below it. */
 	private double waterLevel(
 			final double surface, final DrainageSample drain, final RiverSample river) {
-		if (river.onWater() && river.level() > Math.max(surface, uplift.seaLevel())) {
-			return river.level();
+		if (river.onWater()) {
+			double level = river.levelOver(surface);
+
+			if (level > Math.max(surface, uplift.seaLevel())) {
+				return level;
+			}
 		}
 
 		// A lake lower than the sea is part of the sea.

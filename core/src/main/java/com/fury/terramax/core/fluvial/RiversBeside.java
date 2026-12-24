@@ -28,6 +28,16 @@ public final class RiversBeside {
 	private static final double BANK_WIDTH = 3.0;
 	private static final double BANK_FALL = 0.5;
 	private static final double BANK_STEEPENING = 0.15;
+	private static final double BANK_PLUNGE = 0.1;
+
+	/** How far noise moves the face of such a cliff, as a share of the way out to it. */
+	private static final double BANK_UNEVEN = 0.7;
+
+	/** Least of that way that is left, so that the face never folds back. */
+	private static final double LEAST_WAY = 0.5;
+
+	/** Widths above a tall fall in which nothing holds the water in. */
+	private static final double FREE_WIDTHS = 1.0;
 
 	/** Every piece of river that may have a say here. */
 	private final List<Piece> pieces;
@@ -53,6 +63,7 @@ public final class RiversBeside {
 		double level = Double.POSITIVE_INFINITY;
 		double bed = Double.POSITIVE_INFINITY;
 		double bank = RiverSample.NO_BANK;
+		double foot = RiverSample.NO_FALL;
 
 		double uneven = pieces.isEmpty() ? 0.0 : ragged.sample(x, z);
 
@@ -62,9 +73,19 @@ public final class RiversBeside {
 			double plain = lerp(piece.half0(), piece.half1(), t);
 			double half = plain + Math.min(MOST_RAGGED, plain * BANK_RAGGED) * uneven;
 
+			double edgeOfFall = Math.min(MOST_RAGGED_FALL, plain * FALL_RAGGED) * uneven;
+
+			// The river above a fall ends at its edge, banks and all.
+			double pastFall = piece.lip() != null ? piece.lip().past(x, z) : Double.NEGATIVE_INFINITY;
+
+			if (pastFall >= edgeOfFall) {
+				continue;
+			}
+
+			boolean runsFree = pastFall > -FREE_WIDTHS * 2.0 * plain;
+
 			// Water under a fall does not reach round behind it.
-			if (piece.brink() != null
-					&& piece.brink().past(x, z) < Math.min(MOST_RAGGED_FALL, plain * FALL_RAGGED) * uneven) {
+			if (piece.brink() != null && piece.brink().past(x, z) < edgeOfFall) {
 				distance = Math.max(distance, half);
 			}
 
@@ -77,14 +98,22 @@ public final class RiversBeside {
 			if (distance < half) {
 				double across = distance / half;
 				double depth = lerp(piece.depth0(), piece.depth1(), t) * (1.0 - across * across);
-				level = Math.min(level, piece.level());
+
+				if (piece.level() < level) {
+					level = piece.level();
+					foot = runsFree ? piece.lip().foot() : RiverSample.NO_FALL;
+				}
+
 				bed = Math.min(bed, piece.level() - Math.max(LEAST_DEPTH, depth));
 			}
 
-			if (piece.level() > 0.0 && !piece.inLake()) {
-				double beyond = Math.max(0.0, distance - half - BANK_WIDTH);
+			// Nothing holds the water in beside a fall: where the ground is low, it runs over.
+			if (piece.level() > 0.0 && !piece.inLake() && !runsFree) {
+				double beyond = Math.max(0.0, distance - half - BANK_WIDTH)
+						* Math.max(LEAST_WAY, 1.0 + BANK_UNEVEN * uneven);
 				bank = Math.max(bank,
-						piece.level() - beyond * (BANK_FALL + BANK_STEEPENING * beyond));
+						piece.level() - beyond
+								* (BANK_FALL + beyond * (BANK_STEEPENING + BANK_PLUNGE * beyond)));
 			}
 		}
 
@@ -96,7 +125,7 @@ public final class RiversBeside {
 		double inside = lerp(nearest.turn0(), nearest.turn1(), nearestAlong) * nearest.side(x, z) * Math.min(1.0, (edge + half) / half);
 
 		return new RiverSample(edge, edge + half, edge < 0.0 ? level : nearest.level(), bed, bank,
-				lerp(nearest.fall0(), nearest.fall1(), nearestAlong), inside);
+				lerp(nearest.fall0(), nearest.fall1(), nearestAlong), inside, foot);
 	}
 
 	/**

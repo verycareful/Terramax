@@ -236,7 +236,7 @@ public final class CoverField {
 	/** Whether the river has left gravel beside its water. */
 	private static boolean isBar(final Site site, final RiverSample river) {
 		return river.edge() < BAR_WIDTH * (1.0 + site.patch() + site.ragged())
-				&& site.surface() - river.level() < BAR_HEIGHT && isGravel(site, river);
+				&& Math.abs(site.surface() - river.level()) < BAR_HEIGHT && isGravel(site, river);
 	}
 
 	private GroundCover underWater(final Site site) {
