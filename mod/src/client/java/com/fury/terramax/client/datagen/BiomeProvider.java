@@ -3,6 +3,7 @@ package com.fury.terramax.client.datagen;
 import java.util.concurrent.CompletableFuture;
 
 import com.fury.terramax.biome.TerramaxBiomes;
+import com.fury.terramax.worldgen.TerramaxPlacements;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricDynamicRegistryProvider;
@@ -11,7 +12,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 
 /**
- * Emits Terramax's biome definitions to {@code data/terramax/worldgen/biome/}.
+ * Emits Terramax's biome definitions, and the feature placements they use, to
+ * {@code data/terramax/worldgen/}.
  *
  * <p>Only Terramax's own keys are added. {@code entries.addAll} would re-emit
  * every vanilla biome alongside them.
@@ -23,6 +25,7 @@ public class BiomeProvider extends FabricDynamicRegistryProvider {
 
 	@Override
 	protected void configure(final HolderLookup.Provider registries, final Entries entries) {
+		entries.add(registries.lookupOrThrow(Registries.PLACED_FEATURE), TerramaxPlacements.AMETHYST_GEODE);
 		entries.add(registries.lookupOrThrow(Registries.BIOME), TerramaxBiomes.STEPPE);
 	}
 

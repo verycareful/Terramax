@@ -1,5 +1,7 @@
 package com.fury.terramax.biome;
 
+import com.fury.terramax.worldgen.TerramaxPlacements;
+
 import java.util.List;
 
 import net.minecraft.core.HolderGetter;
@@ -78,7 +80,7 @@ public final class BiomeFactory {
 		// and below the sea a carved cave would be flooded to its ceiling. The blobs would lie
 		// across the beds of rock. Surface freezing would cover water by the biome's one
 		// temperature, where the terrain knows how cold each place is.
-		BiomeDefaultFeatures.addDefaultCrystalFormations(generation);
+		generation.addFeature(GenerationStep.Decoration.LOCAL_MODIFICATIONS, TerramaxPlacements.AMETHYST_GEODE);
 		BiomeDefaultFeatures.addDefaultMonsterRoom(generation);
 		generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, CavePlacements.GLOW_LICHEN);
 		BiomeDefaultFeatures.addDefaultSprings(generation);

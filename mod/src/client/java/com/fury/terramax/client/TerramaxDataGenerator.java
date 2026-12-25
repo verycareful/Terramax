@@ -6,6 +6,7 @@ import com.fury.terramax.client.datagen.BlockTagsProvider;
 import com.fury.terramax.client.datagen.WorldPresetTagsProvider;
 import com.fury.terramax.client.datagen.WorldgenProvider;
 import com.fury.terramax.worldgen.TerramaxDimensionTypes;
+import com.fury.terramax.worldgen.TerramaxPlacements;
 import com.fury.terramax.worldgen.TerramaxWorldPresets;
 
 import net.fabricmc.fabric.api.datagen.v1.DataGeneratorEntrypoint;
@@ -27,6 +28,7 @@ public class TerramaxDataGenerator implements DataGeneratorEntrypoint {
 
 	@Override
 	public void buildRegistry(final RegistrySetBuilder registryBuilder) {
+		registryBuilder.add(Registries.PLACED_FEATURE, TerramaxPlacements::bootstrap);
 		registryBuilder.add(Registries.BIOME, TerramaxBiomes::bootstrap);
 		registryBuilder.add(Registries.DIMENSION_TYPE, TerramaxDimensionTypes::bootstrap);
 		registryBuilder.add(Registries.WORLD_PRESET, TerramaxWorldPresets::bootstrap);
