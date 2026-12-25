@@ -295,8 +295,7 @@ final class DebrisStage {
 
 	/** Puts the surface on top of the loose ground, never under what rivers and lakes allow. */
 	private void level(final int c) {
-		double lowest = Math.max(WindowSolver.SHORE, ground.floor[c]);
-		rock[c] = Math.max(rock[c], lowest - loose[c]);
+		rock[c] = Math.max(rock[c], ground.floor[c] - loose[c]);
 		heights[c] = rock[c] + loose[c];
 	}
 

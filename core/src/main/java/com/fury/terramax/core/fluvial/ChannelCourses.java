@@ -120,7 +120,8 @@ final class ChannelCourses {
 
 			// What reaches a dry pan or the end of a closed basin goes no further down.
 			if (next < 0 || water.isPlaya(i)) {
-				channelProfile[i] = Math.max(flow.surface(i), water.level(i));
+				channelProfile[i] = Math.max(
+						Math.max(flow.surface(i), water.flat(i)), water.level(i));
 				continue;
 			}
 

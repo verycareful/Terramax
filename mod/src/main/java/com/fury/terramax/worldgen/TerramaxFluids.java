@@ -1,5 +1,7 @@
 package com.fury.terramax.worldgen;
 
+import com.fury.terramax.core.terrain.TerrainColumn;
+
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -57,10 +59,17 @@ public final class TerramaxFluids implements Aquifer.FluidPicker {
 		return water;
 	}
 
-	/** Dry ground has the sea's level too, for what a structure opens below it. */
+	/**
+	 * Dry ground has the sea's level too, for what a structure opens below it. Where the ground lies
+	 * lower than that, in a basin the sea does not get into, the water stays under its topmost block:
+	 * that one may be left open where the ground ends right in a block's middle.
+	 */
 	private Aquifer.FluidStatus waterOf(final int blockX, final int blockZ) {
-		int level = TerrainColumns.topWaterBlockOf(columns.at(blockX, blockZ)) + 1;
+		TerrainColumn column = columns.at(blockX, blockZ);
+		int level = column.isDry()
+				? Math.min(sea.fluidLevel(), TerrainColumns.topBlockOf(column.surface()))
+				: TerrainColumns.topWaterBlockOf(column) + 1;
 
-		return level > sea.fluidLevel() ? new Aquifer.FluidStatus(level, sea.fluidType()) : sea;
+		return level == sea.fluidLevel() ? sea : new Aquifer.FluidStatus(level, sea.fluidType());
 	}
 }

@@ -136,9 +136,13 @@ public final class TerrainColumns {
 		return (int) Math.ceil(surface + DimensionBounds.SEA_LEVEL - BLOCK_CENTRE) - 1;
 	}
 
-	/** The highest block of water in a column whose ground lies lower, the sea's on dry ground. */
+	/**
+	 * The highest block of water in a column whose ground lies lower. On dry ground, the sea's, or
+	 * the ground itself where that is lower: in a basin the sea does not get into.
+	 */
 	public static int topWaterBlockOf(final TerrainColumn column) {
-		return topBlockOf(Math.max(column.waterLevel(), 0.0));
+		return topBlockOf(
+				column.isDry() ? Math.min(column.surface(), 0.0) : column.waterLevel());
 	}
 
 	/** Height of a block's middle above the sea, as terrain is measured. */

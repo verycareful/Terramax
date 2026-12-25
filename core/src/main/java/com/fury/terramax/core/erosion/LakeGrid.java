@@ -15,16 +15,46 @@ import java.util.Arrays;
  * end of the reach it can lie under the level, and the water would stand there as a wall. In
  * such a gap the ground is raised to a rim, with a bank falling away on both sides. How wide the
  * rim is varies from place to place, or it would run as straight as the lattice does.
+ *
+ * <p>The same rim keeps the sea out of closed basins below it. The floors of closed basins, which
+ * sediment has levelled, are held here as well, under water or dry.
  */
 final class LakeGrid {
 	/** Blocks the rim stands above the water. Reading the grid back rounds a crest off. */
 	private static final double RIM = 3.0;
 
+	/** Blocks over the water from which land holds it by itself. A rim on such land would show the lattice. */
+	private static final double LEAST_SHORE = 0.25;
+
+	/**
+	 * Blocks over the water that land beside a lake cannot wear under. Any more would leave the land
+	 * higher as far as the lake's level is known than right past it, along the lattice. Water stands at
+	 * whole heights and blocks are cut at halves, so half a block would leave the shore in tatters.
+	 */
+	private static final double SHORE_HOLD = 0.25;
+
 	/** Fall per block of the banks. */
 	private static final double BANK_FALL = 0.5;
 
+	/**
+	 * Fall per block of the sediment where a level floor runs out over lower land, how much steeper or
+	 * gentler it is from place to place, and how far humps and hollows stand out, per block of drop.
+	 */
+	private static final double FAN_FALL = 0.12;
+	private static final double FAN_FALL_RANGE = 2.0;
+	private static final double FAN_HUMPS = 0.45;
+
+	/** How much closer together the humps lie than the changes of the fall. */
+	private static final double HUMP_SCALE = 5.0;
+
 	/** Furthest the flat top of the rim reaches from the edge. */
 	private static final double RIM_WIDTH = 48.0;
+
+	/** Nodes on each side of a place that {@link Lattice#smoothAt} reads. */
+	private static final int READ_NODES = 2;
+
+	/** Stands for no level floor. */
+	static final double NO_FLAT = Double.NEGATIVE_INFINITY;
 
 	/** Stands for no lower limit at all. */
 	private static final double NO_LIMIT = -1e4;
@@ -35,7 +65,7 @@ final class LakeGrid {
 	/** Water level at each node, or {@link DrainageSample#NO_LAKE}. Null where there are none. */
 	private final Lattice levels;
 
-	/** Lowest height the lakes allow, or null where there are none. */
+	/** Lowest height the lakes and level floors allow, or null where there are none. */
 	private final Lattice lowest;
 
 	private LakeGrid(final Lattice levels, final Lattice lowest) {
@@ -45,13 +75,18 @@ final class LakeGrid {
 
 	/**
 	 * @param levels water level at each node, or {@link DrainageSample#NO_LAKE}
+	 * @param cutOff nodes in closed basins, which the sea must not get into
+	 * @param flat   level that sediment fills each node to, or {@link #NO_FLAT}
 	 * @param wander noise around zero that shapes the rim
 	 */
 	static LakeGrid of(
-			final Lattice levels, final ErosionGrid uplift, final FractalNoise2D wander) {
+			final Lattice levels, final boolean[] cutOff, final double[] flat,
+			final ErosionGrid uplift, final FractalNoise2D wander) {
 		double[] level = levels.values();
 
-		if (Arrays.stream(level).allMatch(value -> value == DrainageSample.NO_LAKE)) {
+		if (Arrays.stream(level).allMatch(value -> value == DrainageSample.NO_LAKE)
+				&& !anyRim(cutOff)
+				&& Arrays.stream(flat).allMatch(value -> value == NO_FLAT)) {
 			return NONE;
 		}
 
@@ -63,12 +98,15 @@ final class LakeGrid {
 		Arrays.fill(rim, NO_LIMIT);
 
 		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
-			double needed = Math.max(level[c], level[from]) + RIM;
+			boolean keepsSeaOut = cutOff[c] != cutOff[from];
+			double water = Math.max(Math.max(level[c], level[from]),
+					keepsSeaOut ? WindowSolver.SHORE : NO_LIMIT);
 
-			if (level[c] != level[from] && needed > rim[c] && needed > uplift.heightAt(
-					levels.originX() + c % size * levels.cell(),
-					levels.originZ() + c / size * levels.cell())) {
-				rim[c] = needed;
+			if ((level[c] != level[from] || keepsSeaOut) && water + RIM > rim[c]
+					&& water + LEAST_SHORE > uplift.heightAt(
+							levels.originX() + c % size * levels.cell(),
+							levels.originZ() + c / size * levels.cell())) {
+				rim[c] = water + RIM;
 			}
 		});
 		System.arraycopy(rim, 0, bank, 0, bank.length);
@@ -90,7 +128,7 @@ final class LakeGrid {
 			raised[c] = Math.max(NO_LIMIT, Math.min(rim[c], bank[c] + BANK_FALL * width));
 			ground[c] = uplift.heightAt(x, z);
 			low[c] = level[c] == DrainageSample.NO_LAKE ? NO_LIMIT
-					: Math.min(level[c] + RIM, ground[c]);
+					: Math.min(level[c] + SHORE_HOLD, ground[c]);
 		}
 
 		// Around a lake the limit falls away as a bank does. Dropped at once, it would be smoothed
@@ -101,12 +139,86 @@ final class LakeGrid {
 			}
 		});
 
+		// Where a gap lets it out over lower land, sediment runs down in a fan. It passes no ridge.
+		double[] sediment = spreadSediment(levels, flat, ground, wander);
+		double[] filled = sediment;
+
+		for (int step = 0; step < READ_NODES; step++) {
+			filled = widened(filled, size);
+		}
+
 		for (int c = 0; c < low.length; c++) {
-			low[c] = Math.max(raised[c], Math.min(low[c], ground[c]));
+			low[c] = Math.max(Math.max(raised[c], Math.min(low[c], ground[c])),
+					filled[c]);
 		}
 
 		return new LakeGrid(levels,
 				new Lattice(levels.originX(), levels.originZ(), levels.cell(), size, low));
+	}
+
+	private static double[] spreadSediment(
+			final Lattice levels, final double[] flat, final double[] ground,
+			final FractalNoise2D wander) {
+		int size = levels.size();
+		double[] sediment = new double[ground.length];
+		double[] source = new double[ground.length];
+		double[] fall = new double[ground.length];
+
+		for (int c = 0; c < ground.length; c++) {
+			sediment[c] = flat[c] > ground[c] ? flat[c] : NO_LIMIT;
+			source[c] = sediment[c];
+			fall[c] = FAN_FALL * Math.exp(FAN_FALL_RANGE * wander.sample(
+					levels.originX() + c % size * levels.cell(),
+					levels.originZ() + c / size * levels.cell()));
+		}
+
+		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
+			double spread = sediment[from] - fall[c] * blocks;
+
+			if (spread > sediment[c] && spread > ground[c]) {
+				sediment[c] = spread;
+				source[c] = source[from];
+			}
+		});
+
+		for (int c = 0; c < ground.length; c++) {
+			double humps = FAN_HUMPS * (source[c] - sediment[c]) * wander.sample(
+					HUMP_SCALE * (levels.originX() + c % size * levels.cell()),
+					HUMP_SCALE * (levels.originZ() + c / size * levels.cell()));
+			sediment[c] = Math.max(sediment[c] + humps, flat[c] > ground[c] ? flat[c] : NO_LIMIT);
+		}
+
+		return sediment;
+	}
+
+	/** Gives nodes without a limit the highest one beside them. Read between the two, it would dip at the edge. */
+	private static double[] widened(final double[] limits, final int size) {
+		double[] wide = limits.clone();
+
+		for (int c = 0; c < limits.length; c++) {
+			if (limits[c] != NO_LIMIT) {
+				continue;
+			}
+
+			for (int j = Math.max(0, c / size - 1); j <= Math.min(size - 1, c / size + 1); j++) {
+				for (int i = Math.max(0, c % size - 1); i <= Math.min(size - 1, c % size + 1); i++) {
+					wide[c] = Math.max(wide[c], limits[j * size + i]);
+				}
+			}
+		}
+
+		return wide;
+	}
+
+	/** Whether some nodes lie in closed basins and others do not. */
+	private static boolean anyRim(final boolean[] cutOff) {
+		for (boolean value : cutOff) {
+			if (value != cutOff[0]) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/** Lowest the ground may lie here. In a lake, this is its bed. */

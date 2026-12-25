@@ -52,6 +52,15 @@ public final class RiverArea {
 	private final boolean[] playa;
 	private final boolean[] endorheic;
 
+	/** Level the ground of each cell wears down to. */
+	private final float[] shore;
+
+	/** Level of the dry floor that a cell drains to, or {@link StandingWater#NO_FLAT}. */
+	private final float[] driedLevel;
+
+	/** Level that sediment fills a cell of a closed basin to, or {@link StandingWater#NO_FLAT}. */
+	private final float[] flat;
+
 	/** Where the water of each cell ends up, as a cell of the world. At sea, the cell itself. */
 	private final long[] mouth;
 
@@ -98,12 +107,19 @@ public final class RiverArea {
 		this.playa = new boolean[cells];
 		this.endorheic = new boolean[cells];
 		this.mouth = new long[cells];
+		this.shore = new float[cells];
+		this.flat = new float[cells];
+		this.driedLevel = new float[cells];
 
 		for (int c = 0; c < cells; c++) {
 			int i = kept.inLattice(flow, c);
 			terminalLake[c] = standing.isTerminal(i);
 			playa[c] = standing.isPlaya(i);
 			endorheic[c] = closed[i];
+			shore[c] = (float) Math.min(0.0, standing.restLevel(mouths[i]));
+			flat[c] = (float) standing.flat(i);
+			driedLevel[c] = standing.isPlaya(mouths[i])
+					? (float) standing.restLevel(mouths[i]) : StandingWater.NO_FLAT;
 			mouth[c] = flow.worldCell(standing.isDrowned(i) ? i : mouths[i]);
 		}
 
@@ -206,6 +222,9 @@ public final class RiverArea {
 						|| terminalLake[mine] != other.terminalLake[theirs]
 						|| playa[mine] != other.playa[theirs]
 						|| endorheic[mine] != other.endorheic[theirs]
+						|| shore[mine] != other.shore[theirs]
+						|| flat[mine] != other.flat[theirs]
+						|| driedLevel[mine] != other.driedLevel[theirs]
 						|| mouth[mine] != other.mouth[theirs]) {
 					different++;
 				}
@@ -360,6 +379,49 @@ public final class RiverArea {
 	/** True where water at this point never reaches the sea. */
 	boolean endorheicAt(final double worldX, final double worldZ) {
 		return endorheic[cellAt(worldX, worldZ)];
+	}
+
+	/** See {@link DrainageMap#shoreAt}. */
+	double shoreAt(final double worldX, final double worldZ) {
+		return shore[cellAt(worldX, worldZ)];
+	}
+
+	/**
+	 * See {@link DrainageMap#sedimentAt}.
+	 *
+	 * @param leastShare share of the ground around a place from which a level counts there
+	 */
+	double sedimentAt(final double worldX, final double worldZ, final double leastShare) {
+		return Math.max(highestAround(flat, worldX, worldZ, leastShare),
+				highestAround(driedLevel, worldX, worldZ, leastShare));
+	}
+
+	/** The highest value that enough of the four cells around a point share. */
+	private double highestAround(
+			final float[] levels, final double worldX, final double worldZ, final double leastShare) {
+		double a = (worldX - originX) / spacing - 0.5;
+		double b = (worldZ - originZ) / spacing - 0.5;
+		int first = (int) Math.floor(b) * side + (int) Math.floor(a);
+		double east = a - Math.floor(a);
+		double south = b - Math.floor(b);
+		int[] cells = {first, first + 1, first + side, first + side + 1};
+		double[] shares = {(1.0 - east) * (1.0 - south), east * (1.0 - south),
+				(1.0 - east) * south, east * south};
+		double highest = StandingWater.NO_FLAT;
+
+		for (int cell : cells) {
+			double share = 0.0;
+
+			for (int k = 0; k < cells.length; k++) {
+				share += levels[cells[k]] == levels[cell] ? shares[k] : 0.0;
+			}
+
+			if (share >= leastShare) {
+				highest = Math.max(highest, levels[cell]);
+			}
+		}
+
+		return highest;
 	}
 
 	long mouthAt(final double worldX, final double worldZ) {

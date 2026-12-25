@@ -95,7 +95,8 @@ public final class CoverField {
 
 	/**
 	 * Blocks past a bed's edge where its bare nodes still thin the loose ground, and what lies
-	 * there instead: a level river leaves its load.
+	 * there instead: a level river leaves its load. The same goes for ground that is itself
+	 * sediment.
 	 */
 	private static final double BED_EDGE = 8.0;
 	private static final LooseGround RIVER_LOAD = new LooseGround(2.0, 0.0);
@@ -182,7 +183,7 @@ public final class CoverField {
 			final double surface, final double waterLevel, final RiverSample river) {
 		GroundStyle style = rocks.styleAt(x, z);
 		Site site = new Site(x, z, ground, surface, waterLevel - surface,
-				waterLevel > WindowSolver.SHORE, ground.exposureAt(x, z), style.rain(),
+				waterLevel != WindowSolver.SHORE, ground.exposureAt(x, z), style.rain(),
 				style.seaTemperature() - temperature.cooling(surface), patch.sample(x, z),
 				RAGGED_SAY * ragged.sample(x, z));
 
@@ -191,11 +192,11 @@ public final class CoverField {
 					.under(snow.onWater(site, river.onWater()));
 		}
 
-		return onDryGround(site, river, ground.looseAt(x, z)).under(snow.onLand(site));
+		return onDryGround(site, river, ground).under(snow.onLand(site));
 	}
 
 	private GroundCover onDryGround(
-			final Site site, final RiverSample river, final LooseGround loose) {
+			final Site site, final RiverSample river, final ErodedGround ground) {
 		if (isBar(site, river)) {
 			return GroundCover.of(Cover.GRAVEL, BAR_DEPTH);
 		}
@@ -206,8 +207,13 @@ public final class CoverField {
 			return GroundCover.of(beach, BEACH_DEPTH);
 		}
 
-		return onLand(site, river.edge() < BED_EDGE && loose.depth() < RIVER_LOAD.depth()
-				&& site.slope() < LEVEL_BED_SLOPE ? RIVER_LOAD : loose);
+		LooseGround loose = ground.looseAt(site.x(), site.z());
+
+		boolean laidDown = loose.depth() < RIVER_LOAD.depth()
+				&& (river.edge() < BED_EDGE || ground.isHeldUp(site.x(), site.z(), site.surface()))
+				&& site.slope() < LEVEL_BED_SLOPE;
+
+		return onLand(site, laidDown ? RIVER_LOAD : loose);
 	}
 
 	/**

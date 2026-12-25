@@ -124,7 +124,8 @@ final class RiverLevels {
 			double end;
 
 			if (stem.into == null) {
-				end = stem.inLake[last] ? limit[last] : Math.max(0.0, Math.floor(limit[last]));
+				end = stem.inLake[last] ? limit[last]
+						: Math.max(stem.restLevel, Math.floor(limit[last]));
 			} else {
 				end = stem.into.level[stem.joinAt];
 				limit[last] = Math.min(limit[last], end + JOINING_FALL);
@@ -167,7 +168,7 @@ final class RiverLevels {
 
 		stem.endAt(bottom);
 
-		if (limit[bottom] > 0.0) {
+		if (!stem.reachesSea || limit[bottom] > stem.restLevel) {
 			stem.seepAway();
 		}
 	}
@@ -179,11 +180,14 @@ final class RiverLevels {
 		int[] lake = new int[count];
 		stem.inLake = new boolean[count];
 		stem.strait = new boolean[count];
+		stem.floorsMeet = new boolean[count];
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 
 		for (int i = 0; i < count; i++) {
 			int found = lakes.lakeAt(stem.x[i], stem.z[i], stem.basin);
 			lake[i] = lakes.levelOf(found) > lowest[i] ? found : LakeLevels.NONE;
+			stem.floorsMeet[i] = lake[i] != LakeLevels.NONE && lakes.levelOf(found)
+					- ground.heightAt(stem.x[i], stem.z[i]) >= RiverSize.depth(stem.flow[i]);
 		}
 
 		for (int i = 0; i < count; i++) {
@@ -329,7 +333,7 @@ final class RiverLevels {
 		for (int i = stem.points() - 2; i >= 0; i--) {
 			if (!stem.inLake[i]) {
 				double run = Math.hypot(stem.x[i + 1] - stem.x[i], stem.z[i + 1] - stem.z[i]);
-				limit[i] = Math.min(limit[i], Math.max(0.0, limit[i + 1])
+				limit[i] = Math.min(limit[i], Math.max(stem.restLevel, limit[i + 1])
 						+ STEEPEST * run + Math.max(0.0, lowest[i] - lowest[i + 1]));
 			}
 		}

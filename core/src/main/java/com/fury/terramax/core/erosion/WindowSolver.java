@@ -23,7 +23,7 @@ import java.util.stream.IntStream;
  * were solved before it or on how many threads there are.
  */
 public final class WindowSolver {
-	/** Height of the sea, where cutting stops. */
+	/** Height of the sea, where cutting stops but in closed basins below it. */
 	static final double SHORE = 0.0;
 
 	/** Blocks between the nodes rivers are looked up at for the finished ground. */
@@ -146,7 +146,7 @@ public final class WindowSolver {
 		return new ErodedWindow(
 				KeptHeights.of(grid, seed, centreX, centreZ, usable),
 				KeptDebris.of(grid, debris, seed, centreX, centreZ, usable),
-				ExposureGrid.of(grid, wind, centreX, centreZ, fineHalf, usable),
+				ExposureGrid.of(grid, around.rivers()::isCutOff, wind, centreX, centreZ, fineHalf, usable),
 				around.rivers().lakes().crop(centreX, centreZ, usable));
 	}
 
@@ -232,7 +232,8 @@ public final class WindowSolver {
 		double z = grid.z[c];
 		double budget = around.uplift().heightAt(x, z);
 		double floor = around.rivers().floorAt(x, z);
-		double base = Math.min(budget, Math.max(SHORE, floor));
+		double shore = around.rivers().shoreAt(x, z);
+		double base = Math.min(budget, Math.max(shore, floor));
 		double rough = noise.rough().sample(x, z);
 		double river = around.rivers().heldAt(RIVER_CELLS * grid.cell, budget, x, z);
 		int i = c % grid.size;
@@ -245,11 +246,13 @@ public final class WindowSolver {
 			grid.heights[c] = lakeFloor;
 		} else if (!Double.isNaN(river)) {
 			ground.outlet[c] = true;
-			grid.heights[c] = river > SHORE ? river : Math.min(budget, SHORE);
+			grid.heights[c] = river > SHORE || around.rivers().isCutOff(x, z)
+					? river : Math.min(budget, SHORE);
 		} else if (edge) {
 			ground.outlet[c] = true;
 			grid.heights[c] = before == null ? base : before.heightAt(x, z);
-		} else if (budget <= SHORE) {
+		} else if (budget <= shore && lakeFloor <= Math.max(budget, shore)
+				|| around.rivers().isLevelled(budget, x, z)) {
 			ground.outlet[c] = true;
 			grid.heights[c] = Math.max(lakeFloor, budget);
 		} else {
@@ -257,7 +260,7 @@ public final class WindowSolver {
 			double bank = before == null ? Double.NaN
 					: around.rivers().heldAt(RIVER_CELLS * before.cell, budget, x, z);
 			double start = before == null
-					? Math.max(START_MIN_HEIGHT, budget + START_ROUGHNESS * rough)
+					? Math.max(shore + START_MIN_HEIGHT, budget + START_ROUGHNESS * rough)
 					: before.heightAt(x, z);
 			grid.heights[c] = Math.max(lakeFloor,
 					Double.isNaN(bank) ? start : Math.max(start, bank));
@@ -265,7 +268,7 @@ public final class WindowSolver {
 
 		GroundStyle style = around.styles().at(x, z);
 		// A river leaves a lake through a gap in its rim.
-		ground.floor[c] = Double.isNaN(river) ? Math.max(lakeFloor, Math.min(budget, floor))
+		ground.floor[c] = Double.isNaN(river) ? Math.max(lakeFloor, base)
 				: grid.heights[c];
 		describe(ground, c, x, z, budget, base, rough, style);
 	}

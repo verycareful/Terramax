@@ -90,16 +90,23 @@ public final class TerrainHeight implements HeightField {
 		double surface = heightAt(worldX, worldZ);
 
 		return new TerrainColumn(
-				surface, waterLevel(surface, drainage.lakeSurfaceAt(worldX, worldZ), river), drain, river, built, margins);
+				surface,
+				waterLevel(surface, drainage.lakeSurfaceAt(worldX, worldZ), river,
+						drainage.isCutOff(worldX, worldZ)), drain, river, built, margins);
 	}
 
-	/** A river on its bed, a lake where the drainage left one, the sea where the ground is below it. */
+	/**
+	 * A river on its bed, a lake where the drainage left one, the sea where the ground is below it.
+	 *
+	 * @param cutOff whether the place lies in a closed basin that the sea does not get into
+	 */
 	private double waterLevel(
-			final double surface, final double lake, final RiverSample river) {
+			final double surface, final double lake, final RiverSample river,
+			final boolean cutOff) {
 		if (river.onWater()) {
 			double level = river.levelOver(surface);
 
-			if (level > Math.max(surface, uplift.seaLevel())) {
+			if (level > surface && (cutOff || level > uplift.seaLevel())) {
 				return level;
 			}
 		}
@@ -108,6 +115,6 @@ public final class TerrainHeight implements HeightField {
 			return lake;
 		}
 
-		return surface < uplift.seaLevel() ? uplift.seaLevel() : TerrainColumn.NO_WATER;
+		return surface < uplift.seaLevel() && !cutOff ? uplift.seaLevel() : TerrainColumn.NO_WATER;
 	}
 }

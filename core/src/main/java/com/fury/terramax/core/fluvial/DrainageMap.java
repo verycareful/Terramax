@@ -3,6 +3,7 @@ package com.fury.terramax.core.fluvial;
 import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.terrain.HeightField;
+import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.SharedResults;
 
 /**
@@ -14,10 +15,18 @@ import com.fury.terramax.core.util.SharedResults;
  * answer depends on its position alone.
  */
 public final class DrainageMap {
+	private static final long SALT_FLOOR = 0x9B05688C2B3E6C1FL;
+
+	/** Share of level floor around a place from which it belongs to that floor, and how that wanders. */
+	private static final double FLOOR_SHARE = 0.25;
+	private static final double FLOOR_SHARE_RANGE = 0.3;
+	private static final double FLOOR_WAVELENGTH = 160.0;
+
 	private final HeightField uplift;
 	private final LandNodes land;
 	private final LandNodes coarseLand;
 	private final RiverShaper shaper;
+	private final FractalNoise2D floorEdge;
 	private final DrainageSettings settings;
 
 	private final SharedResults<RiverArea> areas;
@@ -35,6 +44,7 @@ public final class DrainageMap {
 		this.coarseLand = new LandNodes(uplift, moisture, temperature,
 				settings.coarse().latticeBlocks(), settings.coarse().climateCells());
 		this.shaper = new RiverShaper(seed, uplift);
+		this.floorEdge = FractalNoise2D.standard(seed ^ SALT_FLOOR, 3, FLOOR_WAVELENGTH);
 		this.areas = new SharedResults<>(settings.areaCacheLimit());
 		this.settings = settings;
 	}
@@ -129,6 +139,28 @@ public final class DrainageMap {
 	/** Where the water of this point ends up: the same number all over one river's basin. */
 	public long mouthAt(final double worldX, final double worldZ) {
 		return areaAt(worldX, worldZ).mouthAt(worldX, worldZ);
+	}
+
+	/**
+	 * The level the ground here wears down to: 0, or less in a closed basin whose lake or dry
+	 * floor lies below the sea.
+	 */
+	public double shoreAt(final double worldX, final double worldZ) {
+		return areaAt(worldX, worldZ).shoreAt(worldX, worldZ);
+	}
+
+	/** True in a closed basin. The sea does not get in, however low the ground. */
+	public boolean isCutOff(final double worldX, final double worldZ) {
+		return areaAt(worldX, worldZ).endorheicAt(worldX, worldZ);
+	}
+
+	/**
+	 * The level that sediment fills lower ground to: that of the dry floor the place lies on or
+	 * drains to. {@link Double#NEGATIVE_INFINITY} where there is none. Two floors part along an uneven line.
+	 */
+	public double sedimentAt(final double worldX, final double worldZ) {
+		return areaAt(worldX, worldZ).sedimentAt(worldX, worldZ,
+				FLOOR_SHARE + FLOOR_SHARE_RANGE * floorEdge.sample(worldX, worldZ));
 	}
 
 	public boolean playaAt(final double worldX, final double worldZ) {

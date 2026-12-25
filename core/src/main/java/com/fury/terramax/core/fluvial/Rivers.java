@@ -3,6 +3,7 @@ package com.fury.terramax.core.fluvial;
 import static com.fury.terramax.core.util.Interpolation.lerp;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,9 +38,6 @@ final class Rivers {
 	/** Widths below a fall in which the river's round ends could still reach above it. */
 	private static final double BRINK_WIDTHS = 1.0;
 
-	/** Blocks that a river still has a bed in a lake, so that it opens into the water. */
-	private static final double MOUTH = 64.0;
-
 	/** Blocks above a fall in which the river's banks could reach past it, besides a width. */
 	private static final double LIP_BLOCKS = 32.0;
 
@@ -57,6 +55,7 @@ final class Rivers {
 	 * @param half0   half the width at the upstream end
 	 * @param level   water level all along
 	 * @param drowned height of the bed where the sea has flooded it, or 0 where it has not
+	 * @param atSea   whether the sea has flooded it, so that its water needs no banks
 	 * @param inLake  whether it lies in a lake, which has a shore of its own
 	 * @param brink   the fall this piece lies right under, or null
 	 * @param fall0   blocks its water falls per block at the upstream end
@@ -67,7 +66,7 @@ final class Rivers {
 	record Piece(
 			double x0, double z0, double x1, double z1, double half0, double half1,
 			double depth0, double depth1, double level, double drowned0, double drowned1,
-			boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink, Brink lip) {
+			boolean atSea, boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink, Brink lip) {
 		boolean isDrowned() {
 			return drowned0 < 0.0 || drowned1 < 0.0;
 		}
@@ -159,7 +158,7 @@ final class Rivers {
 		double[] fall = falls(stem, along);
 		double[] turn = turns(stem, along);
 		Brink[] lips = lips(stem, along);
-		double[] offshore = offshore(stem, along);
+		boolean[] lost = lostInLakes(stem);
 		Brink brink = null;
 		double fellAt = 0.0;
 
@@ -174,8 +173,8 @@ final class Rivers {
 				brink = null;
 			}
 
-			// Further out in a lake there is only the lake.
-			if (Math.min(offshore[i], offshore[i + 1]) >= MOUTH) {
+			// Past the place where their floors meet there is only the lake.
+			if (lost[i] && lost[i + 1]) {
 				continue;
 			}
 
@@ -183,7 +182,7 @@ final class Rivers {
 					stem.half[i], stem.half[i + 1],
 					RiverSize.depth(stem.flow[i]), RiverSize.depth(stem.flow[i + 1]),
 					level, drowned(stem, i, level), drowned(stem, i + 1, level),
-					isOpenWater(stem, i) && isOpenWater(stem, i + 1),
+					isAtSea(stem, level), isOpenWater(stem, i) && isOpenWater(stem, i + 1),
 					fall[i], fall[i + 1], turn[i], turn[i + 1], brink, lips[i]));
 		}
 
@@ -194,30 +193,37 @@ final class Rivers {
 		return stem.inLake[i] && !stem.strait[i];
 	}
 
-	/** Blocks along the river from each point to where it enters or leaves the open water it lies in, 0 on land. */
-	private static double[] offshore(final RiverStem stem, final double[] along) {
-		double[] offshore = new double[along.length];
-		double shore = Double.NEGATIVE_INFINITY;
+	/**
+	 * The points where a river has no bed of its own: in a lake, between where its floor first meets
+	 * that of the lake and where it leaves it again. It crosses a lake that is nowhere so deep in full.
+	 */
+	private static boolean[] lostInLakes(final RiverStem stem) {
+		boolean[] lost = new boolean[stem.points()];
+		int i = 0;
 
-		for (int i = 0; i < along.length; i++) {
+		while (i < lost.length) {
 			if (!isOpenWater(stem, i)) {
-				shore = along[i];
+				i++;
+				continue;
 			}
 
-			offshore[i] = along[i] - shore;
-		}
+			int from = -1;
+			int to = -1;
 
-		shore = Double.POSITIVE_INFINITY;
-
-		for (int i = along.length - 1; i >= 0; i--) {
-			if (!isOpenWater(stem, i)) {
-				shore = along[i];
+			for (; i < lost.length && isOpenWater(stem, i); i++) {
+				if (stem.floorsMeet[i]) {
+					from = from < 0 ? i : from;
+					to = i;
+				}
 			}
 
-			offshore[i] = Math.min(offshore[i], shore - along[i]);
+			// A river that ends in the lake never leaves it.
+			if (from >= 0) {
+				Arrays.fill(lost, from, i == lost.length ? i : to + 1, true);
+			}
 		}
 
-		return offshore;
+		return lost;
 	}
 
 	/** Water level of the piece from one point to the next. */
@@ -253,8 +259,12 @@ final class Rivers {
 		return new Brink(stem.x[i], stem.z[i], alongX / length, alongZ / length, levelOf(stem, i));
 	}
 
+	private static boolean isAtSea(final RiverStem stem, final double level) {
+		return stem.reachesSea && level <= stem.restLevel;
+	}
+
 	private static double drowned(final RiverStem stem, final int i, final double level) {
-		return level > 0.0 ? 0.0
+		return !isAtSea(stem, level) ? 0.0
 				: Math.min(0.0, Math.max(stem.bed[i], -DROWNED_DEPTHS * RiverSize.depth(stem.flow[i])));
 	}
 

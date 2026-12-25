@@ -54,6 +54,9 @@ final class RiverPaths {
 	/** Blocks over which a river grows from its spring to the water of its first cell. */
 	private static final double SPRING = 800.0;
 
+	/** Room for bends per block of river left before the lake it ends in. */
+	private static final double SHORE_ROOM = 0.3;
+
 	private final FractalNoise2D east;
 	private final FractalNoise2D south;
 	private final NearGround ground;
@@ -132,6 +135,35 @@ final class RiverPaths {
 		for (int i = 0; i < stem.points(); i++) {
 			stem.baseRoom[i] = Math.max(0.0,
 					room[i] - Math.hypot(stem.x[i] - startX[i], stem.z[i] - startZ[i]));
+		}
+
+		if (!stem.reachesSea) {
+			enterLakeOnce(stem);
+		}
+	}
+
+	/**
+	 * Keeps bends out of the lake a river ends in, and short right before its shore. A river that has
+	 * reached the lake would swing back out over land otherwise.
+	 */
+	private void enterLakeOnce(final RiverStem stem) {
+		NearGround.Reader heights = ground.reader();
+		double[] along = RiverStem.lengths(stem.x, stem.z);
+		int enters = stem.points();
+
+		while (enters > 0 && lakes.levelOf(lakes.lakeAt(
+				stem.x[enters - 1], stem.z[enters - 1], stem.basin))
+				> heights.at(stem.x[enters - 1], stem.z[enters - 1])) {
+			enters--;
+		}
+
+		if (enters == stem.points()) {
+			return;
+		}
+
+		for (int i = 0; i < stem.points(); i++) {
+			stem.baseRoom[i] = Math.min(stem.baseRoom[i],
+					SHORE_ROOM * Math.max(0.0, along[enters] - along[i]));
 		}
 	}
 

@@ -127,7 +127,7 @@ record WholeBasins(
 
 			this.gain = i -> runoff[air.block(i)];
 			this.retention = i -> kept[air.block(i)];
-			this.water = new StandingWater(flow, air, gain, retention, settings);
+			this.water = new StandingWater(flow, air, gain, retention, settings, sea);
 		}
 
 		private byte[] doubtful(final double[] highest) {

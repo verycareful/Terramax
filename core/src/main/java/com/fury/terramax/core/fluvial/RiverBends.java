@@ -144,12 +144,13 @@ final class RiverBends {
 		this.belt = new double[points];
 		this.water = new double[points];
 		double[] along = RiverStem.lengths(stem.x, stem.z);
+		double lowest = Math.min(0.0, stem.restLevel);
 
 		for (int i = 0; i < points; i++) {
 			int above = Math.max(0, i - FALL_POINTS);
 			int below = Math.min(points - 1, i + FALL_POINTS);
-			water[i] = Math.max(0.0, stem.bed[i]);
-			double fall = Math.max(0.0, Math.max(0.0, stem.bed[above]) - Math.max(0.0, stem.bed[below]))
+			water[i] = Math.max(lowest, stem.bed[i]);
+			double fall = Math.max(0.0, Math.max(lowest, stem.bed[above]) - Math.max(lowest, stem.bed[below]))
 					/ Math.max(1.0, along[below] - along[above]);
 			width[i] = RiverSize.width(stem.flow[i]);
 			ease[i] = 1.0 - ramp(FREE_FALL, STRAIGHT_FALL, fall);

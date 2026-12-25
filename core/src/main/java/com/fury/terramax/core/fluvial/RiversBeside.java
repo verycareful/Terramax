@@ -108,7 +108,7 @@ public final class RiversBeside {
 			}
 
 			// Nothing holds the water in beside a fall: where the ground is low, it runs over.
-			if (piece.level() > 0.0 && !piece.inLake() && !runsFree) {
+			if (!piece.atSea() && !piece.inLake() && !runsFree) {
 				double beyond = Math.max(0.0, distance - half - BANK_WIDTH)
 						* Math.max(LEAST_WAY, 1.0 + BANK_UNEVEN * uneven);
 				bank = Math.max(bank,

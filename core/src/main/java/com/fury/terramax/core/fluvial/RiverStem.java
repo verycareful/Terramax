@@ -36,6 +36,12 @@ final class RiverStem {
 	/** Whether it runs out in a closed basin rather than in the sea or a larger river. */
 	final boolean endsInland;
 
+	/** Whether its water gets to the sea in the end. */
+	final boolean reachesSea;
+
+	/** The level its water comes to rest at. See {@link StandingWater#restLevel}. */
+	final double restLevel;
+
 	/** The river this one runs into, or null. */
 	RiverStem into;
 
@@ -71,10 +77,14 @@ final class RiverStem {
 	 */
 	boolean[] strait;
 
+	/** Whether the point lies in a lake at least as deep there as the river, so that their floors meet. */
+	boolean[] floorsMeet;
+
 	RiverStem(
 			final long spring, final int basin, final double[] cellX, final double[] cellZ,
 			final double[] cellBed, final double[] cellFlow, final double[] cellRoom,
-			final boolean endsInland, final RiverStem into) {
+			final boolean endsInland, final boolean reachesSea, final double restLevel,
+			final RiverStem into) {
 		this.spring = spring;
 		this.basin = basin;
 		this.cellX = cellX;
@@ -83,6 +93,8 @@ final class RiverStem {
 		this.cellFlow = cellFlow;
 		this.cellRoom = cellRoom;
 		this.endsInland = endsInland;
+		this.reachesSea = reachesSea;
+		this.restLevel = restLevel;
 		this.into = into;
 	}
 
@@ -110,6 +122,7 @@ final class RiverStem {
 		half = Arrays.copyOf(half, last + 1);
 		inLake = Arrays.copyOf(inLake, last + 1);
 		strait = Arrays.copyOf(strait, last + 1);
+		floorsMeet = Arrays.copyOf(floorsMeet, last + 1);
 		into = null;
 	}
 

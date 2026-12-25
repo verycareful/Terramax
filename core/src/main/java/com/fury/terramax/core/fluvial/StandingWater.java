@@ -10,7 +10,7 @@ import java.util.stream.IntStream;
 
 /**
  * What each hollow of a routed lattice holds: a lake that overflows, one that never fills, or
- * a dry salt pan.
+ * a dry floor.
  *
  * <p><b>Climate decides whether a basin spills, not topography alone.</b> Filling
  * every depression to its rim would put brimming lakes in deserts wherever the
@@ -19,16 +19,27 @@ import java.util.stream.IntStream;
  * closed because more water leaves its surface than arrives, not because its rim
  * is unusually high.
  *
+ * <p>A basin whose floor lies below the sea is no different. No river cuts its sill lower than the
+ * sea, so with enough water it fills to that level at least, and the river runs on. With less it
+ * closes, and what water it has may stand below the sea. A lake that drains into such a basin has
+ * its sill cut toward the level of the basin instead.
+ *
  * <p>The lattice comes out changed: in a closed basin all water runs to the floor.
  */
 final class StandingWater {
-	/** Water this shallow is not a lake. Below it a closed basin reads as a dry floor. */
-	private static final double PLAYA_DEPTH_BLOCKS = 1.0;
+	/** Blocks of sediment on the floor of any closed basin. */
+	private static final double LEAST_SEDIMENT = 1.0;
+
+	/** Stands for no level floor. */
+	static final float NO_FLAT = Float.NEGATIVE_INFINITY;
+
+	private static final double SEA_LEVEL = 0.0;
 
 	private final FlowLattice flow;
 	private final Air air;
 	private final IntToDoubleFunction gain;
 	private final IntToDoubleFunction retention;
+	private final Sea sea;
 	private final DrainageSettings settings;
 	private final LakeSettings lakes;
 
@@ -36,10 +47,20 @@ final class StandingWater {
 	private final double cellShare;
 
 	private final float[] level;
+	private final float[] flat;
 	private final boolean[] terminal;
 	private final boolean[] playa;
 
 	private final List<Closed> closedBasins = new ArrayList<>();
+	private final List<Held> heldBySea = new ArrayList<>();
+
+	/**
+	 * A lake that overflows, with a sill that would lie below the sea if nothing kept it there.
+	 *
+	 * @param worn how low its water would have cut the sill
+	 */
+	private record Held(int[] cells, double floor, double worn) {
+	}
 
 	/**
 	 * A closed basin, by its floor.
@@ -57,14 +78,17 @@ final class StandingWater {
 	 * @param flow      a routed lattice
 	 * @param gain      runoff of a cell
 	 * @param retention share of a river's water that gets through a cell
+	 * @param sea       which of the ground under its level is sea
 	 */
 	StandingWater(
 			final FlowLattice flow, final Air air, final IntToDoubleFunction gain,
-			final IntToDoubleFunction retention, final DrainageSettings settings) {
+			final IntToDoubleFunction retention, final DrainageSettings settings,
+			final Sea sea) {
 		this.flow = flow;
 		this.air = air;
 		this.gain = gain;
 		this.retention = retention;
+		this.sea = sea;
 		this.settings = settings;
 		this.lakes = settings.lakes();
 		this.cellShare = settings.cellShare();
@@ -73,7 +97,9 @@ final class StandingWater {
 		this.level = new float[size];
 		this.terminal = new boolean[size];
 		this.playa = new boolean[size];
+		this.flat = new float[size];
 		Arrays.fill(level, Float.NEGATIVE_INFINITY);
+		Arrays.fill(flat, NO_FLAT);
 
 		resolve();
 	}
@@ -93,14 +119,33 @@ final class StandingWater {
 		return playa[i];
 	}
 
-	/** True where the ground lies so low that rivers grade to it, and no lake stands on it. */
-	boolean isDrowned(final int i) {
-		return flow.surface(i) <= settings.baseLevelY() && level[i] == Float.NEGATIVE_INFINITY;
+	/** Height that sediment has levelled a cell of a closed basin to, under water or not, or {@link #NO_FLAT}. */
+	double flat(final int i) {
+		return flat[i];
 	}
 
-	/** True where a river ends: at sea, in a lake that never fills, or on the floor of a basin. */
+	/** True on the bed of the sea that rivers grade to. */
+	boolean isDrowned(final int i) {
+		return sea.holds(i) && flow.surface(i) <= settings.baseLevelY();
+	}
+
+	/**
+	 * Where water comes to rest that ends up in a cell: the level of the sea, or in a closed
+	 * basin that of its lake or dry floor.
+	 *
+	 * @param mouth the cell where the water ends up
+	 */
+	double restLevel(final int mouth) {
+		return flat[mouth] == NO_FLAT ? SEA_LEVEL : Math.max(level[mouth], flat[mouth]);
+	}
+
+	/**
+	 * True where a river ends: at sea, on the floor of a basin, or in a lake that never fills. There
+	 * it runs on over the bed until the lake is as deep as the river.
+	 */
 	boolean isEnd(final int i) {
-		return flow.downstream(i) < 0 || terminal[i] || playa[i] || isDrowned(i);
+		return flow.downstream(i) < 0 || playa[i] || isDrowned(i)
+				|| terminal[i] && level[i] - flow.surface(i) >= RiverSize.depth(flow.accumulated(i));
 	}
 
 	/**
@@ -134,8 +179,11 @@ final class StandingWater {
 			flow.accumulate(gain, retention, ranks);
 			closed.forEach(this::settleClosed);
 			open = Hollows.of(flow, closed.stream().map(Basin::cells)
-					.flatMapToInt(Arrays::stream).filter(i -> level[i] < flow.filled(i)).toArray());
+					.flatMapToInt(Arrays::stream)
+					.filter(i -> level[i] < flow.filled(i) && flat[i] < flow.filled(i)).toArray());
 		}
+
+		lowerIntoBasins();
 
 		// Below a closed basin there is less water than was counted on.
 		flow.accumulate(gain, retention);
@@ -172,6 +220,11 @@ final class StandingWater {
 	 * @return the hollow if no water leaves it, or else null
 	 */
 	private Basin settle(final int[] hollow) {
+		// A dent in the bed of the sea.
+		if (sea.holds(flow.lowest(hollow))) {
+			return null;
+		}
+
 		int count = hollow.length;
 		double[] ground = new double[count];
 		double inflow = 0.0;
@@ -190,32 +243,58 @@ final class StandingWater {
 		}
 
 		Arrays.sort(ground);
-		double spill = flow.filled(hollow[0]) - wear(count, inflow, celsius / count);
+		double full = flow.filled(hollow[0]);
+		double worn = full - wear(count, inflow, celsius / count);
+		double spill = Math.max(Math.min(full, SEA_LEVEL), worn);
 		double loss = cellShare * (settings.lakeEvaporationFactor() * dryness - rain) / count;
 		Basin basin = new Basin(hollow, ground[0], inflow, loss, spill);
 		double whole = Math.floor(spill);
 
-		if (whole - ground[0] < lakes.leastDepth() || whole <= 0.0) {
-			return ground[0] <= settings.baseLevelY() ? basin : null;
+		if (whole - ground[0] < lakes.leastDepth()) {
+			return null;
 		}
 
 		if (loss * Hollows.countBelow(ground, spill) > inflow) {
 			return basin;
 		}
 
-		for (int i : hollow) {
-			if (flow.surface(i) < whole) {
-				level[i] = (float) whole;
-			}
+		fill(hollow, whole);
+
+		if (worn < spill) {
+			heldBySea.add(new Held(hollow, ground[0], worn));
 		}
 
 		return null;
 	}
 
+	private void fill(final int[] hollow, final double whole) {
+		for (int i : hollow) {
+			level[i] = flow.surface(i) < whole ? (float) whole : Float.NEGATIVE_INFINITY;
+		}
+	}
+
+	/**
+	 * Lowers the lakes whose sill was kept at the sea's level though their water runs into a closed
+	 * basin below it. One worn down to its floor is gone.
+	 */
+	private void lowerIntoBasins() {
+		int[] mouths = flow.mouths();
+
+		for (Held lake : heldBySea) {
+			double rest = restLevel(mouths[lake.cells[0]]);
+
+			if (rest < SEA_LEVEL) {
+				double whole = Math.floor(Math.max(rest, lake.worn));
+				fill(lake.cells, whole - lake.floor < lakes.leastDepth()
+						? Double.NEGATIVE_INFINITY : whole);
+			}
+		}
+	}
+
 	/**
 	 * Finds where the water of a closed basin stands, by balancing what flows in against what the
-	 * lake loses from the surface that would give it. At or below the floor there is not enough
-	 * to stand at all, and what is left is a dry playa, which is where salt collects.
+	 * lake loses from the surface that would give it. Sediment levels the lowest ground, and where
+	 * the water would hardly cover it, what is left is a dry playa, which is where salt collects.
 	 */
 	private void settleClosed(final Basin basin) {
 		// Ground the water reaches without first having to rise over a ridge between.
@@ -227,7 +306,10 @@ final class StandingWater {
 		}
 
 		double whole = Math.floor(settled);
-		boolean lake = whole - basin.floor >= lakes.leastDepth() && whole > 0.0;
+		double levelled = Math.floor(Math.max(basin.floor + LEAST_SEDIMENT, Math.min(
+				reached[(int) (lakes.levelledShare() * (reached.length - 1))],
+				Math.min(basin.highest, basin.floor + lakes.deepestSediment()))));
+		boolean lake = whole - levelled >= lakes.leastDepth();
 
 		for (int i : basin.cells) {
 			if (lake && flow.filled(i) < whole) {
@@ -235,8 +317,10 @@ final class StandingWater {
 				terminal[i] = true;
 			}
 
-			playa[i] = !lake && basin.floor >= 0.0
-					&& flow.filled(i) <= basin.floor + PLAYA_DEPTH_BLOCKS;
+			if (flow.filled(i) <= levelled) {
+				flat[i] = (float) levelled;
+				playa[i] = !lake;
+			}
 		}
 	}
 

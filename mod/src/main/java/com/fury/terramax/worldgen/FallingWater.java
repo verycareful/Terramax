@@ -31,8 +31,8 @@ public final class FallingWater {
 				pos.set(chunkPos.getBlockX(x), 0, chunkPos.getBlockZ(z));
 				TerrainColumn column = columns.at(pos.getX(), pos.getZ());
 
-				// Water at the sea's level or below it has nowhere to fall.
-				if (column.waterLevel() <= 0.0) {
+				// The sea has nowhere to fall. A river at its level may, into a basin below it.
+				if (column.isDry() || column.waterLevel() == 0.0 && !column.river().onWater()) {
 					continue;
 				}
 

@@ -34,11 +34,14 @@ record ExposureGrid(Lattice waves, Lattice inland, Lattice rise, Lattice lee) {
 	/** Blocks under the falling wind at which a place is fully sheltered. */
 	private static final double FULL_SHELTER = 12.0;
 
-	/** @param half half the width of the solved ground */
+	/**
+	 * @param cutOff where the sea does not get in, however low the ground
+	 * @param half   half the width of the solved ground
+	 */
 	static ExposureGrid of(
-			final ErosionGrid ground, final PrevailingWind wind,
+			final ErosionGrid ground, final CutOff cutOff, final PrevailingWind wind,
 			final double centreX, final double centreZ, final double half, final double usable) {
-		return new Finder(ground, wind, centreX, centreZ, half - EDGE).find(usable);
+		return new Finder(ground, cutOff, wind, centreX, centreZ, half - EDGE).find(usable);
 	}
 
 	Exposure at(final double x, final double z) {
@@ -57,9 +60,15 @@ record ExposureGrid(Lattice waves, Lattice inland, Lattice rise, Lattice lee) {
 				Lattice.readFrom(in), Lattice.readFrom(in));
 	}
 
+	/** Tells places the sea does not get into. */
+	interface CutOff {
+		boolean at(double x, double z);
+	}
+
 	/** The ground on a plain grid, and what is worked out from it. */
 	private static final class Finder {
 		private final PrevailingWind wind;
+		private final CutOff cutOff;
 		private final double centreX;
 		private final double centreZ;
 		private final double originX;
@@ -67,9 +76,10 @@ record ExposureGrid(Lattice waves, Lattice inland, Lattice rise, Lattice lee) {
 		private final int size;
 		private final double[] heights;
 
-		private Finder(final ErosionGrid ground, final PrevailingWind wind,
+		private Finder(final ErosionGrid ground, final CutOff cutOff, final PrevailingWind wind,
 				final double centreX, final double centreZ, final double half) {
 			this.wind = wind;
+			this.cutOff = cutOff;
 			this.centreX = centreX;
 			this.centreZ = centreZ;
 			this.originX = centreX - half;
@@ -115,7 +125,7 @@ record ExposureGrid(Lattice waves, Lattice inland, Lattice rise, Lattice lee) {
 
 		/** Rivers graded to the sea lie at its level, not under it. */
 		private boolean isSea(final int c) {
-			return heights[c] < WindowSolver.SHORE;
+			return heights[c] < WindowSolver.SHORE && !cutOff.at(x(c), z(c));
 		}
 
 		private boolean inside(final int i, final int j) {

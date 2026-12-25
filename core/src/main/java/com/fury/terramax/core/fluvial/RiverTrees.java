@@ -178,15 +178,18 @@ final class RiverTrees {
 			int i = cells.get(k);
 			x[k] = flow.worldX(flow.cellX(i));
 			z[k] = flow.worldZ(flow.cellZ(i));
-			bed[k] = Math.max(beds[i], water.level(i));
+			bed[k] = Math.max(Math.max(beds[i], water.flat(i)), water.level(i));
 			q[k] = riverFlow[i];
 		}
+
+		int mouth = mouths[cells.getFirst()];
 
 		// Its last cell belongs to the sea, a lake or the larger river.
 		q[count - 1] = q[count - 2];
 
-		return new RiverStem(flow.worldCell(cells.getFirst()), mouths[cells.getFirst()], x, z, bed, q,
+		return new RiverStem(flow.worldCell(cells.getFirst()), mouth, x, z, bed, q,
 				new RiverRoom(flow, root, cells).alongPath(x, z),
-				into == null && flow.surface(cells.getLast()) >= 0.0, into);
+				into == null && !water.isDrowned(cells.getLast()),
+				water.isDrowned(mouth), water.restLevel(mouth), into);
 	}
 }

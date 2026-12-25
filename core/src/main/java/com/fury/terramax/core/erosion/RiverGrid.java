@@ -38,6 +38,9 @@ final class RiverGrid {
 	/** Stands for no floor at all. */
 	private static final double NO_FLOOR = -1e4;
 
+	/** Fall per block of the level the ground wears down to, from the rim of a basin below the sea inward. */
+	private static final double SHORE_FALL = 0.25;
+
 	private final DrainageMap drainage;
 	private final double cell;
 	private final double originX;
@@ -48,10 +51,19 @@ final class RiverGrid {
 	private final double[] held;
 
 	private final Lattice floor;
+
+	/** Nodes in closed basins, which the sea does not get into. */
+	private final boolean[] cutOff;
+
+	/** Level that sediment fills each node to, or {@link LakeGrid#NO_FLAT}. */
+	private final double[] flat;
+
+	/** Level the ground wears down to, without a step at the rim of a closed basin. */
+	private final Lattice shore;
 	private final LakeGrid lakes;
 
 	/** What a tile knows of its nodes. Null where there is nothing. */
-	record RiverTile(double[] held, double[] lakeLevel) {
+	record RiverTile(double[] held, double[] lakeLevel, boolean[] cutOff, double[] shore, double[] flat) {
 	}
 
 	/**
@@ -70,14 +82,22 @@ final class RiverGrid {
 		this.originX = centreX - half - BORDER;
 		this.originZ = centreZ - half - BORDER;
 		this.held = new double[size * size];
+		this.cutOff = new boolean[size * size];
+		double[] level = new double[size * size];
 		double[] lakeLevel = new double[size * size];
+		this.flat = new double[size * size];
 
 		shared.read(Math.round(originX / cell), Math.round(originZ / cell), size, (tile, from, to) -> {
 			held[to] = tile.held() == null ? Double.NaN : tile.held()[from];
 			lakeLevel[to] = tile.lakeLevel() == null ? DrainageSample.NO_LAKE : tile.lakeLevel()[from];
+			cutOff[to] = tile.cutOff() != null && tile.cutOff()[from];
+			level[to] = tile.shore() == null ? WindowSolver.SHORE : tile.shore()[from];
+			flat[to] = tile.flat() == null ? LakeGrid.NO_FLAT : tile.flat()[from];
 		});
 
-		this.lakes = LakeGrid.of(new Lattice(originX, originZ, cell, size, lakeLevel), uplift, wander);
+		this.lakes = LakeGrid.of(new Lattice(originX, originZ, cell, size, lakeLevel), cutOff, flat,
+				uplift, wander);
+		this.shore = graded(level);
 
 		this.floor = findFloor(uplift);
 	}
@@ -86,6 +106,12 @@ final class RiverGrid {
 		return WindowTiles.of(cell, (firstX, firstZ, side) -> {
 			double[] held = new double[side * side];
 			double[] lakeLevel = new double[side * side];
+			boolean[] cutOff = new boolean[side * side];
+			double[] shore = new double[side * side];
+			double[] flat = new double[side * side];
+			boolean anyCutOff = false;
+			boolean anyBelow = false;
+			boolean anyFlat = false;
 			boolean anyRiver = false;
 			boolean anyLake = false;
 
@@ -93,14 +119,23 @@ final class RiverGrid {
 				double x = (firstX + c % side) * cell;
 				double z = (firstZ + c / side) * cell;
 				double lake = drainage.lakeSurfaceAt(x, z);
-				boolean inLake = lake > WindowSolver.SHORE;
+				cutOff[c] = drainage.isCutOff(x, z);
+				shore[c] = drainage.shoreAt(x, z);
+				flat[c] = drainage.sedimentAt(x, z);
+				// A lake at the level of the sea is held by the same shores.
+				boolean inLake = lake > WindowSolver.SHORE
+						|| lake != DrainageSample.NO_LAKE && cutOff[c];
 				held[c] = heldAt(drainage, ON_RIVER_CELLS * cell, Double.POSITIVE_INFINITY, x, z);
 				lakeLevel[c] = inLake ? lake : DrainageSample.NO_LAKE;
 				anyRiver |= !Double.isNaN(held[c]);
 				anyLake |= inLake;
+				anyCutOff |= cutOff[c];
+				anyBelow |= shore[c] < WindowSolver.SHORE;
+				anyFlat |= flat[c] != LakeGrid.NO_FLAT;
 			}
 
-			return new RiverTile(anyRiver ? held : null, anyLake ? lakeLevel : null);
+			return new RiverTile(anyRiver ? held : null, anyLake ? lakeLevel : null,
+					anyCutOff ? cutOff : null, anyBelow ? shore : null, anyFlat ? flat : null);
 		});
 	}
 
@@ -114,7 +149,7 @@ final class RiverGrid {
 		}
 
 		// The highest summits are eased once the ground is solved, and the water is not.
-		double level = river.level() > WindowSolver.SHORE
+		double level = river.level() > WindowSolver.SHORE || drainage.isCutOff(x, z)
 				? SummitEasing.undo(river.level() + OVER_WATER) : WindowSolver.SHORE;
 
 		return Math.max(level, Math.min(uplift, level + HELD_RISE * river.edge()));
@@ -155,8 +190,12 @@ final class RiverGrid {
 
 	private boolean isLakeNear(final double x, final double z) {
 		for (int k = 0; k < Neighbours.COUNT; k++) {
-			if (drainage.lakeSurfaceAt(x + Neighbours.DX[k] * RIM_KEPT, z + Neighbours.DZ[k] * RIM_KEPT)
-					> WindowSolver.SHORE) {
+			double nearX = x + Neighbours.DX[k] * RIM_KEPT;
+			double nearZ = z + Neighbours.DZ[k] * RIM_KEPT;
+			double lake = drainage.lakeSurfaceAt(nearX, nearZ);
+
+			if (lake > WindowSolver.SHORE
+					|| lake != DrainageSample.NO_LAKE && drainage.isCutOff(nearX, nearZ)) {
 				return true;
 			}
 		}
@@ -172,6 +211,38 @@ final class RiverGrid {
 	 */
 	double floorAt(final double x, final double z) {
 		return floor.at(x, z);
+	}
+
+	/** The level the ground here wears down to: the sea's, or lower inside a closed basin below it. */
+	double shoreAt(final double x, final double z) {
+		return shore.at(x, z);
+	}
+
+	/** True in a closed basin. */
+	boolean isCutOff(final double x, final double z) {
+		return cutOff[nodeAt(x, z)];
+	}
+
+	/** True where sediment covers ground of this height. */
+	boolean isLevelled(final double uplift, final double x, final double z) {
+		return uplift < flat[nodeAt(x, z)];
+	}
+
+	private int nodeAt(final double x, final double z) {
+		return (int) Math.round((z - originZ) / cell) * size
+				+ (int) Math.round((x - originX) / cell);
+	}
+
+	/** Without the grade, land on the two sides of a rim would wear toward levels far apart and part in a cliff. */
+	private Lattice graded(final double[] level) {
+		double[] graded = level.clone();
+
+		if (Arrays.stream(level).anyMatch(height -> height < WindowSolver.SHORE)) {
+			GridSweep.run(size, cell, (c, from, blocks) ->
+					graded[c] = Math.max(graded[c], graded[from] - SHORE_FALL * blocks));
+		}
+
+		return new Lattice(originX, originZ, cell, size, graded);
 	}
 
 	private Lattice findFloor(final ErosionGrid uplift) {

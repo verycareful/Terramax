@@ -35,6 +35,12 @@ public final class ErodedGround implements HeightField {
 	/** Blocks beside a river that keep a higher lake out of it. */
 	private static final double LAKE_BANK = 8.0;
 
+	/** Blocks over the lowest that sediment allows within which it is what the ground is made of. */
+	private static final double HELD_CLOSE = 0.5;
+
+	/** Least depth of a lake, enough to fill a block. */
+	private static final double LEAST_LAKE_DEPTH = 1.0;
+
 	/** Blocks past the end of a lake's reach where its water still has to be held. */
 	private static final double LAKE_EDGE = 2.0;
 
@@ -85,12 +91,25 @@ public final class ErodedGround implements HeightField {
 	}
 
 	/**
+	 * The solved ground with its rivers and lakes. A lake is deep enough to fill a block right up to
+	 * its shore, or level land hardly under its water would lie bare.
+	 */
+	private double finished(
+			final Fade fade, final List<CompletableFuture<ErodedWindow>> solved,
+			final double worldX, final double worldZ) {
+		double height = withRivers(fade, solved, worldX, worldZ);
+		double lake = drainage.lakeSurfaceAt(worldX, worldZ);
+
+		return height < lake ? Math.min(height, lake - LEAST_LAKE_DEPTH) : height;
+	}
+
+	/**
 	 * The solved ground with its river beds and banks.
 	 *
 	 * <p>They are cut here rather than in the windows, whose nodes are as far apart as a small
 	 * river is wide. The windows hold the ground along a river at its water level.
 	 */
-	private double finished(
+	private double withRivers(
 			final Fade fade, final List<CompletableFuture<ErodedWindow>> solved,
 			final double worldX, final double worldZ) {
 		double height = fade.blend(solved, window -> window.heightAt(worldX, worldZ));
@@ -100,7 +119,8 @@ public final class ErodedGround implements HeightField {
 			return holdingLake(worldX, worldZ, height);
 		}
 
-		double lowered = rivers.withDrownedValleys(worldX, worldZ, height);
+		boolean cutOff = drainage.isCutOff(worldX, worldZ);
+		double lowered = cutOff ? height : rivers.withDrownedValleys(worldX, worldZ, height);
 
 		if (lowered < height) {
 			lowered = Math.min(height, Math.max(lowered,
@@ -119,7 +139,7 @@ public final class ErodedGround implements HeightField {
 		}
 
 		// Where a river has just left a lake it runs lower, still within the lake's reach.
-		double lake = river.edge() < LAKE_BANK && river.level() > WindowSolver.SHORE
+		double lake = river.edge() < LAKE_BANK && (river.level() > WindowSolver.SHORE || cutOff)
 				? highestLakeBeside(worldX, worldZ) : DrainageSample.NO_LAKE;
 
 		return Math.max(lowered, Math.max(river.bank(),
@@ -130,7 +150,10 @@ public final class ErodedGround implements HeightField {
 	private double holdingLake(final double worldX, final double worldZ, final double height) {
 		double lake = highestLakeBeside(worldX, worldZ);
 
-		return lake > height && drainage.lakeSurfaceAt(worldX, worldZ) == DrainageSample.NO_LAKE
+		// A lake at the level of the sea needs no hold where the sea stands around it.
+		boolean holds = lake > WindowSolver.SHORE || drainage.isCutOff(worldX, worldZ);
+
+		return holds && lake > height && drainage.lakeSurfaceAt(worldX, worldZ) == DrainageSample.NO_LAKE
 				? lake : height;
 	}
 
@@ -140,6 +163,13 @@ public final class ErodedGround implements HeightField {
 						drainage.lakeSurfaceAt(worldX + LAKE_EDGE, worldZ - LAKE_EDGE)),
 				Math.max(drainage.lakeSurfaceAt(worldX - LAKE_EDGE, worldZ + LAKE_EDGE),
 						drainage.lakeSurfaceAt(worldX + LAKE_EDGE, worldZ + LAKE_EDGE)));
+	}
+
+	/** Whether sediment or the rim of a lake holds the ground up here, rather than its own rock. */
+	boolean isHeldUp(final double worldX, final double worldZ, final double surface) {
+		Fade fade = fadeAt(worldX, worldZ);
+
+		return surface < HELD_CLOSE + fade.blend(windowsOf(fade), window -> window.lakeFloorAt(worldX, worldZ));
 	}
 
 	/** Looks for windows here before solving them, and leaves every solved one here. */
