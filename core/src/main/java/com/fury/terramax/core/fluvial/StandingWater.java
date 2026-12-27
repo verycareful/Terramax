@@ -35,6 +35,11 @@ final class StandingWater {
 
 	private static final double SEA_LEVEL = 0.0;
 
+	private static final int LOSS_PASSES = 2;
+
+	/** Blocks that a lake stands under a gap in its rim, as {@link LakeShore} has it. */
+	private static final double UNDER_GAP = 0.5;
+
 	private final FlowLattice flow;
 	private final Air air;
 	private final IntToDoubleFunction gain;
@@ -48,6 +53,9 @@ final class StandingWater {
 
 	private final float[] level;
 	private final float[] flat;
+
+	/** What a lake loses to the air, taken from the river where it leaves. */
+	private final float[] taken;
 	private final boolean[] terminal;
 	private final boolean[] playa;
 
@@ -86,7 +94,8 @@ final class StandingWater {
 			final Sea sea) {
 		this.flow = flow;
 		this.air = air;
-		this.gain = gain;
+		this.taken = new float[flow.size()];
+		this.gain = i -> gain.applyAsDouble(i) - taken[i];
 		this.retention = retention;
 		this.sea = sea;
 		this.settings = settings;
@@ -102,6 +111,11 @@ final class StandingWater {
 		Arrays.fill(flat, NO_FLAT);
 
 		resolve();
+	}
+
+	/** Runoff of a cell, less what the lake that overflows there has lost. */
+	double gain(final int i) {
+		return gain.applyAsDouble(i);
 	}
 
 	/** Water level over a cell in whole blocks, or {@link DrainageSample#NO_LAKE}. */
@@ -157,6 +171,13 @@ final class StandingWater {
 		List<int[]> open = Hollows.of(flow);
 		int[] ranks = IntStream.range(0, flow.size()).toArray();
 		flow.accumulate(gain, retention);
+
+		// What one lake loses is missing in the next, so the losses are worked out a few times over.
+		for (int pass = 0; pass < LOSS_PASSES; pass++) {
+			open.forEach(this::settle);
+			heldBySea.clear();
+			flow.accumulate(gain, retention);
+		}
 
 		while (true) {
 			List<Basin> closed = new ArrayList<>();
@@ -225,6 +246,13 @@ final class StandingWater {
 			return null;
 		}
 
+		int rim = beyond(hollow);
+		fill(hollow, Double.NEGATIVE_INFINITY);
+
+		if (rim >= 0) {
+			taken[rim] = 0.0f;
+		}
+
 		int count = hollow.length;
 		double[] ground = new double[count];
 		double inflow = 0.0;
@@ -244,7 +272,9 @@ final class StandingWater {
 
 		Arrays.sort(ground);
 		double full = flow.filled(hollow[0]);
-		double worn = full - wear(count, inflow, celsius / count);
+		// A gap is as low as its water has cut it.
+		double worn = full - (rim >= 0 && flow.isGap(rim) ? UNDER_GAP
+				: wear(count, inflow, celsius / count));
 		double spill = Math.max(Math.min(full, SEA_LEVEL), worn);
 		double loss = cellShare * (settings.lakeEvaporationFactor() * dryness - rain) / count;
 		Basin basin = new Basin(hollow, ground[0], inflow, loss, spill);
@@ -259,6 +289,10 @@ final class StandingWater {
 		}
 
 		fill(hollow, whole);
+
+		if (rim >= 0) {
+			taken[rim] = (float) Math.max(0.0, loss * Hollows.countBelow(ground, whole));
+		}
 
 		if (worn < spill) {
 			heldBySea.add(new Held(hollow, ground[0], worn));

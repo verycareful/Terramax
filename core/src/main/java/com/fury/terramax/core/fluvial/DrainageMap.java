@@ -68,7 +68,7 @@ public final class DrainageMap {
 		long x = (long) Math.floor(worldX / settings.areaBlocks());
 		long z = (long) Math.floor(worldZ / settings.areaBlocks());
 
-		return areas.at(x, z, () -> RiverArea.solve(x, z, land, coarseLand, settings));
+		return areas.at(x, z, () -> RiverArea.solve(x, z, uplift, land, coarseLand, settings));
 	}
 
 	/** Everything the terrain needs to know about drainage at one column. */

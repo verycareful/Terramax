@@ -1,6 +1,7 @@
 package com.fury.terramax.core.fluvial;
 
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.List;
 import java.util.function.IntPredicate;
 import java.util.function.IntToDoubleFunction;
@@ -52,6 +53,9 @@ final class FlowLattice {
 
 	private final int[] floodParent;
 	private final int[] processOrder;
+
+	/** Cells whose height is that of a gap beside the node. */
+	private final BitSet gaps = new BitSet();
 
 	public FlowLattice(
 			final int width, final int depth, final double spacingBlocks,
@@ -155,6 +159,27 @@ final class FlowLattice {
 	/** True where the cell sits below its own filled level, so it is under water. */
 	public boolean submerged(final int i) {
 		return filled[i] > surface[i];
+	}
+
+	/**
+	 * Lets water through a cell at the height of a gap that misses its node. The flood has to be run
+	 * again after.
+	 *
+	 * @return whether the gap lies lower than what was known of the cell
+	 */
+	boolean openGap(final int i, final double height) {
+		if (height >= surface[i]) {
+			return false;
+		}
+
+		surface[i] = height;
+		gaps.set(i);
+
+		return true;
+	}
+
+	boolean isGap(final int i) {
+		return gaps.get(i);
 	}
 
 	/** The ground at every cell, row by row, for the caller to fill in. */

@@ -37,7 +37,10 @@ final class RiverShaper {
 	 */
 	void shape(final RiverTree tree, final LakeLevels lakes) {
 		NearGround ground = new NearGround(uplift);
-		new RiverLevels(seed, uplift, lakes).fill(layAndBend(tree, new RiverPaths(seed, ground, lakes), ground));
+		List<RiverStem> laid = layAndBend(tree, new RiverPaths(seed, ground, lakes), ground);
+		List<RiverStem> finished = new RiverLevels(seed, uplift, lakes).fill(laid);
+		laid.forEach(finished::remove);
+		tree.stems().addAll(finished);
 	}
 
 	/**

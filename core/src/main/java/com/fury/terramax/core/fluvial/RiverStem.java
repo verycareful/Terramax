@@ -126,6 +126,25 @@ final class RiverStem {
 		into = null;
 	}
 
+	/** The river from one of its points on, as one of its own. Takes over what this one runs into. */
+	RiverStem startingAt(final int first) {
+		int count = points();
+		// Where it begins tells it from the river it was part of.
+		RiverStem rest = new RiverStem(31 * spring + Double.doubleToLongBits(x[first] + z[first]), basin,
+				cellX, cellZ, cellBed, cellFlow, cellRoom, endsInland, reachesSea, restLevel, into);
+		rest.joinAt = joinAt;
+		rest.x = Arrays.copyOfRange(x, first, count);
+		rest.z = Arrays.copyOfRange(z, first, count);
+		rest.flow = Arrays.copyOfRange(flow, first, count);
+		rest.bed = Arrays.copyOfRange(bed, first, count);
+		rest.half = Arrays.copyOfRange(half, first, count);
+		rest.inLake = Arrays.copyOfRange(inLake, first, count);
+		rest.strait = Arrays.copyOfRange(strait, first, count);
+		rest.floorsMeet = Arrays.copyOfRange(floorsMeet, first, count);
+
+		return rest;
+	}
+
 	/** Lets the river dwindle toward its end, where it seeps away. */
 	void seepAway() {
 		double[] along = lengths(x, z);

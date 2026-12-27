@@ -1,7 +1,10 @@
 package com.fury.terramax.core.fluvial;
 
+import com.fury.terramax.core.terrain.HeightField;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntPredicate;
 import java.util.function.IntToDoubleFunction;
 
@@ -28,6 +31,12 @@ record WholeBasins(
 	 * with the deficit actually present.
 	 */
 	private static final double CHANNEL_LOSS_LENGTH_BLOCKS = 400_000.0;
+
+	/**
+	 * Times that gaps are looked for. A lake let out of one hollow may fill the next. What is left
+	 * then is small, and {@link LakeShore} lowers those lakes by themselves.
+	 */
+	private static final int GAP_ROUNDS = 3;
 
 	/** Cells along the edge in which a river may be missing water from beyond it. */
 	private static final int EDGE_CELLS = 2;
@@ -59,20 +68,30 @@ record WholeBasins(
 	 * @param areaX  number of the area, counted from the world's origin
 	 * @param around how far past the area its basins must be whole, in blocks
 	 * @param first  margins to begin with. They change the time this takes, not the outcome
+	 * @param uplift the land itself, to find gaps between the nodes. Null to go by the nodes alone
 	 */
 	static WholeBasins of(
 			final long areaX, final long areaZ, final LandNodes land,
-			final DrainageSettings settings, final double around, final Margins first) {
+			final DrainageSettings settings, final double around, final Margins first,
+			final HeightField uplift) {
 		int limit = (int) (settings.areaMarginLimitBlocks() / settings.areaMarginBlocks());
 		Margins margins = first;
+		boolean findGaps = uplift != null;
 
 		while (true) {
-			Attempt attempt = new Attempt(areaX, areaZ, land, settings, margins);
-			int missing = attempt.sidesMissing((int) Math.ceil(around / settings.latticeBlocks()));
+			Attempt attempt = new Attempt(areaX, areaZ, land, uplift, settings, margins);
+			int cells = (int) Math.ceil(around / settings.latticeBlocks());
+			int missing = attempt.sidesMissing(cells);
+
+			// Gaps take long to look for, and water that finds one may run to another basin.
+			if (findGaps && margins.wider(missing, limit).equals(margins) && attempt.openGaps()) {
+				missing |= attempt.sidesMissing(cells);
+			}
+
 			Margins wider = margins.wider(missing, limit);
 
 			if (wider.equals(margins)) {
-				return new WholeBasins(attempt.flow, attempt.water, attempt.gain, attempt.retention,
+				return new WholeBasins(attempt.flow, attempt.water, attempt.water::gain, attempt.retention,
 						attempt.area, margins, missing == Sides.NONE);
 			}
 
@@ -85,16 +104,21 @@ record WholeBasins(
 		private final FlowLattice flow;
 		private final LatticeSquare area;
 		private final Sea sea;
-		private final StandingWater water;
+		private final Air air;
+		private final HeightField uplift;
+		private final DrainageSettings settings;
+		private StandingWater water;
 		private final IntToDoubleFunction gain;
 		private final IntToDoubleFunction retention;
 
 		/** The sides that could change the flooded level of a cell. */
-		private final byte[] doubtful;
+		private byte[] doubtful;
 
 		Attempt(
 				final long areaX, final long areaZ, final LandNodes land,
-				final DrainageSettings settings, final Margins margins) {
+				final HeightField uplift, final DrainageSettings settings, final Margins margins) {
+			this.uplift = uplift;
+			this.settings = settings;
 			double spacing = settings.latticeBlocks();
 			int areaCells = (int) Math.round(settings.areaBlocks() / spacing);
 			int step = (int) Math.round(settings.areaMarginBlocks() / spacing);
@@ -106,15 +130,8 @@ record WholeBasins(
 					areaCells + (margins.west + margins.east) * step,
 					areaCells + (margins.north + margins.south) * step,
 					spacing, firstX * spacing, firstZ * spacing);
-			Air air = land.read(firstX, firstZ, flow.width(), flow.depth(), flow.surface());
+			this.air = land.read(firstX, firstZ, flow.width(), flow.depth(), flow.surface());
 			this.sea = new Sea(flow);
-
-			IntPredicate seaBed = i -> sea.holds(i) && flow.surface(i) <= settings.baseLevelY();
-			CompletableFuture<double[]> highest = CompletableFuture.supplyAsync(() ->
-					flow.highestLevels(i -> seaBed.test(i) && sea.unsureSides(i) == Sides.NONE));
-			flow.floodFill(seaBed);
-			flow.route(seaBed);
-			this.doubtful = doubtful(highest.join());
 
 			double[] runoff = new double[air.rain().length];
 			double[] kept = new double[runoff.length];
@@ -127,7 +144,52 @@ record WholeBasins(
 
 			this.gain = i -> runoff[air.block(i)];
 			this.retention = i -> kept[air.block(i)];
+			solve();
+		}
+
+		private void solve() {
+			IntPredicate seaBed = i -> sea.holds(i) && flow.surface(i) <= settings.baseLevelY();
+			CompletableFuture<double[]> highest = CompletableFuture.supplyAsync(() ->
+					flow.highestLevels(i -> seaBed.test(i) && sea.unsureSides(i) == Sides.NONE));
+			flow.floodFill(seaBed);
+			flow.route(seaBed);
+			this.doubtful = doubtful(highest.join());
 			this.water = new StandingWater(flow, air, gain, retention, settings, sea);
+		}
+
+		/**
+		 * Lets lakes out where the ground between the nodes lies lower than their water. Each lake
+		 * then stands at its real rim, and its river leaves through the gap.
+		 *
+		 * @return whether there was a gap
+		 */
+		boolean openGaps() {
+			Set<LakeLevels.Tight> tight = ConcurrentHashMap.newKeySet();
+			boolean any = false;
+
+			for (int round = 0; round < GAP_ROUNDS; round++) {
+				LakeLevels lakes = new LakeLevels(
+						flow, water, flow.mouths(), uplift, settings.lakes().leastDepth());
+				boolean opened = false;
+
+				for (LakeShore.Gap gap : lakes.gaps(this::restsAt, tight)) {
+					opened |= !sea.holds(gap.cell()) && flow.openGap(gap.cell(), gap.height());
+				}
+
+				if (!opened) {
+					return any;
+				}
+
+				any = true;
+				solve();
+			}
+
+			return any;
+		}
+
+		private double restsAt(final int i) {
+			return sea.holds(i) ? 0.0
+					: Math.max(flow.surface(i), Math.max(water.level(i), water.flat(i)));
 		}
 
 		private byte[] doubtful(final double[] highest) {

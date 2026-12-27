@@ -2,6 +2,7 @@ package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.fluvial.ChannelNetwork.Segment;
 import com.fury.terramax.core.fluvial.Rivers.Piece;
+import com.fury.terramax.core.terrain.HeightField;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -75,7 +76,8 @@ public final class RiverArea {
 	public record Comparison(int shared, int different) {
 	}
 
-	private RiverArea(final WholeBasins basins, final DrainageSettings settings) {
+	private RiverArea(
+			final WholeBasins basins, final HeightField uplift, final DrainageSettings settings) {
 		FlowLattice flow = basins.flow();
 		LatticeSquare kept = basins.area().grown(SEARCH_CELLS);
 		this.marginBlocks = basins.margins().widest() * settings.areaMarginBlocks();
@@ -89,7 +91,8 @@ public final class RiverArea {
 		double[] catchment = new double[flow.size()];
 		flow.gather(i -> 1.0, i -> 1.0, catchment);
 		int[] mouths = flow.mouths();
-		this.lakes = new LakeLevels(flow, standing, mouths);
+		this.lakes = new LakeLevels(flow, standing, mouths, uplift,
+				settings.lakes().leastDepth()).ready();
 
 		ChannelCourses courses = new ChannelCourses(flow, standing, catchment, settings);
 		this.channels = new ChannelNetwork(courses.within(kept),
@@ -133,19 +136,20 @@ public final class RiverArea {
 	/**
 	 * Solves the area with these numbers, counted in areas from the world's origin.
 	 *
+	 * @param uplift     the land itself, for the shores of lakes
 	 * @param coarseLand the same land at the nodes of {@link DrainageSettings#coarse}
 	 */
 	static RiverArea solve(
-			final long areaX, final long areaZ, final LandNodes land, final LandNodes coarseLand,
-			final DrainageSettings settings) {
+			final long areaX, final long areaZ, final HeightField uplift,
+			final LandNodes land, final LandNodes coarseLand, final DrainageSettings settings) {
 		double around = (SEARCH_CELLS + ChannelCourses.SMOOTHING_PASSES + 1) * settings.latticeBlocks();
 
 		// A coarse solve takes next to no time and mostly finds the margins the fine one needs.
 		WholeBasins.Margins margins = WholeBasins.of(areaX, areaZ, coarseLand, settings.coarse(),
-				around, WholeBasins.LEAST_MARGINS).margins();
+				around, WholeBasins.LEAST_MARGINS, null).margins();
 
 		return new RiverArea(
-				WholeBasins.of(areaX, areaZ, land, settings, around, margins), settings);
+				WholeBasins.of(areaX, areaZ, land, settings, around, margins, uplift), uplift, settings);
 	}
 
 	/** How far past the area had to be solved, on the side that needed most. */

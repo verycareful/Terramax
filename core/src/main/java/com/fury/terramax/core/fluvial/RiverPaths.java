@@ -116,7 +116,7 @@ final class RiverPaths {
 		}
 
 		if (stem.endsInland && lakes.lakeAt(stem.x[count - 1], stem.z[count - 1], stem.basin)
-				== LakeLevels.NONE) {
+				== null) {
 			stem.seepAway();
 		}
 
@@ -151,7 +151,7 @@ final class RiverPaths {
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 		int enters = stem.points();
 
-		while (enters > 0 && lakes.levelOf(lakes.lakeAt(
+		while (enters > 0 && LakeLevels.levelOf(lakes.lakeAt(
 				stem.x[enters - 1], stem.z[enters - 1], stem.basin))
 				> heights.at(stem.x[enters - 1], stem.z[enters - 1])) {
 			enters--;
