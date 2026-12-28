@@ -139,6 +139,11 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 	}
 
 	@Override
+	public boolean has(final long indexX, final long indexZ) {
+		return Files.exists(file(indexX, indexZ));
+	}
+
+	@Override
 	public void save(final long indexX, final long indexZ, final ErodedWindow window) {
 		Path file = file(indexX, indexZ);
 

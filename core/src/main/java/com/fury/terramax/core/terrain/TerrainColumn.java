@@ -24,8 +24,23 @@ public record TerrainColumn(
 	/** Dry ground. Below every height, so comparing it with the surface reads as dry. */
 	public static final double NO_WATER = Double.NEGATIVE_INFINITY;
 
+	private static final double BLOCK_CENTRE = 0.5;
+
 	public boolean isDry() {
 		return waterLevel == NO_WATER;
+	}
+
+	/**
+	 * Whether water fills a block here. Ground and water both fill the blocks whose middle they
+	 * reach, so ground a little under the water's level still stands dry.
+	 */
+	public boolean isUnderWater() {
+		return holdsWater(surface, waterLevel);
+	}
+
+	/** {@link #isUnderWater}, for a caller that has no column. */
+	public static boolean holdsWater(final double surface, final double waterLevel) {
+		return Math.ceil(waterLevel - BLOCK_CENTRE) > Math.ceil(surface - BLOCK_CENTRE);
 	}
 
 	/** The landform with the most say here, a plume included. */

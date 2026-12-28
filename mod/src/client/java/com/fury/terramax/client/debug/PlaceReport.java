@@ -1,5 +1,6 @@
 package com.fury.terramax.client.debug;
 
+import com.fury.terramax.core.biome.BiomeSpot;
 import com.fury.terramax.core.climate.Moisture;
 import com.fury.terramax.core.climate.RainBand;
 import com.fury.terramax.core.climate.SurfaceClimate;
@@ -44,6 +45,7 @@ final class PlaceReport {
 		TerrainColumn column = columns.at(feet.getX(), feet.getZ());
 		List<String> lines = new ArrayList<>();
 		addClimate(lines, columns.world(), column, feet);
+		addBiome(lines, columns.biomeAt(feet.getX(), feet.getZ()));
 		addLandform(lines, columns.world(), column, feet);
 		addGround(lines, columns, column, feet);
 		addWater(lines, columns.world().drainage(), column, feet);
@@ -67,6 +69,13 @@ final class PlaceReport {
 				air.humidity() * PERCENT));
 		lines.add(line("Way from equator to pole: %.0f%%, wind to the %s, speed %.2f",
 				latitude * PERCENT, Heading.of(wind.eastward(), wind.southward()), wind.speed()));
+	}
+
+	/** The row of the table of biomes that applies, which near an edge is that of a place beside. */
+	private static void addBiome(final List<String> lines, final BiomeSpot spot) {
+		lines.add(line("Biome by the table: %s, for %s, %s, %s",
+				spot.biome().replace('_', ' '), name(spot.place()), name(spot.temperature()),
+				name(spot.rain())));
 	}
 
 	private static void addLandform(

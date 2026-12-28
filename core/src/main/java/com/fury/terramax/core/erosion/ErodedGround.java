@@ -249,6 +249,30 @@ public final class ErodedGround implements HeightField {
 		return asked;
 	}
 
+	/** Whether the ground here is solved, in memory or in the store, so that reading it takes no solve. */
+	public boolean isKept(final double worldX, final double worldZ) {
+		Fade fade = fadeAt(worldX, worldZ);
+
+		for (int i = 0; i < Fade.WINDOWS; i++) {
+			if (fade.shares()[i] > 0.0 && !isKept(fade.indexX(i), fade.indexZ(i))) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private boolean isKept(final long indexX, final long indexZ) {
+		CompletableFuture<ErodedWindow> known;
+
+		synchronized (windows) {
+			known = windows.get(key(indexX, indexZ));
+		}
+
+		return known != null && known.isDone() && !known.isCompletedExceptionally()
+				|| store.has(indexX, indexZ);
+	}
+
 	/** The height here if every window it needs is solved, or empty. Never starts a solve. */
 	public OptionalDouble heightIfSolved(final double worldX, final double worldZ) {
 		Fade fade = fadeAt(worldX, worldZ);

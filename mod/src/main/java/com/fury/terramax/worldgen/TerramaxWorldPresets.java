@@ -1,7 +1,6 @@
 package com.fury.terramax.worldgen;
 
 import com.fury.terramax.Terramax;
-import com.fury.terramax.biome.TerramaxBiomes;
 
 import java.util.Map;
 
@@ -45,8 +44,8 @@ public final class TerramaxWorldPresets {
 		return new LevelStem(
 				context.lookup(Registries.DIMENSION_TYPE).getOrThrow(TerramaxDimensionTypes.OVERWORLD),
 				new NoiseBasedChunkGenerator(
-						new TerramaxBiomeSource(
-								context.lookup(Registries.BIOME).getOrThrow(TerramaxBiomes.STEPPE)),
+						TerramaxBiomeSource.current(
+								context.lookup(Registries.BIOME), context.lookup(Registries.PLACED_FEATURE)),
 						Holder.direct(TerramaxNoiseSettings.create())));
 	}
 

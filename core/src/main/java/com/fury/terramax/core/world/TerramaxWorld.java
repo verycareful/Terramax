@@ -1,5 +1,6 @@
 package com.fury.terramax.core.world;
 
+import com.fury.terramax.core.biome.BiomeField;
 import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
@@ -32,6 +33,7 @@ import java.util.function.BiConsumer;
  * @param terrain        the finished surface
  * @param roughTerrain   the same ground eroded on the coarsest grid alone. For searches over
  *                       wide areas: it can be tens of blocks off, so check what it finds
+ * @param biomes         the biome of each column of either terrain
  */
 public record TerramaxWorld(
 		long seed, WorldSettings settings,
@@ -39,7 +41,7 @@ public record TerramaxWorld(
 		TemperatureField temperature, WindField wind, MoistureField gatingMoisture,
 		RegionMap regions, UpliftHeight uplift,
 		DrainageMap drainage,
-		TerrainHeight terrain, TerrainHeight roughTerrain) {
+		TerrainHeight terrain, TerrainHeight roughTerrain, BiomeField biomes) {
 
 	/**
 	 * Rain at or below which the ground counts as fully arid.
@@ -104,7 +106,8 @@ public record TerramaxWorld(
 						solver.rocks(), solver.covers()),
 				new TerrainHeight(seed, uplift, drainage,
 						new ErodedGround(solver::solveRoughly, drainage, erosion.rough()),
-						solver.rocks(), solver.covers()));
+						solver.rocks(), solver.covers()),
+				new BiomeField(seed, uplift, drainage, solver.rocks(), temperature));
 	}
 
 	/**

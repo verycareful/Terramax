@@ -2,6 +2,7 @@ package com.fury.terramax.core.erosion;
 
 import static com.fury.terramax.core.util.Interpolation.lerp;
 
+import com.fury.terramax.core.climate.LocalClimate;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.geology.RockColumn;
 import com.fury.terramax.core.geology.RockHistory;
@@ -34,6 +35,13 @@ public final class RockField {
 	/** How the ground wears at a place, which includes its climate. */
 	GroundStyle styleAt(final double x, final double z) {
 		return cornerAt(x, z).style();
+	}
+
+	/** The climate that the ground and its cover follow. */
+	public LocalClimate climateAt(final double x, final double z) {
+		GroundStyle style = styleAt(x, z);
+
+		return new LocalClimate(style.rain(), style.seaTemperature());
 	}
 
 	/** The rock at each height of a place, in blocks above the sea. */

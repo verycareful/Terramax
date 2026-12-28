@@ -54,6 +54,11 @@ public final class TerrainHeight implements HeightField {
 		return ground.heightIfSolved(worldX, worldZ);
 	}
 
+	/** Whether the ground here has been solved before. See {@link ErodedGround#isKept}. */
+	public boolean isKept(final double worldX, final double worldZ) {
+		return ground.isKept(worldX, worldZ);
+	}
+
 	/** Gets the ground ready where these travellers are heading. See {@link ErodedGround#prepareFor}. */
 	public void prepareFor(final Collection<Traveller> travellers) {
 		ground.prepareFor(travellers);
@@ -94,6 +99,11 @@ public final class TerrainHeight implements HeightField {
 		return covers.at(worldX, worldZ, ground, column.surface(), column.waterLevel(), column.river());
 	}
 
+	/** Whether fresh snow stays at this height above the sea. Never waits for ground to be solved. */
+	public boolean snowSettlesAt(final double worldX, final double worldZ, final double height) {
+		return covers.snowSettlesAt(worldX, worldZ, height);
+	}
+
 	/** The height here with everything that explains it. */
 	public TerrainColumn columnAt(final double worldX, final double worldZ) {
 		MarginWeights margins = new MarginWeights();
@@ -106,6 +116,22 @@ public final class TerrainHeight implements HeightField {
 				surface,
 				waterLevel(surface, drainage.lakeSurfaceAt(worldX, worldZ), river,
 						drainage.isCutOff(worldX, worldZ)), drain, river, built, margins);
+	}
+
+	/**
+	 * What the place would be without rivers and erosion. Needs no ground solved, so it can be
+	 * asked about wide areas; the finished ground lies lower almost everywhere.
+	 */
+	public TerrainColumn unerodedColumnAt(final double worldX, final double worldZ) {
+		MarginWeights margins = new MarginWeights();
+		UpliftHeight.Sample built = uplift.sample(worldX, worldZ, margins);
+		double surface = built.height();
+
+		return new TerrainColumn(
+				surface,
+				waterLevel(surface, drainage.lakeSurfaceAt(worldX, worldZ), RiverSample.NONE,
+						drainage.isCutOff(worldX, worldZ)),
+				drainage.sample(worldX, worldZ), RiverSample.NONE, built, margins);
 	}
 
 	/**

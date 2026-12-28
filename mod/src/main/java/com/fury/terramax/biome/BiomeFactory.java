@@ -9,6 +9,7 @@ import net.minecraft.data.worldgen.BiomeDefaultFeatures;
 import net.minecraft.data.worldgen.biome.OverworldBiomes;
 import net.minecraft.data.worldgen.placement.CavePlacements;
 import net.minecraft.data.worldgen.placement.OrePlacements;
+import net.minecraft.data.worldgen.placement.VegetationPlacements;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.util.valueproviders.UniformInt;
@@ -65,7 +66,7 @@ public final class BiomeFactory {
 	}
 
 	/**
-	 * Steppe: cold, dry, open grassland. Tall grass and effectively nothing else.
+	 * Steppe: cold, dry, open grassland. Grass and effectively nothing else.
 	 *
 	 * <p>No trees, no flowers, and no extra vegetation by design. Precipitation is
 	 * off, which is what makes it read as arid rather than merely cold.
@@ -90,10 +91,9 @@ public final class BiomeFactory {
 		// Only schist and granite hold emeralds, so they stay with the mountains in any biome.
 		BiomeDefaultFeatures.addExtraEmeralds(generation);
 
-		// Savanna grass is the tall-grass-heavy set. Deliberately no addSavannaTrees,
-		// no flowers, and no addDefaultExtraVegetation: the steppe is open ground.
-		BiomeDefaultFeatures.addSavannaGrass(generation);
-		BiomeDefaultFeatures.addSavannaExtraGrass(generation);
+		// The meadow's grass without its flowers. Deliberately no trees and no
+		// addDefaultExtraVegetation: the steppe is open ground.
+		generation.addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, VegetationPlacements.PATCH_GRASS_MEADOW);
 
 		// Deliberately NOT BiomeDefaultFeatures.farmAnimals: that adds cows, sheep,
 		// pigs and chickens. The steppe gets horses and rabbits and nothing else.

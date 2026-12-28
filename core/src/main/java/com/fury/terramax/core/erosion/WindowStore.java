@@ -17,12 +17,20 @@ public interface WindowStore {
 		}
 
 		@Override
+		public boolean has(final long indexX, final long indexZ) {
+			return false;
+		}
+
+		@Override
 		public void save(final long indexX, final long indexZ, final ErodedWindow window) {
 		}
 	};
 
 	/** The window of this number, or empty if it has to be solved. */
 	Optional<ErodedWindow> load(long indexX, long indexZ);
+
+	/** Whether {@link #load} is likely to find the window. Reads nothing. */
+	boolean has(long indexX, long indexZ);
 
 	void save(long indexX, long indexZ, ErodedWindow window);
 }

@@ -1,6 +1,7 @@
 package com.fury.terramax.worldgen;
 
 import com.fury.terramax.Terramax;
+import com.fury.terramax.core.biome.BiomeSpot;
 import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.geology.SandstoneKind;
@@ -135,6 +136,11 @@ public final class TerrainColumns {
 		}
 
 		return cover;
+	}
+
+	/** The biome of a column. Not remembered. */
+	public BiomeSpot biomeAt(final int blockX, final int blockZ) {
+		return world.biomes().at(blockX, blockZ, at(blockX, blockZ), world.terrain());
 	}
 
 	/** The highest block whose middle is under the surface, given in blocks above the sea. */

@@ -6,6 +6,7 @@
 		"BeardifierAccessor",
 		"ChunkGeneratorMixin",
 		"ChunkGeneratorStructureStateMixin",
+		"ClimateSamplerMixin",
 		"CompileContextMixin",
 		"MaterialRuleContextMixin",
 		"NoiseBasedChunkGeneratorMixin",

@@ -10,4 +10,9 @@ package com.fury.terramax.worldgen;
 public interface TerrainSource {
 	/** The terrain for this world's seed. The same instance every time for one version. */
 	TerrainColumns terramax$columns(int generationVersion);
+
+	/** Something made by a world that passes on the world's terrain. */
+	interface Carrier {
+		void terramax$carry(TerrainSource source);
+	}
 }

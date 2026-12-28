@@ -4,6 +4,7 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.fluvial.RiverSample;
+import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.util.FractalNoise2D;
 
 /**
@@ -24,8 +25,6 @@ public final class CoverField {
 	private static final long SALT_DRIFT = 0xB5C0FBCFL;
 	private static final long SALT_RAGGED = 0xE9B5DBA5L;
 	private static final long SALT_CLUMP = 0x3956C25BL;
-
-	private static final double BLOCK_CENTRE = 0.5;
 
 	/** Width in blocks of the clumps that edges between covers break up in, and their say. */
 	private static final double RAGGED_WIDTH = 9.0;
@@ -187,12 +186,18 @@ public final class CoverField {
 				style.seaTemperature() - temperature.cooling(surface), patch.sample(x, z),
 				RAGGED_SAY * ragged.sample(x, z));
 
-		if (holdsWater(surface, waterLevel)) {
+		if (TerrainColumn.holdsWater(surface, waterLevel)) {
 			return (river.onWater() ? riverBed(site, river) : underWater(site))
 					.under(snow.onWater(site, river.onWater()));
 		}
 
 		return onDryGround(site, river, ground).under(snow.onLand(site));
+	}
+
+	/** Whether fresh snow stays at this height. Needs no solved ground. */
+	public boolean snowSettlesAt(final double x, final double z, final double height) {
+		return rocks.climateAt(x, z).seaTemperature() - temperature.cooling(height)
+				< TemperatureField.SNOWLINE_CELSIUS;
 	}
 
 	private GroundCover onDryGround(
@@ -214,14 +219,6 @@ public final class CoverField {
 				&& site.slope() < LEVEL_BED_SLOPE;
 
 		return onLand(site, laidDown ? RIVER_LOAD : loose);
-	}
-
-	/**
-	 * Whether water fills a block here. Ground and water both fill the blocks whose middle they
-	 * reach, so ground a little under the water's level still stands dry.
-	 */
-	private static boolean holdsWater(final double surface, final double waterLevel) {
-		return Math.ceil(waterLevel - BLOCK_CENTRE) > Math.ceil(surface - BLOCK_CENTRE);
 	}
 
 	/** What a river's bed is made of: gravel where the water is fast or a bend slows it, else sand or mud. */

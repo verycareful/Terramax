@@ -2,6 +2,8 @@ package com.fury.terramax.biome;
 
 import com.fury.terramax.Terramax;
 
+import java.util.Set;
+
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
@@ -11,13 +13,16 @@ import net.minecraft.world.level.levelgen.carver.WorldCarver;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 /**
- * The list of biomes Terramax adds. One constant per biome, and nothing else.
+ * The list of biomes Terramax adds.
  *
- * <p>Adding a biome means adding a key here and a factory method in
- * {@link BiomeFactory}. Nothing in datagen or placement needs to change.
+ * <p>Adding a biome means adding a key and its name here, a factory method in
+ * {@link BiomeFactory}, and its rows in {@code core}'s table of biomes.
  */
 public final class TerramaxBiomes {
 	public static final ResourceKey<Biome> STEPPE = key("steppe");
+
+	/** The names of all of them. A name not among these is a vanilla biome's. */
+	public static final Set<String> NAMES = Set.of(STEPPE.identifier().getPath());
 
 	private TerramaxBiomes() {
 	}
