@@ -22,9 +22,19 @@ public final class RockHistory {
 	private static final long SALT_CORE = 0x1F83D9ABL;
 	private static final long SALT_BURIAL = 0x5BE0CD19L;
 	private static final long SALT_SAG = 0xCBBB9D5DL;
+	private static final long SALT_BASIN = 0x629A292AL;
 
-	/** Depth of all the beds together, and of a volcano's flows. */
+	/** Depth of all the beds together, where they are deepest. */
 	private static final double BEDS_THICKNESS = 1_000.0;
+
+	/**
+	 * Depth of the beds on ground that was not raised, and how far that varies. Raised ground
+	 * has as much more as it was raised, so that valleys cut into it stay in the beds.
+	 */
+	private static final double FLAT_BEDS_THICKNESS = 520.0;
+	private static final double FLAT_BEDS_RANGE = 500.0;
+
+	/** Depth of a volcano's flows. */
 	private static final double FLOWS_THICKNESS = 4_000.0;
 
 	/** Blocks worn off a fully squeezed range for each block the margin raised it. */
@@ -58,6 +68,7 @@ public final class RockHistory {
 	private final FractalNoise2D granite;
 	private final FractalNoise2D core;
 	private final FractalNoise2D burial;
+	private final FractalNoise2D basin;
 
 	public RockHistory(final long seed) {
 		this.sediments = Beds.sediments(new SplittableRandom(seed ^ SALT_BEDS), BEDS_THICKNESS);
@@ -67,6 +78,7 @@ public final class RockHistory {
 		this.granite = FractalNoise2D.standard(seed ^ SALT_GRANITE, 4, 2_600.0);
 		this.core = FractalNoise2D.standard(seed ^ SALT_CORE, 3, 700.0);
 		this.burial = FractalNoise2D.standard(seed ^ SALT_BURIAL, 2, 9_000.0);
+		this.basin = FractalNoise2D.standard(seed ^ SALT_BASIN, 2, 14_000.0);
 	}
 
 	/**
@@ -91,10 +103,14 @@ public final class RockHistory {
 				+ SAG_HEIGHT * sag.sample(x, z);
 
 		if (events.volcanic() > VOLCANIC_SHARE) {
-			return new RockColumn(this, (float) top, Float.POSITIVE_INFINITY, Rock.LAVA);
+			return new RockColumn(this, (float) top, Float.POSITIVE_INFINITY,
+					Float.POSITIVE_INFINITY, Rock.LAVA);
 		}
 
-		return new RockColumn(this, (float) top,
+		double bedsThickness = Math.min(BEDS_THICKNESS, Math.max(0.0, events.uplift())
+				+ FLAT_BEDS_THICKNESS + FLAT_BEDS_RANGE * basin.sample(x, z));
+
+		return new RockColumn(this, (float) top, (float) bedsThickness,
 				(float) (GRANITE_DEPTH - GRANITE_RISE * events.squeezed()
 						+ GRANITE_RANGE * granite.sample(x, z)),
 				core.sample(x, z) > SCHIST_FROM ? Rock.SCHIST : Rock.GNEISS);
@@ -103,9 +119,11 @@ public final class RockHistory {
 	/**
 	 * The rock at a depth under the top bed.
 	 *
-	 * @param core what lies under the beds, or lava for a volcano, which has none
+	 * @param coreDepth depth at which the beds end
+	 * @param core      what lies under the beds, or lava for a volcano, which has none
 	 */
-	Rock rockAt(final double depth, final double graniteDepth, final Rock core) {
+	Rock rockAt(final double depth, final double coreDepth, final double graniteDepth,
+			final Rock core) {
 		if (core == Rock.LAVA) {
 			return flows.at(depth);
 		}
@@ -114,6 +132,6 @@ public final class RockHistory {
 			return Rock.GRANITE;
 		}
 
-		return depth > BEDS_THICKNESS ? core : sediments.at(depth);
+		return depth > coreDepth ? core : sediments.at(depth);
 	}
 }

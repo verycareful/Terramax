@@ -8,6 +8,9 @@ final class Beds {
 	private static final double SEDIMENT_THICKNESS = 45.0;
 	private static final double SEDIMENT_SPREAD = 0.85;
 
+	/** Thick enough for a tall cliff of one rock, thin enough that digging down passes several. */
+	private static final double THICKEST_SEDIMENT = 120.0;
+
 	/** What lies under shale, sandstone and limestone, as the chance of the first of two. */
 	private static final double LIMESTONE_UNDER_SHALE = 0.55;
 	private static final double SHALE_UNDER_SANDSTONE = 0.7;
@@ -54,7 +57,7 @@ final class Beds {
 
 		while (beds.depth < thickness) {
 			rock = under(rock, random.nextDouble());
-			beds.add(rock, thickness(random, SEDIMENT_THICKNESS, SEDIMENT_SPREAD));
+			beds.add(rock, sedimentThickness(random));
 		}
 
 		return beds.build();
@@ -78,6 +81,17 @@ final class Beds {
 		}
 
 		return beds.build();
+	}
+
+	/** Drawn again when too thick, so that the limit itself is not a common thickness. */
+	private static double sedimentThickness(final RandomGenerator random) {
+		double drawn;
+
+		do {
+			drawn = thickness(random, SEDIMENT_THICKNESS, SEDIMENT_SPREAD);
+		} while (drawn > THICKEST_SEDIMENT);
+
+		return drawn;
 	}
 
 	/** Most beds are near the usual thickness, and a few are many times thicker. */

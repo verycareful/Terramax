@@ -6,23 +6,27 @@ public final class RockGrid {
 
 	private final RockHistory history;
 	private final float[] tops;
+	private final float[] coreDepths;
 	private final float[] graniteDepths;
 	private final byte[] cores;
 
 	public RockGrid(final RockHistory history, final int nodes) {
 		this.history = history;
 		this.tops = new float[nodes];
+		this.coreDepths = new float[nodes];
 		this.graniteDepths = new float[nodes];
 		this.cores = new byte[nodes];
 	}
 
 	public void set(final int node, final RockColumn column) {
 		tops[node] = column.top();
+		coreDepths[node] = column.coreDepth();
 		graniteDepths[node] = column.graniteDepth();
 		cores[node] = (byte) column.core().ordinal();
 	}
 
 	public Rock at(final int node, final double height) {
-		return history.rockAt(tops[node] - height, graniteDepths[node], ROCKS[cores[node]]);
+		return history.rockAt(tops[node] - height, coreDepths[node], graniteDepths[node],
+				ROCKS[cores[node]]);
 	}
 }
