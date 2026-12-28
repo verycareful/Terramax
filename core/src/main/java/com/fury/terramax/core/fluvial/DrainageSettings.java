@@ -119,7 +119,7 @@ public record DrainageSettings(
 				4,            // climateCells
 				128_000.0,    // areaBlocks
 				64_000.0,     // areaMarginBlocks
-				320_000.0,    // areaMarginLimitBlocks
+				512_000.0,    // areaMarginLimitBlocks
 				-35.0,        // baseLevelY
 				6_000.0,      // channelSpacingTargetBlocks
 				128,          // channelCatchmentCells
