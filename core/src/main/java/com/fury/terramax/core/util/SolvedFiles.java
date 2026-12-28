@@ -1,5 +1,7 @@
-package com.fury.terramax.core.erosion;
+package com.fury.terramax.core.util;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -25,18 +27,19 @@ import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 
 /**
- * Solved windows in a folder, one file each.
+ * What was solved for squares of the world, in a folder, one file each.
  *
- * <p>Files lie in a folder named after everything that decides their ground: seed, settings
- * and the code itself. Each file starts with a digest of that name, the window's number and
+ * <p>Files lie in a folder named after everything that decides them: seed, settings
+ * and the code itself. Each file starts with a digest of that name, the square's number and
  * its content, so a file that is damaged, cut short or in the wrong place is never believed.
+ *
+ * @param <T> what is solved for a square
  */
-public final class WindowFiles implements WindowStore, AutoCloseable {
-	private static final String SUFFIX = ".window";
+public final class SolvedFiles<T> implements SolvedStore<T>, AutoCloseable {
 	private static final String UNFINISHED = ".tmp";
 
 	/** What this class names its files and folders. Nothing else is ever deleted. */
-	private static final Pattern FILE_NAME = Pattern.compile("-?\\d+\\.-?\\d+\\.window(\\.tmp)?");
+	private static final Pattern FILE_NAME = Pattern.compile("-?\\d+\\.-?\\d+\\.[a-z]+(\\.tmp)?");
 	private static final Pattern FOLDER_NAME = Pattern.compile("[0-9a-f]{32}");
 
 	/** Bytes of the ground's digest that name its folder. */
@@ -44,16 +47,26 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 
 	private final Path folder;
 	private final byte[] ground;
-	private final long seed;
+	private final Format<T> format;
 	private final BiConsumer<String, IOException> trouble;
 	private boolean closed;
 
-	private WindowFiles(
-			final Path folder, final byte[] ground, final long seed,
+	/** How one kind of result is written. {@link #read} must give back the same to the last bit. */
+	public interface Format<T> {
+		/** Ends the names of its files. Lower case letters alone. */
+		String suffix();
+
+		void write(T solved, DataOutputStream out) throws IOException;
+
+		T read(DataInputStream in) throws IOException;
+	}
+
+	private SolvedFiles(
+			final Path folder, final byte[] ground, final Format<T> format,
 			final BiConsumer<String, IOException> trouble) {
 		this.folder = folder;
 		this.ground = ground;
-		this.seed = seed;
+		this.format = format;
 		this.trouble = trouble;
 	}
 
@@ -62,11 +75,11 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 	 *
 	 * @param parent  holds nothing but what this class puts there
 	 * @param ground  names everything besides the seed that decides the ground
-	 * @param trouble told of files that cannot be used or written. Never fatal: their windows
+	 * @param trouble told of files that cannot be used or written. Never fatal: their squares
 	 *                are solved again
 	 */
-	public static WindowFiles open(
-			final Path parent, final long seed, final String ground,
+	public static <T> SolvedFiles<T> open(
+			final Path parent, final long seed, final String ground, final Format<T> format,
 			final BiConsumer<String, IOException> trouble) throws IOException {
 		byte[] digest = sha256()
 				.digest((seed + "\n" + ground).getBytes(StandardCharsets.UTF_8));
@@ -87,7 +100,7 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 			}
 		}
 
-		return new WindowFiles(parent.resolve(name), digest, seed, trouble);
+		return new SolvedFiles<>(parent.resolve(name), digest, format, trouble);
 	}
 
 	private static List<Path> listed(final Path folder, final Pattern names) throws IOException {
@@ -108,7 +121,7 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 	}
 
 	@Override
-	public Optional<ErodedWindow> load(final long indexX, final long indexZ) {
+	public Optional<T> load(final long indexX, final long indexZ) {
 		Path file = file(indexX, indexZ);
 
 		try {
@@ -125,14 +138,14 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 				throw new IOException("Content does not match its digest");
 			}
 
-			try (DataInputStream in = new DataInputStream(new InflaterInputStream(
-					new ByteArrayInputStream(content.array(), content.position(), content.remaining())))) {
-				return Optional.of(ErodedWindow.readFrom(in, seed));
+			try (DataInputStream in = new DataInputStream(new BufferedInputStream(new InflaterInputStream(
+					new ByteArrayInputStream(content.array(), content.position(), content.remaining()))))) {
+				return Optional.of(format.read(in));
 			}
 		} catch (NoSuchFileException missing) {
 			return Optional.empty();
 		} catch (IOException failure) {
-			trouble.accept("Cannot use " + file + ", solving its ground again", failure);
+			trouble.accept("Cannot use " + file + ", solving it again", failure);
 
 			return Optional.empty();
 		}
@@ -144,11 +157,11 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 	}
 
 	@Override
-	public void save(final long indexX, final long indexZ, final ErodedWindow window) {
+	public void save(final long indexX, final long indexZ, final T solved) {
 		Path file = file(indexX, indexZ);
 
 		try {
-			byte[] packed = packed(window);
+			byte[] packed = packed(solved);
 			byte[] digest = digest(indexX, indexZ, ByteBuffer.wrap(packed));
 			replace(file, ByteBuffer.allocate(digest.length + packed.length)
 					.put(digest).put(packed).array());
@@ -157,12 +170,12 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 		}
 	}
 
-	private static byte[] packed(final ErodedWindow window) throws IOException {
+	private byte[] packed(final T solved) throws IOException {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 
 		try (DataOutputStream out = new DataOutputStream(
-				new DeflaterOutputStream(bytes))) {
-			window.writeTo(out);
+				new BufferedOutputStream(new DeflaterOutputStream(bytes)))) {
+			format.write(solved, out);
 		}
 
 		return bytes.toByteArray();
@@ -196,7 +209,7 @@ public final class WindowFiles implements WindowStore, AutoCloseable {
 	}
 
 	private Path file(final long indexX, final long indexZ) {
-		return folder.resolve(indexX + "." + indexZ + SUFFIX);
+		return folder.resolve(indexX + "." + indexZ + "." + format.suffix());
 	}
 
 	private byte[] digest(final long indexX, final long indexZ, final ByteBuffer content) {

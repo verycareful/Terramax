@@ -5,6 +5,8 @@ import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.SharedResults;
+import com.fury.terramax.core.util.SolvedFiles;
+import com.fury.terramax.core.util.SolvedStore;
 
 /**
  * The whole drainage subsystem behind one lookup.
@@ -30,6 +32,7 @@ public final class DrainageMap {
 	private final DrainageSettings settings;
 
 	private final SharedResults<RiverArea> areas;
+	private volatile SolvedStore<RiverArea> store = SolvedStore.none();
 
 	/** Reused per thread. The query runs for every column and must not allocate. */
 	private final ThreadLocal<NearestChannel> scratch =
@@ -68,7 +71,25 @@ public final class DrainageMap {
 		long x = (long) Math.floor(worldX / settings.areaBlocks());
 		long z = (long) Math.floor(worldZ / settings.areaBlocks());
 
-		return areas.at(x, z, () -> RiverArea.solve(x, z, uplift, land, coarseLand, settings));
+		return areas.at(x, z, () -> store.load(x, z).orElseGet(() -> solve(x, z)));
+	}
+
+	/** Stores the area before anybody has it, since the rivers it hands out are shaped on the way. */
+	private RiverArea solve(final long x, final long z) {
+		RiverArea solved = RiverArea.solve(x, z, uplift, land, coarseLand, settings);
+		store.save(x, z, solved);
+
+		return solved;
+	}
+
+	/** Looks for areas here before solving them, and leaves every solved one here. */
+	public void keepIn(final SolvedStore<RiverArea> areaStore) {
+		store = areaStore;
+	}
+
+	/** How areas of this world are kept in files. */
+	public SolvedFiles.Format<RiverArea> format() {
+		return RiverArea.format(uplift, settings);
 	}
 
 	/** Everything the terrain needs to know about drainage at one column. */

@@ -7,6 +7,7 @@ import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.fluvial.RiverSample;
 import com.fury.terramax.core.fluvial.RiversBeside;
 import com.fury.terramax.core.terrain.HeightField;
+import com.fury.terramax.core.util.SolvedStore;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -25,7 +26,7 @@ import java.util.function.ToDoubleFunction;
  * follows from the position alone, so the height never depends on what was asked before.
  *
  * <p>The first column in a new area waits for its windows, unless
- * {@link #prepareFor} had them solved in time or a {@link WindowStore} still has them. Later
+ * {@link #prepareFor} had them solved in time or a {@link SolvedStore} still has them. Later
  * ones only read them.
  */
 public final class ErodedGround implements HeightField {
@@ -57,7 +58,7 @@ public final class ErodedGround implements HeightField {
 
 	private final SolveQueue.EarlySource earlySource = this::nextEarly;
 
-	private volatile WindowStore store = WindowStore.NONE;
+	private volatile SolvedStore<ErodedWindow> store = SolvedStore.none();
 
 	/** Solves the window around a centre. */
 	@FunctionalInterface
@@ -173,7 +174,7 @@ public final class ErodedGround implements HeightField {
 	}
 
 	/** Looks for windows here before solving them, and leaves every solved one here. */
-	public void keepIn(final WindowStore windowStore) {
+	public void keepIn(final SolvedStore<ErodedWindow> windowStore) {
 		store = windowStore;
 	}
 

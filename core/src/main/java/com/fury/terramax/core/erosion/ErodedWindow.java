@@ -1,5 +1,6 @@
 package com.fury.terramax.core.erosion;
 
+import com.fury.terramax.core.util.SolvedFiles;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -23,6 +24,26 @@ public final class ErodedWindow {
 		this.debris = debris;
 		this.exposure = exposure;
 		this.lakes = lakes;
+	}
+
+	/** How windows of this world are kept in files. */
+	public static SolvedFiles.Format<ErodedWindow> format(final long seed) {
+		return new SolvedFiles.Format<>() {
+			@Override
+			public String suffix() {
+				return "window";
+			}
+
+			@Override
+			public void write(final ErodedWindow window, final DataOutputStream out) throws IOException {
+				window.writeTo(out);
+			}
+
+			@Override
+			public ErodedWindow read(final DataInputStream in) throws IOException {
+				return readFrom(in, seed);
+			}
+		};
 	}
 
 	/** Ground height, before rivers cut their beds. The position must lie in the usable square. */

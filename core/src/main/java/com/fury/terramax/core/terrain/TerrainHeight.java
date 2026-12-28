@@ -2,16 +2,17 @@ package com.fury.terramax.core.terrain;
 
 import com.fury.terramax.core.erosion.CoverField;
 import com.fury.terramax.core.erosion.ErodedGround;
+import com.fury.terramax.core.erosion.ErodedWindow;
 import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.erosion.LooseGround;
 import com.fury.terramax.core.erosion.RockField;
 import com.fury.terramax.core.erosion.Traveller;
-import com.fury.terramax.core.erosion.WindowStore;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.fluvial.RiverSample;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.geology.SandstoneKind;
+import com.fury.terramax.core.util.SolvedStore;
 import java.util.Collection;
 import java.util.OptionalDouble;
 import java.util.function.DoubleFunction;
@@ -65,7 +66,7 @@ public final class TerrainHeight implements HeightField {
 	}
 
 	/** Keeps solved ground here. See {@link ErodedGround#keepIn}. */
-	public void keepIn(final WindowStore store) {
+	public void keepIn(final SolvedStore<ErodedWindow> store) {
 		ground.keepIn(store);
 	}
 

@@ -2,6 +2,7 @@ package com.fury.terramax.core.erosion;
 
 import static com.fury.terramax.core.util.Interpolation.lerp;
 
+import com.fury.terramax.core.util.PackedValues;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;

@@ -6,8 +6,8 @@ import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.WindField;
 import com.fury.terramax.core.erosion.ErodedGround;
+import com.fury.terramax.core.erosion.ErodedWindow;
 import com.fury.terramax.core.erosion.ErosionSettings;
-import com.fury.terramax.core.erosion.WindowFiles;
 import com.fury.terramax.core.erosion.WindowSolver;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.plate.PlateMap;
@@ -16,6 +16,7 @@ import com.fury.terramax.core.region.RegionMap;
 import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.terrain.UpliftHeight;
+import com.fury.terramax.core.util.SolvedFiles;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
@@ -42,6 +43,9 @@ public record TerramaxWorld(
 		RegionMap regions, UpliftHeight uplift,
 		DrainageMap drainage,
 		TerrainHeight terrain, TerrainHeight roughTerrain, BiomeField biomes) {
+
+	private static final String GROUND_FOLDER = "windows";
+	private static final String RIVERS_FOLDER = "rivers";
 
 	/**
 	 * Rain at or below which the ground counts as fully arid.
@@ -111,16 +115,21 @@ public record TerramaxWorld(
 	}
 
 	/**
-	 * Keeps eroded ground in a folder from now on, and reads back what is there. Close the
-	 * files before the folder is given up.
+	 * Keeps eroded ground and rivers in a folder from now on, and reads back what is there. Close
+	 * the files before the folder is given up.
 	 *
 	 * @param trouble told of files that cannot be used or written
 	 */
-	public WindowFiles keepGroundIn(
+	public WorldFiles keepSolvedIn(
 			final Path folder, final BiConsumer<String, IOException> trouble) throws IOException {
-		WindowFiles files = WindowFiles.open(
-				folder, seed, CodeFingerprint.read() + "\n" + settings, trouble);
-		terrain.keepIn(files);
+		String decidedBy = CodeFingerprint.read() + "\n" + settings;
+		WorldFiles files = new WorldFiles(
+				SolvedFiles.open(folder.resolve(GROUND_FOLDER), seed, decidedBy,
+						ErodedWindow.format(seed), trouble),
+				SolvedFiles.open(folder.resolve(RIVERS_FOLDER), seed, decidedBy,
+						drainage.format(), trouble));
+		terrain.keepIn(files.ground());
+		drainage.keepIn(files.rivers());
 
 		return files;
 	}

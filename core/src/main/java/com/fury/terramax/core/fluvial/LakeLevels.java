@@ -2,6 +2,9 @@ package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.SharedResults;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -90,6 +93,80 @@ final class LakeLevels {
 		number(flow, water, mouths);
 		this.whole = new LakeShore.Water[count];
 		Arrays.setAll(whole, lake -> new LakeShore.Water(levels[lake]));
+	}
+
+	/** Reads lakes that {@link #writeTo} wrote. Get them {@link #ready}. */
+	private LakeLevels(
+			final DataInputStream in, final HeightField ground, final double leastDepth) throws IOException {
+		this.originX = in.readDouble();
+		this.originZ = in.readDouble();
+		this.cell = in.readDouble();
+		this.width = in.readInt();
+		this.depth = in.readInt();
+		this.frame = new LakeShore.Frame(ground, originX, originZ, cell, width, depth, leastDepth);
+		this.tilesAcross = (width + TILE - 1) / TILE;
+		this.tiles = new Tile[tilesAcross * ((depth + TILE - 1) / TILE)];
+		this.count = in.readInt();
+		this.levels = new float[count];
+		this.basins = new int[count];
+		this.starts = new int[count];
+
+		for (int lake = 0; lake < count; lake++) {
+			levels[lake] = in.readFloat();
+			basins[lake] = in.readInt();
+			starts[lake] = in.readInt();
+		}
+
+		for (int t = in.readInt(); t != NONE; t = in.readInt()) {
+			int[] lake = new int[TILE * TILE];
+
+			for (int c = 0; c < lake.length; c++) {
+				lake[c] = in.readInt();
+			}
+
+			tiles[t] = new Tile(lake, new int[TILE * TILE][]);
+		}
+
+		this.whole = new LakeShore.Water[count];
+		Arrays.setAll(whole, lake -> new LakeShore.Water(levels[lake]));
+	}
+
+	/** Writes where the lakes lie. Their shores are found again from the ground. */
+	void writeTo(final DataOutputStream out) throws IOException {
+		out.writeDouble(originX);
+		out.writeDouble(originZ);
+		out.writeDouble(cell);
+		out.writeInt(width);
+		out.writeInt(depth);
+		out.writeInt(count);
+
+		for (int lake = 0; lake < count; lake++) {
+			out.writeFloat(levels[lake]);
+			out.writeInt(basins[lake]);
+			out.writeInt(starts[lake]);
+		}
+
+		for (int t = 0; t < tiles.length; t++) {
+			// Some tiles are only near a lake. Those are made again.
+			if (tiles[t] != null && Arrays.stream(tiles[t].lake).anyMatch(lake -> lake != NONE)) {
+				out.writeInt(t);
+
+				for (int lake : tiles[t].lake) {
+					out.writeInt(lake);
+				}
+			}
+		}
+
+		out.writeInt(NONE);
+	}
+
+	/**
+	 * @param ground     the land the lattice was read from
+	 * @param leastDepth depth in blocks below which there is no lake
+	 */
+	static LakeLevels readFrom(
+			final DataInputStream in, final HeightField ground, final double leastDepth) throws IOException {
+		return new LakeLevels(in, ground, leastDepth).ready();
 	}
 
 	/** Gets ready to answer for places. Gaps are found without. */

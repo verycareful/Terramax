@@ -1,6 +1,10 @@
 package com.fury.terramax.core.fluvial;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * One river, from its spring to where it joins a larger one or ends. Arrays run downstream.
@@ -96,6 +100,51 @@ final class RiverStem {
 		this.reachesSea = reachesSea;
 		this.restLevel = restLevel;
 		this.into = into;
+	}
+
+	/**
+	 * Writes the river as the lattice gave it, before it has a path.
+	 *
+	 * @param intoNumber number of the river it runs into, or -1
+	 */
+	void writeTo(final DataOutputStream out, final int intoNumber) throws IOException {
+		out.writeInt(intoNumber);
+		out.writeLong(spring);
+		out.writeInt(basin);
+		out.writeBoolean(endsInland);
+		out.writeBoolean(reachesSea);
+		out.writeDouble(restLevel);
+
+		for (double[] values : List.of(cellX, cellZ, cellBed, cellFlow, cellRoom)) {
+			out.writeInt(values.length);
+
+			for (double value : values) {
+				out.writeDouble(value);
+			}
+		}
+	}
+
+	/** @param earlier the rivers of its tree that were written before it */
+	static RiverStem readFrom(final DataInputStream in, final List<RiverStem> earlier) throws IOException {
+		int into = in.readInt();
+		long spring = in.readLong();
+		int basin = in.readInt();
+		boolean endsInland = in.readBoolean();
+		boolean reachesSea = in.readBoolean();
+		double restLevel = in.readDouble();
+
+		return new RiverStem(spring, basin, doubles(in), doubles(in), doubles(in), doubles(in),
+				doubles(in), endsInland, reachesSea, restLevel, into < 0 ? null : earlier.get(into));
+	}
+
+	private static double[] doubles(final DataInputStream in) throws IOException {
+		double[] values = new double[in.readInt()];
+
+		for (int i = 0; i < values.length; i++) {
+			values[i] = in.readDouble();
+		}
+
+		return values;
 	}
 
 	int points() {

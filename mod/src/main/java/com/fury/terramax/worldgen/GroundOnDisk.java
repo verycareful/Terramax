@@ -1,7 +1,7 @@
 package com.fury.terramax.worldgen;
 
 import com.fury.terramax.Terramax;
-import com.fury.terramax.core.erosion.WindowFiles;
+import com.fury.terramax.core.world.WorldFiles;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -15,16 +15,17 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 
 /**
- * Keeps eroded ground in the folder of its dimension, so that a restart does not erode it again.
+ * Keeps eroded ground and solved rivers in the folder of their dimension, so that a restart does
+ * not solve them again.
  *
  * <p>The files only save time. Deleting them at any moment is safe.
  */
 public final class GroundOnDisk {
 	/** Below the dimension's folder. */
-	private static final Path FOLDER = Path.of("terramax", "windows");
+	private static final Path FOLDER = Path.of("terramax");
 
 	/** Used on the server thread alone. */
-	private final Map<ServerLevel, WindowFiles> open = new HashMap<>();
+	private final Map<ServerLevel, WorldFiles> open = new HashMap<>();
 
 	private GroundOnDisk() {
 	}
@@ -41,15 +42,15 @@ public final class GroundOnDisk {
 		Path folder = DimensionType.getStorageFolder(level.dimension(), world).resolve(FOLDER).normalize();
 
 		try {
-			open.put(level, columns.world().keepGroundIn(folder, Terramax.LOGGER::warn));
+			open.put(level, columns.world().keepSolvedIn(folder, Terramax.LOGGER::warn));
 		} catch (IOException failure) {
-			Terramax.LOGGER.warn("Eroded ground is not kept in {}", folder, failure);
+			Terramax.LOGGER.warn("Solved ground is not kept in {}", folder, failure);
 		}
 	}
 
 	/** Nothing may be written once a world is closed: its folder may be deleted right after. */
 	private void close(final ServerLevel level) {
-		WindowFiles files = open.remove(level);
+		WorldFiles files = open.remove(level);
 
 		if (files != null) {
 			files.close();

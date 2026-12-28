@@ -1,5 +1,8 @@
 package com.fury.terramax.core.fluvial;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.function.IntConsumer;
 
 /** Channels as line segments, with an index for finding the nearest. */
@@ -23,6 +26,38 @@ final class ChannelNetwork {
 	record Segment(
 			double x0, double z0, double x1, double z1, double e0, double e1,
 			double discharge, int order, long stream) {
+		private void writeTo(final DataOutputStream out) throws IOException {
+			for (double value : new double[] {x0, z0, x1, z1, e0, e1, discharge}) {
+				out.writeDouble(value);
+			}
+
+			out.writeInt(order);
+			out.writeLong(stream);
+		}
+
+		private static Segment readFrom(final DataInputStream in) throws IOException {
+			return new Segment(in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(),
+					in.readDouble(), in.readDouble(), in.readDouble(), in.readInt(), in.readLong());
+		}
+	}
+
+	/** Writes the segments. The rest follows from them. */
+	void writeTo(final DataOutputStream out) throws IOException {
+		out.writeInt(segments.length);
+
+		for (Segment segment : segments) {
+			segment.writeTo(out);
+		}
+	}
+
+	static Segment[] segmentsFrom(final DataInputStream in) throws IOException {
+		Segment[] segments = new Segment[in.readInt()];
+
+		for (int s = 0; s < segments.length; s++) {
+			segments[s] = Segment.readFrom(in);
+		}
+
+		return segments;
 	}
 
 	/**

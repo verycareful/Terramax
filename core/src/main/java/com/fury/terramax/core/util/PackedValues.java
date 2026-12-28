@@ -1,4 +1,4 @@
-package com.fury.terramax.core.erosion;
+package com.fury.terramax.core.util;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -12,11 +12,11 @@ import java.io.IOException;
  * bytes are mostly zero, and compress to almost nothing once they stand together. The
  * arithmetic is on the raw bits, where nothing is rounded.
  */
-final class PackedValues {
+public final class PackedValues {
 	private PackedValues() {
 	}
 
-	static void writeFloats(
+	public static void writeFloats(
 			final DataOutputStream out, final float[] values, final int size) throws IOException {
 		long[] bits = new long[values.length];
 
@@ -27,7 +27,7 @@ final class PackedValues {
 		write(out, bits, size, Float.BYTES);
 	}
 
-	static float[] readFloats(final DataInputStream in, final int size) throws IOException {
+	public static float[] readFloats(final DataInputStream in, final int size) throws IOException {
 		long[] bits = read(in, size, Float.BYTES);
 		float[] values = new float[bits.length];
 
@@ -38,7 +38,7 @@ final class PackedValues {
 		return values;
 	}
 
-	static void writeDoubles(
+	public static void writeDoubles(
 			final DataOutputStream out, final double[] values, final int size) throws IOException {
 		long[] bits = new long[values.length];
 
@@ -49,7 +49,7 @@ final class PackedValues {
 		write(out, bits, size, Double.BYTES);
 	}
 
-	static double[] readDoubles(final DataInputStream in, final int size) throws IOException {
+	public static double[] readDoubles(final DataInputStream in, final int size) throws IOException {
 		long[] bits = read(in, size, Double.BYTES);
 		double[] values = new double[bits.length];
 

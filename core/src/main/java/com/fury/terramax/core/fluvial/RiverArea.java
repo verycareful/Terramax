@@ -3,6 +3,11 @@ package com.fury.terramax.core.fluvial;
 import com.fury.terramax.core.fluvial.ChannelNetwork.Segment;
 import com.fury.terramax.core.fluvial.Rivers.Piece;
 import com.fury.terramax.core.terrain.HeightField;
+import com.fury.terramax.core.util.PackedValues;
+import com.fury.terramax.core.util.SolvedFiles;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -131,6 +136,104 @@ public final class RiverArea {
 				.filter(i -> flow.downstream(i) >= 0
 						&& flow.filled(flow.downstream(i)) > flow.filled(i))
 				.count();
+	}
+
+	private RiverArea(
+			final DataInputStream in, final HeightField uplift, final DrainageSettings settings)
+			throws IOException {
+		this.marginBlocks = in.readDouble();
+		this.settled = in.readBoolean();
+		this.spacing = in.readDouble();
+		this.originX = in.readDouble();
+		this.originZ = in.readDouble();
+		this.side = in.readInt();
+		this.risingCells = in.readInt();
+		this.channels = new ChannelNetwork(ChannelNetwork.segmentsFrom(in),
+				originX, originZ, side * spacing, settings.bucketSizeBlocks());
+		this.lakes = LakeLevels.readFrom(in, uplift, settings.lakes().leastDepth());
+
+		int treeCount = in.readInt();
+		List<RiverTree> found = new ArrayList<>();
+
+		for (int t = 0; t < treeCount; t++) {
+			found.add(RiverTree.readFrom(in));
+		}
+
+		this.trees = List.copyOf(found);
+		this.treesNear = treesNear();
+		this.rivers = new AtomicReferenceArray<>(trees.size());
+
+		int cells = side * side;
+		this.terminalLake = new boolean[cells];
+		this.playa = new boolean[cells];
+		this.endorheic = new boolean[cells];
+		this.mouth = new long[cells];
+
+		for (int c = 0; c < cells; c++) {
+			terminalLake[c] = in.readBoolean();
+			playa[c] = in.readBoolean();
+			endorheic[c] = in.readBoolean();
+		}
+
+		for (int c = 0; c < cells; c++) {
+			mouth[c] = in.readLong();
+		}
+
+		this.shore = PackedValues.readFloats(in, side);
+		this.flat = PackedValues.readFloats(in, side);
+		this.driedLevel = PackedValues.readFloats(in, side);
+	}
+
+	/** Must run before any river is shaped, which changes the trees. */
+	private void writeTo(final DataOutputStream out) throws IOException {
+		out.writeDouble(marginBlocks);
+		out.writeBoolean(settled);
+		out.writeDouble(spacing);
+		out.writeDouble(originX);
+		out.writeDouble(originZ);
+		out.writeInt(side);
+		out.writeInt(risingCells);
+		channels.writeTo(out);
+		lakes.writeTo(out);
+		out.writeInt(trees.size());
+
+		for (RiverTree tree : trees) {
+			tree.writeTo(out);
+		}
+
+		for (int c = 0; c < mouth.length; c++) {
+			out.writeBoolean(terminalLake[c]);
+			out.writeBoolean(playa[c]);
+			out.writeBoolean(endorheic[c]);
+		}
+
+		for (long cell : mouth) {
+			out.writeLong(cell);
+		}
+
+		PackedValues.writeFloats(out, shore, side);
+		PackedValues.writeFloats(out, flat, side);
+		PackedValues.writeFloats(out, driedLevel, side);
+	}
+
+	/** How areas are kept in files: as solved, with their rivers not shaped yet. */
+	static SolvedFiles.Format<RiverArea> format(final HeightField uplift, final DrainageSettings settings) {
+		return new SolvedFiles.Format<>() {
+			@Override
+			public String suffix() {
+				return "rivers";
+			}
+
+			@Override
+			public void write(final RiverArea area, final DataOutputStream out) throws IOException {
+				area.writeTo(out);
+			}
+
+			@Override
+			public RiverArea read(final DataInputStream in) throws IOException {
+				return new RiverArea(in, uplift, settings);
+			}
+		};
 	}
 
 	/**
