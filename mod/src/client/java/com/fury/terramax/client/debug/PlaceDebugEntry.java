@@ -69,6 +69,7 @@ public final class PlaceDebugEntry implements DebugScreenEntry {
 		}
 
 		if (!lines.isEmpty()) {
+			displayer.addToGroup(ID, "Biome: " + level.getBiome(feet).getRegisteredName());
 			displayer.addToGroup(ID, lines);
 		}
 	}
