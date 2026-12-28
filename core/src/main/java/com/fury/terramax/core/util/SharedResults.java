@@ -49,14 +49,14 @@ public final class SharedResults<T> {
 		CompletableFuture<T> known = results.get(place);
 
 		if (known != null) {
-			return known.join();
+			return Waiting.on(known);
 		}
 
 		CompletableFuture<T> mine = new CompletableFuture<>();
 		CompletableFuture<T> others = results.putIfAbsent(place, mine);
 
 		if (others != null) {
-			return others.join();
+			return Waiting.on(others);
 		}
 
 		try {

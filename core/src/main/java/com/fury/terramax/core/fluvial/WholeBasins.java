@@ -1,6 +1,7 @@
 package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.terrain.HeightField;
+import com.fury.terramax.core.util.Waiting;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -153,7 +154,7 @@ record WholeBasins(
 					flow.highestLevels(i -> seaBed.test(i) && sea.unsureSides(i) == Sides.NONE));
 			flow.floodFill(seaBed);
 			flow.route(seaBed);
-			this.doubtful = doubtful(highest.join());
+			this.doubtful = doubtful(Waiting.on(highest));
 			this.water = new StandingWater(flow, air, gain, retention, settings, sea);
 		}
 

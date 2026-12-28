@@ -5,6 +5,7 @@ import com.fury.terramax.core.fluvial.Rivers.Piece;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.PackedValues;
 import com.fury.terramax.core.util.SolvedFiles;
+import com.fury.terramax.core.util.Waiting;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -400,7 +401,7 @@ public final class RiverArea {
 		CompletableFuture<Rivers> known = rivers.get(tree);
 
 		if (known != null) {
-			return known.join();
+			return Waiting.on(known);
 		}
 
 		CompletableFuture<Rivers> mine = new CompletableFuture<>();
