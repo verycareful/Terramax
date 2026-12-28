@@ -10,7 +10,7 @@ package com.fury.terramax.core.terrain;
  * <p><b>{@code rangeWidthFraction} is still knowingly stale, and it is now the main
  * thing holding range shape back.</b> It was tuned against 100,000-block plate
  * spacing and is multiplied by 6,000-block crust spacing, so a range half-width is
- * 3,180 blocks while a collision range rises 1,400. That is a mean gradient near a
+ * 3,180 blocks while a collision range rises 1,680. That is a mean gradient near a
  * half, and measured flanks sustain 7.4 blocks of rise per block over hundreds of
  * blocks, which is a wall rather than a mountainside. The profiles that would make
  * a range legible, a foreland basin ahead of a collision or a coastal strip in
@@ -253,8 +253,8 @@ public record TerrainSettings(
 	 *
 	 * <p>The first cross-section showed terrain using only the bottom 15% of that
 	 * range, with land 0 to 112 blocks above sea level. These numbers are chosen to
-	 * fill it: a continental collision rising 1,400 blocks above a base near y=112
-	 * reaches roughly y=1500, which uses the height the dimension is paying for.
+	 * fill it: a continental collision rising 1,680 blocks above a base near y=112
+	 * reaches roughly y=1800 before erosion, which uses the height the dimension is paying for.
 	 *
 	 * <p>Range half-width is 0.10 of plate spacing, so 10,000 blocks at the default.
 	 * That is proportionate: the Himalayas are around 250km across against plates
@@ -272,11 +272,11 @@ public record TerrainSettings(
 		return new TerrainSettings(
 				1.60,
 				0.53,
-				1400.0,
+				1680.0,
 
 				// The Siwaliks stand roughly 1,000m over the plain in front of them,
 				// against Everest's 8,848, so a seventh of the wall.
-				200.0,
+				240.0,
 
 				// The Gangetic plain's basement lies a few kilometres below the plain
 				// beside it, but what a player sees is the fill, not the downwarp. Kept
@@ -284,8 +284,8 @@ public record TerrainSettings(
 				// foreland would read as a canyon in front of the range rather than as
 				// low ground, which is the opposite of the intent.
 				90.0,
-				900.0,
-				420.0,
+				1080.0,
+				504.0,
 				-45.0,
 				-110.0,
 
@@ -296,13 +296,12 @@ public record TerrainSettings(
 				240.0,
 
 				// Basin and Range crests stand about 2,500m over the floors beside
-				// them. The collision rise fixes the scale at 1,400 blocks for
-				// Everest's 8,800m, so 2,500m is 400, and 420 allows for flanks that
-				// are narrower here than on Earth.
+				// them. At 6.3m per block, the scale of the volcanoes below, that is 400,
+				// and 420 allows for flanks that are narrower here than on Earth.
 				420.0,
 
 				// Those floors sit around 600m below the Colorado Plateau next door,
-				// which is 95 blocks on the same conversion. This is the number that
+				// which is 95 blocks on the same scale. This is the number that
 				// decides whether basins close, so it is measured against the endorheic
 				// share rather than taken from the analogy alone.
 				110.0,
@@ -333,11 +332,10 @@ public record TerrainSettings(
 				260.0,
 
 				// The ceiling for the youngest seam in a belt, not the typical one. A
-				// collision at 1,400 worn to a third is an Appalachian: a range, and
+				// collision at 1,680 worn to a third is an Appalachian: a range, and
 				// forested to the summit rather than anywhere near the treeline. Age
-				// takes most seams well below this, so the measured mean is 18 blocks
-				// against a tallest of 520.
-				500.0,
+				// takes most seams well below this.
+				600.0,
 				60.0,
 				0.45,
 				28.0,
@@ -359,7 +357,7 @@ public record TerrainSettings(
 				// Collisions close at a median of 0.62 and a p90 of 1.16. Ramping from
 				// 0.8 to 1.4 puts some plateau under 23% of land and half height or more
 				// under 5%, with full height only behind the hardest collisions.
-				new Plateau(715.0, 0.5, 0.8, 1.4));
+				new Plateau(858.0, 0.5, 0.8, 1.4));
 	}
 
 	/**

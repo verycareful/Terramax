@@ -564,7 +564,7 @@ public final class MountainRidge {
 	 * <p>Returns a multiplier in {@code [1 - depth, 1]}, so crests keep the full
 	 * envelope height and valley floors drop to a fraction of it. Multiplicative
 	 * rather than additive because a valley should cut proportionally: a 200-block
-	 * range gets 200-block-scale valleys and a 1,400-block range gets deep ones,
+	 * range gets 200-block-scale valleys and a 1,680-block range gets deep ones,
 	 * which is the erosion argument for scaling relief with local relief.
 	 */
 	private double grainFactor(final RangeType type, final PlateSample sample) {

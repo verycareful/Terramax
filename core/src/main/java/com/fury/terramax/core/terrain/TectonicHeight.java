@@ -20,7 +20,7 @@ import com.fury.terramax.core.util.Interpolation;
  * downstream of climate, and climate belongs downstream of the tectonic relief only.
  *
  * <p>It is also the right answer on the merits, independent of the cycle. A 45-block
- * rolling hill field must not deflect a continental airstream; a 1,400-block collision
+ * rolling hill field must not deflect a continental airstream; a 1,680-block collision
  * range must. Wind was already tuned to ignore region relief, by taking its gradient
  * over 3,000 blocks so that anything varying over 2,300 largely cancels. This makes
  * that explicit in the types instead of leaving it to a constant that a later change

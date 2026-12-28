@@ -117,7 +117,7 @@ public final class UpliftHeight implements HeightField {
 	 * Physically, boundary processes dominate near a margin and inherited interior
 	 * structure does not. Practically, stacking full-amplitude relief on a base
 	 * already blended toward an ocean neighbour drove terrain through the floor of
-	 * the world, and stacking it under a 1,400-block range drove it through the
+	 * the world, and stacking it under a 1,680-block range drove it through the
 	 * ceiling.
 	 */
 	private double regionContribution(
