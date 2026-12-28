@@ -1,0 +1,231 @@
+{
+  "multipart": [
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_post"
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_post"
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_post"
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_post"
+        }
+      ],
+      "when": {
+        "up": "true"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side",
+          "uvlock": true
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side",
+          "uvlock": true
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side",
+          "uvlock": true
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side",
+          "uvlock": true
+        }
+      ],
+      "when": {
+        "north": "low"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side",
+          "uvlock": true,
+          "y": 90
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side",
+          "uvlock": true,
+          "y": 90
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side",
+          "uvlock": true,
+          "y": 90
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side",
+          "uvlock": true,
+          "y": 90
+        }
+      ],
+      "when": {
+        "east": "low"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side",
+          "uvlock": true,
+          "y": 180
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side",
+          "uvlock": true,
+          "y": 180
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side",
+          "uvlock": true,
+          "y": 180
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side",
+          "uvlock": true,
+          "y": 180
+        }
+      ],
+      "when": {
+        "south": "low"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side",
+          "uvlock": true,
+          "y": 270
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side",
+          "uvlock": true,
+          "y": 270
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side",
+          "uvlock": true,
+          "y": 270
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side",
+          "uvlock": true,
+          "y": 270
+        }
+      ],
+      "when": {
+        "west": "low"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side_tall",
+          "uvlock": true
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side_tall",
+          "uvlock": true
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side_tall",
+          "uvlock": true
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side_tall",
+          "uvlock": true
+        }
+      ],
+      "when": {
+        "north": "tall"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side_tall",
+          "uvlock": true,
+          "y": 90
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side_tall",
+          "uvlock": true,
+          "y": 90
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side_tall",
+          "uvlock": true,
+          "y": 90
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side_tall",
+          "uvlock": true,
+          "y": 90
+        }
+      ],
+      "when": {
+        "east": "tall"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side_tall",
+          "uvlock": true,
+          "y": 180
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side_tall",
+          "uvlock": true,
+          "y": 180
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side_tall",
+          "uvlock": true,
+          "y": 180
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side_tall",
+          "uvlock": true,
+          "y": 180
+        }
+      ],
+      "when": {
+        "south": "tall"
+      }
+    },
+    {
+      "apply": [
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_side_tall",
+          "uvlock": true,
+          "y": 270
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_1_side_tall",
+          "uvlock": true,
+          "y": 270
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_2_side_tall",
+          "uvlock": true,
+          "y": 270
+        },
+        {
+          "model": "terramax:block/mountain_sandstone_brick_wall_3_side_tall",
+          "uvlock": true,
+          "y": 270
+        }
+      ],
+      "when": {
+        "west": "tall"
+      }
+    }
+  ]
+}

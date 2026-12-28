@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "terramax:block/smooth_rift_sandstone",
+    "side": "terramax:block/smooth_rift_sandstone",
+    "top": "terramax:block/smooth_rift_sandstone"
+  }
+}

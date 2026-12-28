@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "terramax:block/smooth_schist",
+    "side": "terramax:block/smooth_schist",
+    "top": "terramax:block/smooth_schist"
+  }
+}

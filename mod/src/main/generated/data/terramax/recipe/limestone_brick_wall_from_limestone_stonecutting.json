@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:limestone",
+  "result": {
+    "id": "terramax:limestone_brick_wall"
+  }
+}

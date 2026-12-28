@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "terramax:mountain_sandstone_brick_wall"
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

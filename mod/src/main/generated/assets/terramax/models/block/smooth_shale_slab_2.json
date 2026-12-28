@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "terramax:block/smooth_shale_2",
+    "side": "terramax:block/smooth_shale_2",
+    "top": "terramax:block/smooth_shale_2"
+  }
+}

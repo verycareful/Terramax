@@ -9,6 +9,9 @@
     "terramax:schist",
     "terramax:granite",
     "terramax:flow_basalt",
-    "terramax:ash_stone"
+    "terramax:ash_stone",
+    "terramax:cobbled_gneiss",
+    "terramax:cobbled_granite",
+    "terramax:cobbled_flow_basalt"
   ]
 }

@@ -2,21 +2,25 @@ package com.fury.terramax.client.datagen;
 
 import com.fury.terramax.block.OreBlocks;
 import com.fury.terramax.block.TerramaxBlocks;
+import com.fury.terramax.block.WorkedStone;
 
 import java.util.concurrent.CompletableFuture;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricTagsProvider;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockItemTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
 /**
- * Says which items are ores, and lets every rock do cobblestone's work in stone tools and furnaces.
- * A world without vanilla's stone has no cobblestone to mine.
+ * Says which items are ores, and lets the rocks and their cobble do the work of vanilla's stone. A world
+ * without that stone has none to mine.
  */
 public class ItemTagsProvider extends FabricTagsProvider<Item> {
 	public ItemTagsProvider(
@@ -27,12 +31,36 @@ public class ItemTagsProvider extends FabricTagsProvider<Item> {
 	@Override
 	protected void addTags(final HolderLookup.Provider registries) {
 		for (Block rock : TerramaxBlocks.ROCKS) {
-			builder(ItemTags.STONE_TOOL_MATERIALS).add(rock.asItem().builtInRegistryHolder().key());
-			builder(ItemTags.STONE_CRAFTING_MATERIALS).add(rock.asItem().builtInRegistryHolder().key());
+			add(RockTags.ROCKS, rock);
+			add(ConventionalItemTags.STONES, rock);
+			addInsteadOfCobblestone(rock);
+		}
+
+		for (WorkedStone.Worked stone : WorkedStone.ALL) {
+			add(RockTags.SMOOTH_ROCKS, stone.smooth().block());
+			stone.cobbled().ifPresent(cobbled -> {
+				add(ConventionalItemTags.NORMAL_COBBLESTONES, cobbled.block());
+				addInsteadOfCobblestone(cobbled.block());
+			});
+			stone.cuts().forEach(cut -> {
+				add(BlockItemTags.STAIRS.item(), cut.stairs());
+				add(BlockItemTags.SLABS.item(), cut.slab());
+				cut.wall().ifPresent(wall -> add(BlockItemTags.WALLS.item(), wall));
+			});
 		}
 
 		for (OreBlocks.OreBlock ore : OreBlocks.ALL) {
-			builder(OreTags.of(ore.ore()).item()).add(ore.block().asItem().builtInRegistryHolder().key());
+			add(OreTags.of(ore.ore()).item(), ore.block());
 		}
+	}
+
+	private void addInsteadOfCobblestone(final Block block) {
+		add(RockTags.ROCKS_AND_COBBLE, block);
+		add(ItemTags.STONE_TOOL_MATERIALS, block);
+		add(ItemTags.STONE_CRAFTING_MATERIALS, block);
+	}
+
+	private void add(final TagKey<Item> tag, final Block block) {
+		builder(tag).add(block.asItem().builtInRegistryHolder().key());
 	}
 }

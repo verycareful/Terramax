@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:sandstone",
+  "result": {
+    "id": "terramax:chiseled_sandstone_bird_tracks"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "terramax:block/gneiss_top",
+    "side": "terramax:block/gneiss",
+    "top": "terramax:block/gneiss_top"
+  }
+}

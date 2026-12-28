@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab_1"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab_2"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab_3"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "terramax:block/smooth_mountain_sandstone"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_1"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_2"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_3"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab_top"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab_1_top"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab_2_top"
+      },
+      {
+        "model": "terramax:block/smooth_mountain_sandstone_slab_3_top"
+      }
+    ]
+  }
+}

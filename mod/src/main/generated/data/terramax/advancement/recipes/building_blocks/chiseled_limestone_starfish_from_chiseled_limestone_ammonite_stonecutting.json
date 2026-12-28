@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_limestone_ammonite": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_limestone_ammonite"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_limestone_starfish_from_chiseled_limestone_ammonite_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_limestone_ammonite"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_limestone_starfish_from_chiseled_limestone_ammonite_stonecutting"
+    ]
+  }
+}

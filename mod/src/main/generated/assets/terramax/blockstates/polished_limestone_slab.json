@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "terramax:block/polished_limestone_slab"
+      },
+      {
+        "model": "terramax:block/polished_limestone_slab_1"
+      },
+      {
+        "model": "terramax:block/polished_limestone_slab_2"
+      },
+      {
+        "model": "terramax:block/polished_limestone_slab_3"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "terramax:block/polished_limestone"
+      },
+      {
+        "model": "terramax:block/polished_limestone_1"
+      },
+      {
+        "model": "terramax:block/polished_limestone_2"
+      },
+      {
+        "model": "terramax:block/polished_limestone_3"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "terramax:block/polished_limestone_slab_top"
+      },
+      {
+        "model": "terramax:block/polished_limestone_slab_1_top"
+      },
+      {
+        "model": "terramax:block/polished_limestone_slab_2_top"
+      },
+      {
+        "model": "terramax:block/polished_limestone_slab_3_top"
+      }
+    ]
+  }
+}

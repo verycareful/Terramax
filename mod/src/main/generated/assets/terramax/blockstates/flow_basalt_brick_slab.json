@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "terramax:block/flow_basalt_brick_slab"
+      },
+      {
+        "model": "terramax:block/flow_basalt_brick_slab_1"
+      },
+      {
+        "model": "terramax:block/flow_basalt_brick_slab_2"
+      },
+      {
+        "model": "terramax:block/flow_basalt_brick_slab_3"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "terramax:block/flow_basalt_bricks"
+      },
+      {
+        "model": "terramax:block/flow_basalt_bricks_1"
+      },
+      {
+        "model": "terramax:block/flow_basalt_bricks_2"
+      },
+      {
+        "model": "terramax:block/flow_basalt_bricks_3"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "terramax:block/flow_basalt_brick_slab_top"
+      },
+      {
+        "model": "terramax:block/flow_basalt_brick_slab_1_top"
+      },
+      {
+        "model": "terramax:block/flow_basalt_brick_slab_2_top"
+      },
+      {
+        "model": "terramax:block/flow_basalt_brick_slab_3_top"
+      }
+    ]
+  }
+}

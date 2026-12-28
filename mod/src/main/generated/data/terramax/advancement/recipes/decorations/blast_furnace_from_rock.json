@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_smooth_rocks": {
+      "conditions": {
+        "items": [
+          {
+            "items": "#terramax:smooth_rocks"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:blast_furnace_from_rock"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_smooth_rocks"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:blast_furnace_from_rock"
+    ]
+  }
+}

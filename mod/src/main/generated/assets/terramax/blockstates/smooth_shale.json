@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/smooth_shale"
+      },
+      {
+        "model": "terramax:block/smooth_shale_1"
+      },
+      {
+        "model": "terramax:block/smooth_shale_2"
+      },
+      {
+        "model": "terramax:block/smooth_shale_3"
+      }
+    ]
+  }
+}

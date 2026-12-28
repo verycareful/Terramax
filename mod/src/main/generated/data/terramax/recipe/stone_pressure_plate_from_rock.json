@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "#": "#terramax:rocks"
+  },
+  "pattern": [
+    "##"
+  ],
+  "result": {
+    "id": "minecraft:stone_pressure_plate"
+  }
+}

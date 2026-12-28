@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/polished_shale"
+      },
+      {
+        "model": "terramax:block/polished_shale_1"
+      },
+      {
+        "model": "terramax:block/polished_shale_2"
+      },
+      {
+        "model": "terramax:block/polished_shale_3"
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "terramax:block/cobbled_granite_3",
+    "side": "terramax:block/cobbled_granite_3",
+    "top": "terramax:block/cobbled_granite_3"
+  }
+}

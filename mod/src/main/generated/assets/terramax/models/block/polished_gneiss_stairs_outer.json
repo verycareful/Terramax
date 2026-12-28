@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "terramax:block/polished_gneiss",
+    "side": "terramax:block/polished_gneiss",
+    "top": "terramax:block/polished_gneiss"
+  }
+}

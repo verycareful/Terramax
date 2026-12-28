@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/wall_inventory",
+  "textures": {
+    "wall": "terramax:block/mountain_sandstone_bricks"
+  }
+}

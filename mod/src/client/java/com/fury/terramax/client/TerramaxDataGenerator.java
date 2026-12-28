@@ -8,6 +8,7 @@ import com.fury.terramax.client.datagen.ItemTagsProvider;
 import com.fury.terramax.client.datagen.ModelProvider;
 import com.fury.terramax.client.datagen.OreFeatureProvider;
 import com.fury.terramax.client.datagen.OreRecipeProvider;
+import com.fury.terramax.client.datagen.StoneRecipeProvider;
 import com.fury.terramax.client.datagen.WorldPresetTagsProvider;
 import com.fury.terramax.client.datagen.WorldgenProvider;
 import com.fury.terramax.worldgen.TerramaxDimensionTypes;
@@ -32,6 +33,7 @@ public class TerramaxDataGenerator implements DataGeneratorEntrypoint {
 		pack.addProvider(ModelProvider::new);
 		pack.addProvider(OreFeatureProvider::new);
 		pack.addProvider(OreRecipeProvider::new);
+		pack.addProvider(StoneRecipeProvider::new);
 		pack.addProvider(WorldgenProvider::new);
 		pack.addProvider(WorldPresetTagsProvider::new);
 	}

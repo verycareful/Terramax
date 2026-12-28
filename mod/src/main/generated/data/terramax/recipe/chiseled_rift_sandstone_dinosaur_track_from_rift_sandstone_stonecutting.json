@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:rift_sandstone",
+  "result": {
+    "id": "terramax:chiseled_rift_sandstone_dinosaur_track"
+  }
+}

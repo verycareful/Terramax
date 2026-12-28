@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ash_stone": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:ash_stone"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:ash_stone_brick_wall_from_ash_stone_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_ash_stone"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:ash_stone_brick_wall_from_ash_stone_stonecutting"
+    ]
+  }
+}

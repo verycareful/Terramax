@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_ash_stone_ash_hailstones": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_ash_stone_ash_hailstones"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_ash_stone_lava_bomb_from_chiseled_ash_stone_ash_hailstones_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_ash_stone_ash_hailstones"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_ash_stone_lava_bomb_from_chiseled_ash_stone_ash_hailstones_stonecutting"
+    ]
+  }
+}

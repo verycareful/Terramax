@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:rift_sandstone",
+  "result": {
+    "id": "terramax:smooth_rift_sandstone"
+  }
+}

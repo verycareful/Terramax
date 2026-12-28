@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:shale",
+  "result": {
+    "id": "terramax:smooth_shale_stairs"
+  }
+}

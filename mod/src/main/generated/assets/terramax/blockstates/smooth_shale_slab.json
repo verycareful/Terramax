@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "terramax:block/smooth_shale_slab"
+      },
+      {
+        "model": "terramax:block/smooth_shale_slab_1"
+      },
+      {
+        "model": "terramax:block/smooth_shale_slab_2"
+      },
+      {
+        "model": "terramax:block/smooth_shale_slab_3"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "terramax:block/smooth_shale"
+      },
+      {
+        "model": "terramax:block/smooth_shale_1"
+      },
+      {
+        "model": "terramax:block/smooth_shale_2"
+      },
+      {
+        "model": "terramax:block/smooth_shale_3"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "terramax:block/smooth_shale_slab_top"
+      },
+      {
+        "model": "terramax:block/smooth_shale_slab_1_top"
+      },
+      {
+        "model": "terramax:block/smooth_shale_slab_2_top"
+      },
+      {
+        "model": "terramax:block/smooth_shale_slab_3_top"
+      }
+    ]
+  }
+}

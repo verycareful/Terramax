@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:polished_mountain_sandstone",
+  "result": {
+    "id": "terramax:chiseled_mountain_sandstone_fern"
+  }
+}

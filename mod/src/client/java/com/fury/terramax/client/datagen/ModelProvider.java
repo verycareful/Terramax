@@ -4,6 +4,7 @@ import com.fury.terramax.Terramax;
 import com.fury.terramax.block.Ore;
 import com.fury.terramax.block.OreBlocks;
 import com.fury.terramax.block.TerramaxBlocks;
+import com.fury.terramax.block.WorkedStone;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
+import net.minecraft.client.data.models.MultiVariant;
 import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
 import net.minecraft.client.data.models.model.ModelLocationUtils;
 import net.minecraft.client.data.models.model.ModelTemplate;
@@ -31,7 +33,7 @@ import net.minecraft.world.level.block.Blocks;
  * Gives every block several looks, of which each place in the world gets one at random.
  *
  * <p>The looks of a block share their edges, so that patterns run on from one block to the next.
- * Turning a look would break that, so none is turned.
+ * Turning a look would break that, so none is turned. A carved block has one look only.
  *
  * <p>An ore is its rock with a transparent picture on top. Vanilla's ores in stone and deepslate get
  * the same pictures, so that an ore looks alike in any rock.
@@ -62,6 +64,11 @@ public class ModelProvider extends FabricModelProvider {
 					generators, ore.block(), ore.ore(), side(ore.rock(), look), end(ore.rock(), look), look));
 		}
 
+		for (WorkedStone.Worked worked : WorkedStone.ALL) {
+			worked.cuts().forEach(cut -> addCut(generators, cut, worked.rock()));
+			worked.chiseled().forEach(generators::createTrivialCube);
+		}
+
 		Material stone = TextureMapping.getBlockTexture(Blocks.STONE);
 		Material deepslate = TextureMapping.getBlockTexture(Blocks.DEEPSLATE);
 		Material deepslateEnd = TextureMapping.getBlockTexture(Blocks.DEEPSLATE, "_top");
@@ -87,13 +94,59 @@ public class ModelProvider extends FabricModelProvider {
 						TextureMapping.cube(side(block, look)), generators.modelOutput));
 	}
 
+	/** The block of a cut, unless it is the rock itself, and its stairs, slab and wall. */
+	private static void addCut(
+			final BlockModelGenerators generators, final WorkedStone.Cut cut, final Block rock) {
+		Block block = cut.block();
+
+		if (block != rock) {
+			addBlock(generators, block);
+		}
+
+		generators.blockStateOutput.accept(BlockModelGenerators.createStairs(cut.stairs(),
+				shape(generators, ModelTemplates.STAIRS_INNER, cut.stairs(), block),
+				shape(generators, ModelTemplates.STAIRS_STRAIGHT, cut.stairs(), block),
+				shape(generators, ModelTemplates.STAIRS_OUTER, cut.stairs(), block)));
+		generators.blockStateOutput.accept(BlockModelGenerators.createSlab(cut.slab(),
+				shape(generators, ModelTemplates.SLAB_BOTTOM, cut.slab(), block),
+				shape(generators, ModelTemplates.SLAB_TOP, cut.slab(), block),
+				looks(look -> ModelLocationUtils.getModelLocation(block, suffix(look)))));
+
+		cut.wall().ifPresent(wall -> {
+			generators.blockStateOutput.accept(BlockModelGenerators.createWall(wall,
+					shape(generators, ModelTemplates.WALL_POST, wall, block),
+					shape(generators, ModelTemplates.WALL_LOW_SIDE, wall, block),
+					shape(generators, ModelTemplates.WALL_TALL_SIDE, wall, block)));
+			generators.registerSimpleItemModel(wall, ModelTemplates.WALL_INVENTORY.create(
+					wall, shapeTextures(block, 0), generators.modelOutput));
+		});
+	}
+
+	/** One part of a stair, slab or wall, in every look of the block it is cut from. */
+	private static MultiVariant shape(
+			final BlockModelGenerators generators, final ModelTemplate template,
+			final Block shape, final Block block) {
+		return looks(look -> template.createWithSuffix(
+				shape, suffix(look), shapeTextures(block, look), generators.modelOutput));
+	}
+
+	private static TextureMapping shapeTextures(final Block block, final int look) {
+		return new TextureMapping()
+				.put(TextureSlot.SIDE, side(block, look))
+				.put(TextureSlot.TOP, end(block, look))
+				.put(TextureSlot.BOTTOM, end(block, look))
+				.put(TextureSlot.WALL, side(block, look));
+	}
+
 	private static void addLooks(
 			final BlockModelGenerators generators, final Block block, final IntFunction<Identifier> model) {
-		Variant[] looks = IntStream.range(0, LOOKS)
+		generators.blockStateOutput.accept(MultiVariantGenerator.dispatch(block, looks(model)));
+	}
+
+	private static MultiVariant looks(final IntFunction<Identifier> model) {
+		return BlockModelGenerators.variants(IntStream.range(0, LOOKS)
 				.mapToObj(look -> BlockModelGenerators.plainModel(model.apply(look)))
-				.toArray(Variant[]::new);
-		generators.blockStateOutput.accept(
-				MultiVariantGenerator.dispatch(block, BlockModelGenerators.variants(looks)));
+				.toArray(Variant[]::new));
 	}
 
 	private static Identifier oreModel(

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:chiseled_granite_tourmaline_star",
+  "result": {
+    "id": "terramax:chiseled_granite_quartz_crystals"
+  }
+}

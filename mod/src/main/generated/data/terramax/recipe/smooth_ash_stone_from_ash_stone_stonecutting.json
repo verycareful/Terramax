@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:ash_stone",
+  "result": {
+    "id": "terramax:smooth_ash_stone"
+  }
+}

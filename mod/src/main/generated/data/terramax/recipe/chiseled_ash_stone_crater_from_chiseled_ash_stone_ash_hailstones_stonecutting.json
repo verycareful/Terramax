@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:chiseled_ash_stone_ash_hailstones",
+  "result": {
+    "id": "terramax:chiseled_ash_stone_crater"
+  }
+}

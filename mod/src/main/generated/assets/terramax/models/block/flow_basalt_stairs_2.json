@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "terramax:block/flow_basalt_2",
+    "side": "terramax:block/flow_basalt_2",
+    "top": "terramax:block/flow_basalt_2"
+  }
+}

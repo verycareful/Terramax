@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/smooth_schist"
+      },
+      {
+        "model": "terramax:block/smooth_schist_1"
+      },
+      {
+        "model": "terramax:block/smooth_schist_2"
+      },
+      {
+        "model": "terramax:block/smooth_schist_3"
+      }
+    ]
+  }
+}

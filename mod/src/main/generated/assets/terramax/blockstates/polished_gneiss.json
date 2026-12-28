@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/polished_gneiss"
+      },
+      {
+        "model": "terramax:block/polished_gneiss_1"
+      },
+      {
+        "model": "terramax:block/polished_gneiss_2"
+      },
+      {
+        "model": "terramax:block/polished_gneiss_3"
+      }
+    ]
+  }
+}

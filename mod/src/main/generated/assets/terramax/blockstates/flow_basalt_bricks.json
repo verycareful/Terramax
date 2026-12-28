@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/flow_basalt_bricks"
+      },
+      {
+        "model": "terramax:block/flow_basalt_bricks_1"
+      },
+      {
+        "model": "terramax:block/flow_basalt_bricks_2"
+      },
+      {
+        "model": "terramax:block/flow_basalt_bricks_3"
+      }
+    ]
+  }
+}

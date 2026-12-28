@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_gneiss_eye": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_gneiss_eye"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_gneiss_broken_bands_from_chiseled_gneiss_eye_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_gneiss_eye"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_gneiss_broken_bands_from_chiseled_gneiss_eye_stonecutting"
+    ]
+  }
+}

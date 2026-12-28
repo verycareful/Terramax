@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/outer_stairs",
+  "textures": {
+    "bottom": "terramax:block/smooth_granite_3",
+    "side": "terramax:block/smooth_granite_3",
+    "top": "terramax:block/smooth_granite_3"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:schist_bricks",
+  "result": {
+    "id": "terramax:chiseled_schist_garnet"
+  }
+}

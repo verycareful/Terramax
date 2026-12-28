@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:mountain_sandstone",
+  "result": {
+    "id": "terramax:polished_mountain_sandstone_wall"
+  }
+}

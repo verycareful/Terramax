@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:flow_basalt",
+  "result": {
+    "id": "terramax:flow_basalt_brick_wall"
+  }
+}

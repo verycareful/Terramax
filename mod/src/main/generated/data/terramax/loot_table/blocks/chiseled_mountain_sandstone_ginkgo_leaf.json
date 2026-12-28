@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "terramax:chiseled_mountain_sandstone_ginkgo_leaf"
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}

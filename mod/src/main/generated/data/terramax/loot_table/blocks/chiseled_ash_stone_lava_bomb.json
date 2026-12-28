@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "terramax:chiseled_ash_stone_lava_bomb"
+        }
+      ],
+      "rolls": 1
+    }
+  ]
+}
