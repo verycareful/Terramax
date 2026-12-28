@@ -58,10 +58,20 @@ public final class TemperatureField {
 		return phase <= 1.0 ? phase : 2.0 - phase;
 	}
 
-	/** Temperature at sea level for this latitude, ignoring altitude and noise. */
+	/**
+	 * Temperature at sea level for this latitude, ignoring altitude and noise.
+	 *
+	 * <p><b>It falls with the square of the way to the pole, so each climate gets the share of
+	 * the world it has on a globe.</b> A globe narrows toward its poles and this world does not.
+	 * Take the way to the pole as the share of a hemisphere's area passed so far, which is the
+	 * sine of the latitude on a globe. The yearly mean there falls about with the square of that
+	 * sine. A straight line instead would give the polar cold as much land as the tropics.
+	 */
 	public double zonalTemperature(final double worldZ) {
+		double latitude = latitude(worldZ);
+
 		return settings.equatorTemperature()
-				+ (settings.poleTemperature() - settings.equatorTemperature()) * latitude(worldZ);
+				+ (settings.poleTemperature() - settings.equatorTemperature()) * latitude * latitude;
 	}
 
 	/** Temperature in degrees C at a position and altitude. */
