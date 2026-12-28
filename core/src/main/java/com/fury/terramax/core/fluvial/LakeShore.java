@@ -26,7 +26,7 @@ import java.util.function.IntPredicate;
  *
  * <p>Low ground the water is not joined to, behind a thin ridge, is no lake. Lake and low ground
  * beyond are parted along the crest between them: both are flooded upward at once, and each keeps
- * what it reaches first. The lake then ends on land over its water.
+ * what it reaches first. The lake then ends on land over its water, close to its shore.
  */
 final class LakeShore {
 	/** Cells past the lattice's shore up to which the water is followed. */
@@ -42,6 +42,12 @@ final class LakeShore {
 	private static final int POINTS = 15;
 	private static final int CELL_POINTS = POINTS * POINTS;
 	private static final int NODE = CELL_POINTS / 2;
+
+	/**
+	 * Points from its water up to which land over a lake is the lake's. Land that is cannot wear
+	 * under the water, so with more of it the lake would shut valleys that pass it by.
+	 */
+	private static final int SHORE_POINTS = 3;
 
 	private static final int[] STEP_X = {1, 0, -1, 0};
 	private static final int[] STEP_Z = {0, 1, 0, -1};
@@ -193,6 +199,7 @@ final class LakeShore {
 
 			markUnjoined();
 			part();
+			leaveFarLand();
 		}
 
 		/** The lowest way out. */
@@ -482,6 +489,66 @@ final class LakeShore {
 					}
 				}
 			}
+		}
+
+		/** Takes land from the lake that lies too far from its water. */
+		private void leaveFarLand() {
+			List<BitSet> far = cells.parallelStream().map(this::farLand).toList();
+
+			for (int c = 0; c < cells.size(); c++) {
+				byte[] side = cells.get(c).side;
+				far.get(c).stream().forEach(p -> side[p] = BEYOND);
+			}
+		}
+
+		private BitSet farLand(final Cell cell) {
+			BitSet far = new BitSet(CELL_POINTS);
+
+			for (int p = 0; p < CELL_POINTS; p++) {
+				if (cell.side[p] != BEYOND && !isUnder(cell, p, cell.water[p])
+						&& !isNearWater(cell.number, p, cell.water[p])) {
+					far.set(p);
+				}
+			}
+
+			return far;
+		}
+
+		private boolean isNearWater(final int number, final int inCell, final Water water) {
+			for (int dz = -SHORE_POINTS; dz <= SHORE_POINTS; dz++) {
+				for (int dx = -SHORE_POINTS; dx <= SHORE_POINTS; dx++) {
+					if (dx * dx + dz * dz <= SHORE_POINTS * SHORE_POINTS
+							&& isUnder(number, inCell % POINTS + dx, inCell / POINTS + dz, water)) {
+						return true;
+					}
+				}
+			}
+
+			return false;
+		}
+
+		/** Whether a point, counted from the corner of a cell and maybe outside it, is under this water. */
+		private boolean isUnder(final int number, final int pointX, final int pointZ, final Water water) {
+			int x = number % frame.width + Math.floorDiv(pointX, POINTS);
+			int z = number / frame.width + Math.floorDiv(pointZ, POINTS);
+
+			if (x < 0 || z < 0 || x >= frame.width || z >= frame.depth) {
+				return false;
+			}
+
+			int other = z * frame.width + x;
+			Integer place = places.get(other);
+
+			// Cells of the lake that were left out lie inside it, at its full level.
+			return place == null ? water == null && lake.contains(other)
+					: isUnder(cells.get(place), Math.floorMod(pointZ, POINTS) * POINTS
+							+ Math.floorMod(pointX, POINTS), water);
+		}
+
+		/** @param water a lake that sank, or null for the one at its full level */
+		private boolean isUnder(final Cell cell, final int p, final Water water) {
+			return cell.side[p] != BEYOND && cell.water[p] == water
+					&& cell.height[p] < (water == null ? level : water.level);
 		}
 
 		/** True where the flood can go on from a point. */
