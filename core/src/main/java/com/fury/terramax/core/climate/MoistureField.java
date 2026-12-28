@@ -233,8 +233,8 @@ public final class MoistureField {
 	 * backwards along the wind; the vapour it carries depends on everything it has
 	 * crossed, so the budget is then integrated forwards along that same path.
 	 *
-	 * <p>Public because the simulator's probe wants one exact answer at a clicked
-	 * point rather than the interpolated lattice value.
+	 * <p>Public for those who want the exact answer at a point rather than the interpolated
+	 * lattice value: rivers, which read each place once, and the simulator's probe.
 	 */
 	public Moisture solve(final double worldX, final double worldZ) {
 		int steps = settings.trajectorySteps();

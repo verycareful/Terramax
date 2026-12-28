@@ -13,6 +13,7 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.region.RegionClimate;
 import com.fury.terramax.core.region.RegionMap;
+import com.fury.terramax.core.terrain.GriddedHeight;
 import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.terrain.UpliftHeight;
@@ -30,7 +31,7 @@ import java.util.function.BiConsumer;
  *
  * <p>Always describes the same ground, and is safe to share between threads.
  *
- * @param gatingMoisture the coarse moisture lattice that regions and rivers read
+ * @param gatingMoisture the coarse moisture lattice that regions read
  * @param terrain        the finished surface
  * @param roughTerrain   the same ground eroded on the coarsest grid alone. For searches over
  *                       wide areas: it can be tens of blocks off, so check what it finds
@@ -59,6 +60,9 @@ public record TerramaxWorld(
 
 	/** Rain at or above which the ground counts as fully humid. */
 	private static final double WET_RAIN_RATE = 0.014;
+
+	/** Spacing of the heights that bend the wind bringing rivers their rain. */
+	private static final double WIND_GRID_BLOCKS = 1_000.0;
 
 	/**
 	 * Builds the world in dependency order, which is also causal order.
@@ -89,9 +93,17 @@ public record TerramaxWorld(
 		// nothing eroded away. Drainage routes over it.
 		UpliftHeight uplift = new UpliftHeight(seed, tectonic, regions, settings.terrain());
 
+		// Rivers follow the air to every block of their climate, so wide that most of the work is
+		// asking which way the land leans. The wind only heeds what is thousands of blocks wide, and
+		// a grid gives it that. The air's own climbs stay exact: smoothed ones wring out less rain.
+		MoistureField riverAir = new MoistureField(
+				settings.climate(), moisture, temperature,
+				new WindField(settings.climate(), new GriddedHeight(tectonic, WIND_GRID_BLOCKS)),
+				tectonic, settings.plates().seaLevel());
+
 		// Routes the full uplift surface, where a plateau does redirect a river.
 		DrainageMap drainage = new DrainageMap(
-				seed, uplift, gating, temperature, settings.drainage());
+				seed, uplift, riverAir, temperature, settings.drainage());
 
 		// Erosion wears the two sides of a range differently, so it reads rain on the ordinary
 		// lattice: the gating one is too coarse to tell them apart.

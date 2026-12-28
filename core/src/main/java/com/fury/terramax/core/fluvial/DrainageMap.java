@@ -38,14 +38,15 @@ public final class DrainageMap {
 	private final ThreadLocal<NearestChannel> scratch =
 			ThreadLocal.withInitial(NearestChannel::new);
 
+	/** @param moisture followed to every place asked about, so its own lattice does not matter */
 	public DrainageMap(
 			final long seed, final HeightField uplift, final MoistureField moisture,
 			final TemperatureField temperature, final DrainageSettings settings) {
 		this.uplift = uplift;
-		this.land = new LandNodes(uplift, moisture, temperature,
-				settings.latticeBlocks(), settings.climateCells());
-		this.coarseLand = new LandNodes(uplift, moisture, temperature,
-				settings.coarse().latticeBlocks(), settings.coarse().climateCells());
+		DrainageSettings coarse = settings.coarse();
+		AirNodes air = new AirNodes(uplift, moisture, temperature, coarse.latticeBlocks());
+		this.land = new LandNodes(uplift, air, settings.latticeBlocks(), settings.climateCells());
+		this.coarseLand = new LandNodes(uplift, air, coarse.latticeBlocks(), coarse.climateCells());
 		this.shaper = new RiverShaper(seed, uplift);
 		this.floorEdge = FractalNoise2D.standard(seed ^ SALT_FLOOR, 3, FLOOR_WAVELENGTH);
 		this.areas = new SharedResults<>(settings.areaCacheLimit());

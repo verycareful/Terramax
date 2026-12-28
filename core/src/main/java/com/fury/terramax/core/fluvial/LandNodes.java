@@ -1,8 +1,5 @@
 package com.fury.terramax.core.fluvial;
 
-import com.fury.terramax.core.climate.Moisture;
-import com.fury.terramax.core.climate.MoistureField;
-import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.SharedTiles;
 
@@ -13,65 +10,44 @@ final class LandNodes {
 	/** Enough for an area with a wide margin and its neighbours. */
 	private static final int TILES_KEPT = 2_500;
 
-	private final SharedTiles<Tile> tiles;
+	private final SharedTiles<double[]> ground;
+	private final AirNodes air;
 	private final int airCells;
 
-	private record Tile(double[] ground, Air air) {
-	}
-
-	/** @param airCells nodes along the side of the blocks that share one reading of the climate */
+	/**
+	 * @param air      the climate of blocks of nodes
+	 * @param airCells nodes along the side of such a block
+	 */
 	LandNodes(
-			final HeightField uplift, final MoistureField moisture,
-			final TemperatureField temperature, final double spacing, final int airCells) {
+			final HeightField uplift, final AirNodes air, final double spacing, final int airCells) {
+		this.air = air;
 		this.airCells = airCells;
-		this.tiles = new SharedTiles<>(TILE_NODES, TILES_KEPT, (firstX, firstZ, side) -> {
-			Tile tile = new Tile(new double[side * side], new Air(side / airCells, side / airCells, airCells));
+		this.ground = new SharedTiles<>(TILE_NODES, TILES_KEPT, (firstX, firstZ, side) -> {
+			double[] heights = new double[side * side];
 
-			for (int c = 0; c < side * side; c++) {
-				tile.ground[c] = uplift.heightAt(
+			for (int c = 0; c < heights.length; c++) {
+				heights[c] = uplift.heightAt(
 						(firstX + c % side + 0.5) * spacing, (firstZ + c / side + 0.5) * spacing);
 			}
 
-			Air air = tile.air;
-
-			for (int block = 0; block < air.rain().length; block++) {
-				int cellX = block % air.across() * airCells + airCells / 2;
-				int cellZ = block / air.across() * airCells + airCells / 2;
-				double x = (firstX + cellX) * spacing;
-				double z = (firstZ + cellZ) * spacing;
-				Moisture here = moisture.at(x, z);
-				air.rain()[block] = Math.max(0.0, here.precipitation());
-				air.dryness()[block] = Math.max(0.0, here.saturation() * (1.0 - here.humidity()));
-				air.celsius()[block] = temperature.at(x, z,
-						Math.max(0.0, tile.ground[cellZ * side + cellX]));
-			}
-
-			return tile;
+			return heights;
 		});
 	}
 
 	/**
 	 * Reads a rectangle of nodes that begins and ends at whole blocks of climate.
 	 *
-	 * @param ground takes the heights, row by row
+	 * @param heights takes the ground, row by row
 	 */
 	Air read(
 			final long firstX, final long firstZ, final int width, final int depth,
-			final double[] ground) {
-		Air air = new Air(width / airCells, depth / airCells, airCells);
+			final double[] heights) {
+		ground.read(firstX, firstZ, width, depth, (tile, from, to) -> heights[to] = tile[from]);
 
-		tiles.read(firstX, firstZ, width, depth, (tile, from, to) -> {
-			ground[to] = tile.ground[from];
+		Air over = new Air(width / airCells, depth / airCells, airCells);
+		air.read(Math.floorDiv(firstX, airCells), Math.floorDiv(firstZ, airCells),
+				width / airCells, depth / airCells, over);
 
-			if (from % TILE_NODES % airCells == 0 && from / TILE_NODES % airCells == 0) {
-				int source = tile.air.block(from);
-				int target = air.block(to);
-				air.rain()[target] = tile.air.rain()[source];
-				air.dryness()[target] = tile.air.dryness()[source];
-				air.celsius()[target] = tile.air.celsius()[source];
-			}
-		});
-
-		return air;
+		return over;
 	}
 }
