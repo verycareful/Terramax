@@ -111,7 +111,7 @@ public record TerramaxWorld(
 				new TerrainHeight(seed, uplift, drainage,
 						new ErodedGround(solver::solveRoughly, drainage, erosion.rough()),
 						solver.rocks(), solver.covers()),
-				new BiomeField(seed, uplift, drainage, solver.rocks(), temperature));
+				new BiomeField(seed, uplift, drainage, solver.rocks(), temperature, gating, rain));
 	}
 
 	/**

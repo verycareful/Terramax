@@ -394,9 +394,11 @@ public final class MountainRidge {
 	 * @param plateau height of the collision plateau here, blended across cell seams
 	 *                and faded out under the wall's back slope. Not part of
 	 *                {@code relief}, so a caller can tell a plateau from a range
+	 * @param foothills whether this is the low belt in front of a continental collision
 	 */
 	public record Result(
-			PlateSample nearest, RangeType type, double relief, double base, double plateau) {
+			PlateSample nearest, RangeType type, double relief, double base, double plateau,
+			boolean foothills) {
 	}
 
 	/**
@@ -455,12 +457,22 @@ public final class MountainRidge {
 			acc[2] += weight * falloff;
 		});
 
+		RangeType nearestType = rangeType(margins.nearest());
+
 		return new Result(
 				margins.nearest(),
-				rangeType(margins.nearest()),
+				nearestType,
 				combine(acc),
 				margins.crustBase(),
-				margins.cellField() * acc[3]);
+				margins.cellField() * acc[3],
+				nearestType == RangeType.CONTINENTAL_COLLISION && isFoothills(margins.nearest()));
+	}
+
+	/** Whether the foothills raise the ground here more than the wall behind them does. */
+	private boolean isFoothills(final PlateSample collision) {
+		double toward = collision.across() * collision.underthrustSign();
+
+		return foothills(toward) > wall(toward);
 	}
 
 	/**
@@ -677,11 +689,17 @@ public final class MountainRidge {
 	 *               under and positive into the plate riding over
 	 */
 	private double collisionProfile(final double toward) {
-		return settings.continentalCollisionRise() * bump(toward, 0.0, WALL_WIDTH)
-				+ settings.collisionFoothillRise()
-						* bump(toward, FOOTHILL_CENTRE, FOOTHILL_WIDTH)
+		return wall(toward) + foothills(toward)
 				- settings.collisionForelandDrop()
 						* bump(toward, FORELAND_CENTRE, FORELAND_WIDTH);
+	}
+
+	private double wall(final double toward) {
+		return settings.continentalCollisionRise() * bump(toward, 0.0, WALL_WIDTH);
+	}
+
+	private double foothills(final double toward) {
+		return settings.collisionFoothillRise() * bump(toward, FOOTHILL_CENTRE, FOOTHILL_WIDTH);
 	}
 
 	/**

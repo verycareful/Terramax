@@ -68,11 +68,13 @@ public final class TectonicHeight implements HeightField {
 	 * @param plateau     the part of {@code relief} that came from the high ground
 	 *                    behind a continental collision, which the crust cells carry
 	 *                    rather than the margin
+	 * @param foothills   whether this is the low belt in front of a continental collision
 	 * @param interiority 0 at a plate boundary, 1 once past the blend width
 	 */
 	public record Sample(
 			PlateSample plate, RangeType type,
-			double base, double relief, double hotspot, double plateau, double interiority) {
+			double base, double relief, double hotspot, double plateau, boolean foothills,
+			double interiority) {
 		/** The tectonic surface here. */
 		public double height() {
 			return base + relief;
@@ -139,7 +141,7 @@ public final class TectonicHeight implements HeightField {
 
 		return new Sample(
 				plate, type, ridged.base(), ridged.relief() + plume + ridged.plateau(),
-				plume, ridged.plateau(), interiority);
+				plume, ridged.plateau(), ridged.foothills(), interiority);
 	}
 
 	@Override

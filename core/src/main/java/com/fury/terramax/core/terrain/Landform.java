@@ -17,6 +17,7 @@ public enum Landform {
 	PLAIN_WITH_ROCK_DOMES,
 	SEA_FLOOR,
 	GREAT_RANGE,
+	FOOTHILLS_OF_A_GREAT_RANGE,
 	PLATEAU_BEHIND_A_GREAT_RANGE,
 	OLD_WORN_RANGE,
 	COASTAL_VOLCANIC_RANGE,
@@ -27,7 +28,10 @@ public enum Landform {
 	FAULT_RIDGES,
 	SHIELD_VOLCANO;
 
-	/** Blocks a range has to raise the ground before it counts for more than the region. */
+	/**
+	 * Blocks a range has to raise the ground before it counts for more than the region. The high
+	 * ground behind a collision is no part of that.
+	 */
 	static final double RANGE_RELIEF = 40.0;
 
 	/** The same for the high ground behind a collision, which rises slowly from the lowland. */
@@ -41,7 +45,12 @@ public enum Landform {
 			return PLATEAU_BEHIND_A_GREAT_RANGE;
 		}
 
-		return tectonic.relief() > RANGE_RELIEF ? of(tectonic.type(), region) : of(region);
+		if (tectonic.relief() - tectonic.plateau() <= RANGE_RELIEF) {
+			return of(region);
+		}
+
+		return tectonic.type() == RangeType.CONTINENTAL_COLLISION && tectonic.foothills()
+				? FOOTHILLS_OF_A_GREAT_RANGE : of(tectonic.type(), region);
 	}
 
 	private static Landform of(final RangeType range, final RegionType region) {

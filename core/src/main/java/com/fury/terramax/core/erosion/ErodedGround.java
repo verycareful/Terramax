@@ -188,6 +188,11 @@ public final class ErodedGround implements HeightField {
 				fade.blend(solved, window -> window.looseAt(worldX, worldZ).rubble()));
 	}
 
+	/** Blocks to the sea, at most {@link ExposureGrid#FAR_INLAND}. Solves what it needs. */
+	public double inlandAt(final double worldX, final double worldZ) {
+		return exposureAt(worldX, worldZ).inland();
+	}
+
 	/** How open the place lies to waves and wind. Solves what it needs. */
 	Exposure exposureAt(final double worldX, final double worldZ) {
 		Fade fade = fadeAt(worldX, worldZ);

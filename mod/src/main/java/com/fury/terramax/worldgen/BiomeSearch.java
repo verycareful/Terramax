@@ -121,7 +121,7 @@ final class BiomeSearch {
 
 		return (close
 				? world.biomes().at(x, z, world.roughTerrain().columnAt(x, z), world.roughTerrain())
-				: world.biomes().at(x, z, world.terrain().unerodedColumnAt(x, z), world.uplift()))
+				: world.biomes().unerodedAt(x, z, world.terrain().unerodedColumnAt(x, z)))
 				.biome();
 	}
 

@@ -78,6 +78,15 @@ public final class CoverField {
 	private static final double GRAVEL_BEACH_SLOPE = 0.8;
 	private static final double BEACH_DEPTH = 3.0;
 
+	/** Blocks inland and above the sea that the low ground around sheltered water reaches. */
+	private static final double BAY_SHORE = 70.0;
+	private static final double BAY_HEIGHT = 2.5;
+
+	/** Blocks inland that a rocky coast reaches, and its least height over the sea and rise per block. */
+	private static final double ROCKY_SHORE = 40.0;
+	private static final double ROCKY_HEIGHT = 5.0;
+	private static final double ROCKY_RISE = 0.5;
+
 	/** Fall of a river per block that keeps its whole bed gravel, and what else weighs in. */
 	private static final double GRAVEL_FALL = 0.03;
 	private static final double INSIDE_SAY = 0.7;
@@ -180,11 +189,7 @@ public final class CoverField {
 	public GroundCover at(
 			final double x, final double z, final ErodedGround ground,
 			final double surface, final double waterLevel, final RiverSample river) {
-		GroundStyle style = rocks.styleAt(x, z);
-		Site site = new Site(x, z, ground, surface, waterLevel - surface,
-				waterLevel != WindowSolver.SHORE, ground.exposureAt(x, z), style.rain(),
-				style.seaTemperature() - temperature.cooling(surface), patch.sample(x, z),
-				RAGGED_SAY * ragged.sample(x, z));
+		Site site = siteAt(x, z, ground, surface, waterLevel);
 
 		if (TerrainColumn.holdsWater(surface, waterLevel)) {
 			return (river.onWater() ? riverBed(site, river) : underWater(site))
@@ -192,6 +197,37 @@ public final class CoverField {
 		}
 
 		return onDryGround(site, river, ground).under(snow.onLand(site));
+	}
+
+	/** The kind of seashore a place on dry land belongs to. */
+	public Shore shoreAt(
+			final double x, final double z, final ErodedGround ground, final double surface) {
+		Site site = siteAt(x, z, ground, surface, TerrainColumn.NO_WATER);
+		double inland = site.exposure().inland();
+		double uneven = 1.0 + site.patch();
+		boolean sheltered = site.exposure().waves() < SHELTERED;
+
+		if (beach(site) != Cover.NONE) {
+			return sheltered ? Shore.SHELTERED_BEACH : Shore.BEACH;
+		}
+
+		if (sheltered && inland < BAY_SHORE * uneven && surface < BAY_HEIGHT * uneven) {
+			return Shore.SHELTERED;
+		}
+
+		return inland < ROCKY_SHORE * uneven && surface > ROCKY_HEIGHT + ROCKY_RISE * inland
+				? Shore.ROCKY : Shore.NONE;
+	}
+
+	private Site siteAt(
+			final double x, final double z, final ErodedGround ground,
+			final double surface, final double waterLevel) {
+		GroundStyle style = rocks.styleAt(x, z);
+
+		return new Site(x, z, ground, surface, waterLevel - surface,
+				waterLevel != WindowSolver.SHORE, ground.exposureAt(x, z), style.rain(),
+				style.seaTemperature() - temperature.cooling(surface), patch.sample(x, z),
+				RAGGED_SAY * ragged.sample(x, z));
 	}
 
 	/** Whether fresh snow stays at this height. Needs no solved ground. */

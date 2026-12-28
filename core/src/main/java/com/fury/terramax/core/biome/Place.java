@@ -54,14 +54,14 @@ public enum Place {
 	/** The place of open land with this landform. */
 	static Place of(final Landform landform) {
 		return switch (landform) {
-			case PLAIN -> PLAIN;
+			case PLAIN, SEA_FLOOR -> PLAIN;
 			case ROLLING_HILLS -> ROLLING;
 			case HILLS -> HILL;
 			case PLATEAU -> PLATEAU;
 			case MESA -> MESA;
 			case PLAIN_WITH_ROCK_DOMES -> INSELBERG;
-			case SEA_FLOOR -> REMOTE;
 			case GREAT_RANGE -> COLLISION;
+			case FOOTHILLS_OF_A_GREAT_RANGE -> FOOTHILLS;
 			case PLATEAU_BEHIND_A_GREAT_RANGE -> CPLATEAU;
 			case OLD_WORN_RANGE -> SUTURE;
 			case COASTAL_VOLCANIC_RANGE -> ARC;

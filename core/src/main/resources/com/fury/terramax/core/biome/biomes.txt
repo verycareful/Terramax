@@ -588,7 +588,7 @@ riverbank hot rainless surface -
 riverbank hot very_dry surface -
 riverbank hot dry surface swamp
 riverbank hot moist swamp surface
-riverbank hot wet swamp surface
+riverbank hot wet surface swamp
 
 lakeshore ice_cap rainless surface -
 lakeshore ice_cap very_dry surface -

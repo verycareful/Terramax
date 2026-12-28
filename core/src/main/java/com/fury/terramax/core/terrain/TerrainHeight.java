@@ -1,11 +1,13 @@
 package com.fury.terramax.core.terrain;
 
+import com.fury.terramax.core.climate.LocalClimate;
 import com.fury.terramax.core.erosion.CoverField;
 import com.fury.terramax.core.erosion.ErodedGround;
 import com.fury.terramax.core.erosion.ErodedWindow;
 import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.erosion.LooseGround;
 import com.fury.terramax.core.erosion.RockField;
+import com.fury.terramax.core.erosion.Shore;
 import com.fury.terramax.core.erosion.Traveller;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
@@ -98,6 +100,25 @@ public final class TerrainHeight implements HeightField {
 	public GroundCover coverAt(
 			final double worldX, final double worldZ, final TerrainColumn column) {
 		return covers.at(worldX, worldZ, ground, column.surface(), column.waterLevel(), column.river());
+	}
+
+	/**
+	 * The kind of seashore a place on dry land belongs to.
+	 *
+	 * @param surface the height of the ground here
+	 */
+	public Shore shoreAt(final double worldX, final double worldZ, final double surface) {
+		return covers.shoreAt(worldX, worldZ, ground, surface);
+	}
+
+	/** The climate that the ground and its cover follow. */
+	public LocalClimate climateAt(final double worldX, final double worldZ) {
+		return rocks.climateAt(worldX, worldZ);
+	}
+
+	/** Blocks to the sea, up to 1,000, which stands for all greater distances. */
+	public double inlandAt(final double worldX, final double worldZ) {
+		return ground.inlandAt(worldX, worldZ);
 	}
 
 	/** Whether fresh snow stays at this height above the sea. Never waits for ground to be solved. */

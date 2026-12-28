@@ -1,6 +1,7 @@
 package com.fury.terramax.client.debug;
 
 import com.fury.terramax.core.biome.BiomeSpot;
+import com.fury.terramax.core.climate.LocalClimate;
 import com.fury.terramax.core.climate.Moisture;
 import com.fury.terramax.core.climate.RainBand;
 import com.fury.terramax.core.climate.SurfaceClimate;
@@ -56,16 +57,17 @@ final class PlaceReport {
 	private static void addClimate(
 			final List<String> lines, final TerramaxWorld world, final TerrainColumn column,
 			final BlockPos feet) {
-		SurfaceClimate climate = new SurfaceClimate(
-				world.settings().climate(), world.temperature(), world.gatingMoisture());
-		double latitude = climate.latitude(feet.getZ());
-		double celsius = climate.at(feet.getX(), feet.getZ(), column.surface());
+		LocalClimate climate = world.terrain().climateAt(feet.getX(), feet.getZ());
+		double latitude = new SurfaceClimate(
+				world.settings().climate(), world.temperature(), world.gatingMoisture())
+				.latitude(feet.getZ());
+		double celsius = climate.seaTemperature() - world.temperature().cooling(column.surface());
 		Moisture air = world.gatingMoisture().at(feet.getX(), feet.getZ());
 		Wind wind = world.wind().at(feet.getX(), feet.getZ(), latitude);
 
 		lines.add(line("Climate: %.1f C (%s), rain %.4f (%s), humidity %.0f%%",
 				celsius, name(TemperatureBand.of(celsius)),
-				air.precipitation(), name(RainBand.of(air.precipitation())),
+				climate.rain(), name(RainBand.of(climate.rain())),
 				air.humidity() * PERCENT));
 		lines.add(line("Way from equator to pole: %.0f%%, wind to the %s, speed %.2f",
 				latitude * PERCENT, Heading.of(wind.eastward(), wind.southward()), wind.speed()));
