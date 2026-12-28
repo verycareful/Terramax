@@ -7,9 +7,12 @@ import com.fury.terramax.core.climate.TemperatureBand;
 import com.fury.terramax.core.climate.Wind;
 import com.fury.terramax.core.erosion.Frost;
 import com.fury.terramax.core.erosion.GroundCover;
+import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.fluvial.RiverSample;
+import com.fury.terramax.core.fluvial.RiversBeside;
 import com.fury.terramax.core.geology.Rock;
+import com.fury.terramax.core.plate.CrustType;
 import com.fury.terramax.core.region.RegionSample;
 import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainColumn;
@@ -30,10 +33,6 @@ import net.minecraft.core.BlockPos;
  * given as the game counts them.
  */
 final class PlaceReport {
-	/** The eight winds, by where they blow to, clockwise from +X. */
-	private static final String[] HEADINGS = {
-			"east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"};
-
 	private static final double PERCENT = 100.0;
 
 	private PlaceReport() {
@@ -44,9 +43,9 @@ final class PlaceReport {
 		TerrainColumn column = columns.at(feet.getX(), feet.getZ());
 		List<String> lines = new ArrayList<>();
 		addClimate(lines, columns.world(), column, feet);
-		addLandform(lines, column);
+		addLandform(lines, columns.world(), column, feet);
 		addGround(lines, columns, column, feet);
-		addWater(lines, column);
+		addWater(lines, columns.world().drainage(), column, feet);
 
 		return List.copyOf(lines);
 	}
@@ -66,16 +65,23 @@ final class PlaceReport {
 				air.precipitation(), name(RainBand.of(air.precipitation())),
 				air.humidity() * PERCENT));
 		lines.add(line("Way from equator to pole: %.0f%%, wind to the %s, speed %.2f",
-				latitude * PERCENT, heading(wind), wind.speed()));
+				latitude * PERCENT, Heading.of(wind.eastward(), wind.southward()), wind.speed()));
 	}
 
-	private static void addLandform(final List<String> lines, final TerrainColumn column) {
+	private static void addLandform(
+			final List<String> lines, final TerramaxWorld world, final TerrainColumn column,
+			final BlockPos feet) {
 		TectonicHeight.Sample tectonic = column.uplift().tectonic();
 		RegionSample region = column.uplift().region();
 
-		lines.add(line("Region: %s, next is %s in %.0f blocks",
+		CrustType crust = tectonic.plate().crust().crustType();
+		String way = Heading.toward(
+				(x, z) -> world.regions().sample(x, z, crust).boundaryDistance(),
+				feet.getX(), feet.getZ());
+
+		lines.add(line("Region: %s, next is %s, %.0f blocks %s",
 				name(region.region().type()), name(region.neighbour().type()),
-				region.boundaryDistance()));
+				region.boundaryDistance(), way));
 		lines.add(line("Range: %s, raised %.0f (volcano %.0f, plateau %.0f of it)",
 				name(column.rangeType()), tectonic.relief(), tectonic.hotspot(), column.plateau()));
 		lines.add(line("Ground y: %.1f, before erosion %.1f",
@@ -95,33 +101,47 @@ final class PlaceReport {
 				name(rock), layer(cover.cover(), cover.depth()), layer(frost.kind(), frost.depth())));
 	}
 
-	private static void addWater(final List<String> lines, final TerrainColumn column) {
-		DrainageSample drainage = column.drainage();
-		RiverSample river = column.river();
-
+	private static void addWater(
+			final List<String> lines, final DrainageMap map, final TerrainColumn column,
+			final BlockPos feet) {
 		lines.add(column.isDry() ? "Water here: none"
 				: line("Water here: up to y %.1f", gameY(column.waterLevel())));
-		lines.add(river.distance() == RiverSample.NONE.distance() ? "River: none near"
-				: line("River: %s, y %.1f",
-						river.onWater() ? "here" : line("bank in %.0f blocks", river.edge()),
-						gameY(river.level())));
+		lines.add("River: " + river(map, column.river(), feet));
+		lines.add("Drains " + drainage(map, column.drainage(), feet));
+	}
 
-		// The drainage also has channels too small to hold water, so it is no list of rivers.
-		lines.add(drainage.hasChannel()
-				? line("Drains to a channel %.0f blocks away, order %d, flow %.3f, %s",
-						drainage.distance(), drainage.order(), drainage.discharge(),
-						drainage.endorheic() ? "never reaches the sea" : "reaches the sea")
-				: "Drains to no channel");
+	private static String river(final DrainageMap map, final RiverSample river, final BlockPos feet) {
+		if (river.distance() == RiverSample.NONE.distance()) {
+			return "none near";
+		}
+
+		if (river.onWater()) {
+			return line("here, y %.1f", gameY(river.level()));
+		}
+
+		RiversBeside rivers = map.riversBeside(feet.getX(), feet.getZ());
+
+		return line("bank %.0f blocks %s, y %.1f", river.edge(),
+				Heading.toward((x, z) -> rivers.at(x, z).edge(), feet.getX(), feet.getZ()),
+				gameY(river.level()));
+	}
+
+	/** Also knows channels too small to hold water, so it is no guide to rivers. */
+	private static String drainage(
+			final DrainageMap map, final DrainageSample drainage, final BlockPos feet) {
+		if (!drainage.hasChannel()) {
+			return "to no channel";
+		}
+
+		return line("to a channel %.0f blocks %s, order %d, flow %.3f, %s",
+				drainage.distance(),
+				Heading.toward((x, z) -> map.sample(x, z).distance(), feet.getX(), feet.getZ()),
+				drainage.order(), drainage.discharge(),
+				drainage.endorheic() ? "never reaches the sea" : "reaches the sea");
 	}
 
 	private static double gameY(final double aboveSea) {
 		return aboveSea + DimensionBounds.SEA_LEVEL;
-	}
-
-	private static String heading(final Wind wind) {
-		int eighth = (int) Math.round(wind.bearing() / (2.0 * Math.PI) * HEADINGS.length);
-
-		return HEADINGS[Math.floorMod(eighth, HEADINGS.length)];
 	}
 
 	private static String layer(final Enum<?> kind, final double depth) {
