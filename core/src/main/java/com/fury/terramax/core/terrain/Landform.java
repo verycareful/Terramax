@@ -28,7 +28,7 @@ public enum Landform {
 	SHIELD_VOLCANO;
 
 	/** Blocks a range has to raise the ground before it counts for more than the region. */
-	private static final double RANGE_RELIEF = 40.0;
+	static final double RANGE_RELIEF = 40.0;
 
 	/** The same for the high ground behind a collision, which rises slowly from the lowland. */
 	private static final double HIGH_PLATEAU = 150.0;

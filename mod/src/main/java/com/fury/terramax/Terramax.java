@@ -1,5 +1,6 @@
 package com.fury.terramax;
 
+import com.fury.terramax.block.TerramaxBlocks;
 import com.fury.terramax.command.TerramaxCommands;
 import com.fury.terramax.worldgen.GroundAhead;
 import com.fury.terramax.worldgen.GroundOnDisk;
@@ -22,6 +23,7 @@ public class Terramax implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		TerramaxBlocks.register();
 		TerramaxWorldgen.register();
 		GroundAhead.register();
 		GroundOnDisk.register();

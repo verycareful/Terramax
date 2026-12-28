@@ -4,7 +4,7 @@ import com.fury.terramax.Terramax;
 import com.fury.terramax.core.erosion.Frost;
 import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.geology.Rock;
-import com.fury.terramax.core.terrain.RangeType;
+import com.fury.terramax.core.geology.SandstoneKind;
 import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.world.DimensionBounds;
@@ -272,7 +272,8 @@ final class TerrainProbe {
 			GroundCover cover = expected.coverAt(blockX, blockZ, column);
 			rocks = rocks.plus(compare(
 					ground.blocks()[i], cover, column.surface(),
-					expected.rocksAt(blockX, blockZ), column.rangeType()));
+					expected.rocksAt(blockX, blockZ),
+					expected.sandstoneAt(blockX, blockZ, column)));
 
 			// The ground is the top face of its highest block.
 			differences[i] = ground.topSolid()[i] + 1 - terrain;
@@ -293,7 +294,7 @@ final class TerrainProbe {
 
 	private static RockCount compare(
 			final BlockState[] blocks, final GroundCover cover, final double surface,
-			final DoubleFunction<Rock> rocks, final RangeType landform) {
+			final DoubleFunction<Rock> rocks, final SandstoneKind sandstone) {
 		int topY = TerrainColumns.topBlockOf(surface);
 		long right = 0;
 		long wrong = 0;
@@ -306,7 +307,7 @@ final class TerrainProbe {
 			int blockY = DimensionBounds.MIN_Y + i;
 			BlockState covering = CoverBlocks.at(cover, topY - blockY);
 			BlockState described = covering != null ? covering
-					: RockBlocks.of(rocks.apply(TerrainColumns.middleOf(blockY)), landform);
+					: RockBlocks.of(rocks.apply(TerrainColumns.middleOf(blockY)), sandstone);
 
 			if (blocks[i] == described) {
 				right++;

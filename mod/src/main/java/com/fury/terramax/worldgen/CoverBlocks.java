@@ -1,5 +1,6 @@
 package com.fury.terramax.worldgen;
 
+import com.fury.terramax.block.TerramaxBlocks;
 import com.fury.terramax.core.erosion.Cover;
 import com.fury.terramax.core.erosion.Frost;
 import com.fury.terramax.core.erosion.GroundCover;
@@ -7,7 +8,6 @@ import com.fury.terramax.core.world.DimensionBounds;
 
 import java.util.Set;
 
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SnowLayerBlock;
@@ -23,9 +23,7 @@ public final class CoverBlocks {
 
 	private static final BlockState CLAY = Blocks.CLAY.defaultBlockState();
 	private static final BlockState COARSE_DIRT = Blocks.COARSE_DIRT.defaultBlockState();
-	/** Stands in for a gravel the colour of the sand around it. */
-	private static final BlockState DESERT_GRAVEL =
-			Blocks.DYED_TERRACOTTA.pick(DyeColor.WHITE).defaultBlockState();
+	private static final BlockState DESERT_GRAVEL = TerramaxBlocks.DESERT_GRAVEL.defaultBlockState();
 	private static final BlockState DIRT = Blocks.DIRT.defaultBlockState();
 	private static final BlockState GRASS = Blocks.GRASS_BLOCK.defaultBlockState();
 	private static final BlockState GULLY_ICE = Blocks.PACKED_ICE.defaultBlockState();
@@ -42,11 +40,10 @@ public final class CoverBlocks {
 	private static final int FULL_LAYERS = SnowLayerBlock.MAX_HEIGHT;
 	private static final int MOST_LAYERS = FULL_LAYERS - 1;
 
-	/** Sandstone is left out: it is also a rock. */
 	private static final Set<Block> ALL = Set.of(
 			Blocks.CLAY, Blocks.COARSE_DIRT, DESERT_GRAVEL.getBlock(), Blocks.DIRT,
 			Blocks.GRASS_BLOCK, Blocks.GRAVEL, Blocks.MUD, Blocks.PACKED_ICE, Blocks.POWDER_SNOW,
-			Blocks.SAND, Blocks.SNOW_BLOCK);
+			Blocks.SAND, Blocks.SANDSTONE, Blocks.SNOW_BLOCK);
 
 	private CoverBlocks() {
 	}
@@ -134,7 +131,7 @@ public final class CoverBlocks {
 		};
 	}
 
-	/** True for a block that some loose cover is shown as. */
+	/** True for a block that some cover is shown as, hardened sand included. */
 	public static boolean isLoose(final BlockState state) {
 		return ALL.contains(state.getBlock());
 	}

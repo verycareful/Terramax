@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "terramax:block/mountain_sandstone_top",
+    "side": "terramax:block/mountain_sandstone"
+  }
+}

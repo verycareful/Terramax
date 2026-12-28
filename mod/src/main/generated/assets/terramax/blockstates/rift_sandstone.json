@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/rift_sandstone"
+      },
+      {
+        "model": "terramax:block/rift_sandstone_1"
+      },
+      {
+        "model": "terramax:block/rift_sandstone_2"
+      },
+      {
+        "model": "terramax:block/rift_sandstone_3"
+      }
+    ]
+  }
+}

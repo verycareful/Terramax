@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/ash_stone"
+      },
+      {
+        "model": "terramax:block/ash_stone_1"
+      },
+      {
+        "model": "terramax:block/ash_stone_2"
+      },
+      {
+        "model": "terramax:block/ash_stone_3"
+      }
+    ]
+  }
+}

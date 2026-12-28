@@ -11,6 +11,7 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.fluvial.RiverSample;
 import com.fury.terramax.core.geology.Rock;
+import com.fury.terramax.core.geology.SandstoneKind;
 import java.util.Collection;
 import java.util.OptionalDouble;
 import java.util.function.DoubleFunction;
@@ -30,15 +31,17 @@ public final class TerrainHeight implements HeightField {
 	private final ErodedGround ground;
 	private final RockField rocks;
 	private final CoverField covers;
+	private final SandstoneField sandstones;
 
 	public TerrainHeight(
-			final UpliftHeight uplift, final DrainageMap drainage, final ErodedGround ground,
+			final long seed, final UpliftHeight uplift, final DrainageMap drainage, final ErodedGround ground,
 			final RockField rocks, final CoverField covers) {
 		this.uplift = uplift;
 		this.drainage = drainage;
 		this.ground = ground;
 		this.rocks = rocks;
 		this.covers = covers;
+		this.sandstones = new SandstoneField(seed);
 	}
 
 	@Override
@@ -69,6 +72,16 @@ public final class TerrainHeight implements HeightField {
 	/** The rock under a place, for each height in blocks above the sea. */
 	public DoubleFunction<Rock> rocksAt(final double worldX, final double worldZ) {
 		return rocks.at(worldX, worldZ);
+	}
+
+	/**
+	 * How sandstone looks here, whether or not there is any.
+	 *
+	 * @param column what {@link #columnAt} gave for this place
+	 */
+	public SandstoneKind sandstoneAt(
+			final double worldX, final double worldZ, final TerrainColumn column) {
+		return sandstones.at(worldX, worldZ, column.uplift().tectonic());
 	}
 
 	/**

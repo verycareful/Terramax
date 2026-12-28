@@ -3,6 +3,7 @@ package com.fury.terramax.worldgen;
 import com.fury.terramax.Terramax;
 import com.fury.terramax.core.erosion.GroundCover;
 import com.fury.terramax.core.geology.Rock;
+import com.fury.terramax.core.geology.SandstoneKind;
 import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.world.DimensionBounds;
 import com.fury.terramax.core.world.SpawnSearch;
@@ -114,6 +115,11 @@ public final class TerrainColumns {
 	/** The rock at each height of a column, in blocks above the sea. Not remembered. */
 	public DoubleFunction<Rock> rocksAt(final int blockX, final int blockZ) {
 		return world.terrain().rocksAt(blockX, blockZ);
+	}
+
+	/** How sandstone looks in a column. Not remembered. */
+	public SandstoneKind sandstoneAt(final int blockX, final int blockZ) {
+		return world.terrain().sandstoneAt(blockX, blockZ, at(blockX, blockZ));
 	}
 
 	/** What lies on the rock of a column. */

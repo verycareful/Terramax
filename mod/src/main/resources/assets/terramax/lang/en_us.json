@@ -1,3 +1,15 @@
 {
-	"generator.terramax.tectonic": "Terramax"
+	"block.terramax.ash_stone": "Ash Stone",
+	"block.terramax.desert_gravel": "Desert Gravel",
+	"block.terramax.flow_basalt": "Flow Basalt",
+	"block.terramax.gneiss": "Gneiss",
+	"block.terramax.granite": "Granite",
+	"block.terramax.limestone": "Limestone",
+	"block.terramax.mountain_sandstone": "Mountain Sandstone",
+	"block.terramax.rift_sandstone": "Rift Sandstone",
+	"block.terramax.sandstone": "Sandstone",
+	"block.terramax.schist": "Schist",
+	"block.terramax.shale": "Shale",
+	"generator.terramax.tectonic": "Terramax",
+	"itemGroup.terramax.blocks": "Terramax"
 }

@@ -1,6 +1,6 @@
 package com.fury.terramax.client.datagen;
 
-import com.fury.terramax.worldgen.RockBlocks;
+import com.fury.terramax.block.TerramaxBlocks;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -12,7 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 
-/** Lets ores form in the blocks that rocks are shown as. */
+/** Says which tool mines each block, and lets ores form in the rocks. */
 public class BlockTagsProvider extends FabricTagsProvider<Block> {
 	public BlockTagsProvider(
 			final FabricPackOutput output, final CompletableFuture<HolderLookup.Provider> registries) {
@@ -21,8 +21,12 @@ public class BlockTagsProvider extends FabricTagsProvider<Block> {
 
 	@Override
 	protected void addTags(final HolderLookup.Provider registries) {
-		for (Block block : RockBlocks.STAND_INS) {
-			builder(BlockTags.STONE_ORE_REPLACEABLES).add(block.builtInRegistryHolder().key());
+		for (Block rock : TerramaxBlocks.ROCKS) {
+			builder(BlockTags.MINEABLE_WITH_PICKAXE).add(rock.builtInRegistryHolder().key());
+			builder(BlockTags.STONE_ORE_REPLACEABLES).add(rock.builtInRegistryHolder().key());
 		}
+
+		builder(BlockTags.MINEABLE_WITH_SHOVEL)
+				.add(TerramaxBlocks.DESERT_GRAVEL.builtInRegistryHolder().key());
 	}
 }

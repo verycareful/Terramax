@@ -1,7 +1,7 @@
 package com.fury.terramax.worldgen;
 
 import com.fury.terramax.core.geology.Rock;
-import com.fury.terramax.core.terrain.RangeType;
+import com.fury.terramax.core.geology.SandstoneKind;
 import com.fury.terramax.core.world.WorldSettings;
 
 import com.mojang.serialization.Codec;
@@ -46,7 +46,7 @@ public record RockRule(int generationVersion) implements MaterialRule {
 	private static final class Evaluator implements RuleEvaluator {
 		private final TerrainColumns columns;
 		private @Nullable DoubleFunction<Rock> rocks;
-		private RangeType landform;
+		private SandstoneKind sandstone;
 		private int columnX;
 		private int columnZ;
 
@@ -59,12 +59,12 @@ public record RockRule(int generationVersion) implements MaterialRule {
 		public @Nullable BlockState tryApply(final int blockX, final int blockY, final int blockZ) {
 			if (rocks == null || blockX != columnX || blockZ != columnZ) {
 				rocks = columns.rocksAt(blockX, blockZ);
-				landform = columns.at(blockX, blockZ).rangeType();
+				sandstone = columns.sandstoneAt(blockX, blockZ);
 				columnX = blockX;
 				columnZ = blockZ;
 			}
 
-			BlockState block = RockBlocks.of(rocks.apply(TerrainColumns.middleOf(blockY)), landform);
+			BlockState block = RockBlocks.of(rocks.apply(TerrainColumns.middleOf(blockY)), sandstone);
 
 			return block == RockBlocks.FILL ? null : block;
 		}

@@ -99,10 +99,10 @@ public record TerramaxWorld(
 		return new TerramaxWorld(
 				seed, settings, plates, tectonic, temperature, wind, gating, regions,
 				uplift, drainage,
-				new TerrainHeight(uplift, drainage,
+				new TerrainHeight(seed, uplift, drainage,
 						new ErodedGround(solver::solve, drainage, erosion.window()),
 						solver.rocks(), solver.covers()),
-				new TerrainHeight(uplift, drainage,
+				new TerrainHeight(seed, uplift, drainage,
 						new ErodedGround(solver::solveRoughly, drainage, erosion.rough()),
 						solver.rocks(), solver.covers()));
 	}
