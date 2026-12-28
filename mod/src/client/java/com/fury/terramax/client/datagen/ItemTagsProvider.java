@@ -1,5 +1,6 @@
 package com.fury.terramax.client.datagen;
 
+import com.fury.terramax.block.OreBlocks;
 import com.fury.terramax.block.TerramaxBlocks;
 
 import java.util.concurrent.CompletableFuture;
@@ -14,8 +15,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 
 /**
- * Lets every rock do cobblestone's work in stone tools and furnaces. A world without vanilla's
- * stone has no cobblestone to mine.
+ * Says which items are ores, and lets every rock do cobblestone's work in stone tools and furnaces.
+ * A world without vanilla's stone has no cobblestone to mine.
  */
 public class ItemTagsProvider extends FabricTagsProvider<Item> {
 	public ItemTagsProvider(
@@ -28,6 +29,10 @@ public class ItemTagsProvider extends FabricTagsProvider<Item> {
 		for (Block rock : TerramaxBlocks.ROCKS) {
 			builder(ItemTags.STONE_TOOL_MATERIALS).add(rock.asItem().builtInRegistryHolder().key());
 			builder(ItemTags.STONE_CRAFTING_MATERIALS).add(rock.asItem().builtInRegistryHolder().key());
+		}
+
+		for (OreBlocks.OreBlock ore : OreBlocks.ALL) {
+			builder(OreTags.of(ore.ore()).item()).add(ore.block().asItem().builtInRegistryHolder().key());
 		}
 	}
 }

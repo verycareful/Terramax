@@ -1,0 +1,10 @@
+{
+  "values": [
+    "terramax:limestone_redstone_ore",
+    "terramax:rift_sandstone_redstone_ore",
+    "terramax:gneiss_redstone_ore",
+    "terramax:granite_redstone_ore",
+    "terramax:flow_basalt_redstone_ore",
+    "terramax:ash_stone_redstone_ore"
+  ]
+}

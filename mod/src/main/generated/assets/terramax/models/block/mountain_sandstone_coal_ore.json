@@ -1,0 +1,8 @@
+{
+  "parent": "terramax:block/ore",
+  "textures": {
+    "end": "terramax:block/mountain_sandstone_top",
+    "ore": "terramax:block/ore/coal",
+    "side": "terramax:block/mountain_sandstone"
+  }
+}

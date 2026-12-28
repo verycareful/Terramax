@@ -1,0 +1,25 @@
+package com.fury.terramax.client.datagen;
+
+import com.fury.terramax.block.Ore;
+
+import net.minecraft.tags.BlockItemTagId;
+import net.minecraft.tags.BlockItemTags;
+
+/** Vanilla's tags for the blocks and items of each ore. */
+final class OreTags {
+	private OreTags() {
+	}
+
+	static BlockItemTagId of(final Ore ore) {
+		return switch (ore) {
+			case COAL -> BlockItemTags.COAL_ORES;
+			case IRON -> BlockItemTags.IRON_ORES;
+			case COPPER -> BlockItemTags.COPPER_ORES;
+			case GOLD -> BlockItemTags.GOLD_ORES;
+			case REDSTONE -> BlockItemTags.REDSTONE_ORES;
+			case LAPIS -> BlockItemTags.LAPIS_ORES;
+			case DIAMOND -> BlockItemTags.DIAMOND_ORES;
+			case EMERALD -> BlockItemTags.EMERALD_ORES;
+		};
+	}
+}

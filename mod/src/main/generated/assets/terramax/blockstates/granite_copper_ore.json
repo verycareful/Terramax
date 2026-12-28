@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/granite_copper_ore"
+      },
+      {
+        "model": "terramax:block/granite_copper_ore_1"
+      },
+      {
+        "model": "terramax:block/granite_copper_ore_2"
+      },
+      {
+        "model": "terramax:block/granite_copper_ore_3"
+      }
+    ]
+  }
+}

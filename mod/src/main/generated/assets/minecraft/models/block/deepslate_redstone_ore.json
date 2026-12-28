@@ -1,0 +1,8 @@
+{
+  "parent": "terramax:block/ore",
+  "textures": {
+    "end": "minecraft:block/deepslate_top",
+    "ore": "terramax:block/ore/redstone",
+    "side": "minecraft:block/deepslate"
+  }
+}

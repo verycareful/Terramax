@@ -87,6 +87,8 @@ public final class BiomeFactory {
 
 		ORES.forEach(ore -> generation.addFeature(GenerationStep.Decoration.UNDERGROUND_ORES, ore));
 		BiomeDefaultFeatures.addDefaultSoftDisks(generation);
+		// Only schist and granite hold emeralds, so they stay with the mountains in any biome.
+		BiomeDefaultFeatures.addExtraEmeralds(generation);
 
 		// Savanna grass is the tall-grass-heavy set. Deliberately no addSavannaTrees,
 		// no flowers, and no addDefaultExtraVegetation: the steppe is open ground.

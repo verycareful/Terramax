@@ -56,8 +56,9 @@ public final class TerramaxBlocks {
 	private TerramaxBlocks() {
 	}
 
-	/** Registers the blocks, which loading this class does, and the creative tab that lists them. */
+	/** Registers the blocks, which loading their classes does, and the creative tab that lists them. */
 	public static void register() {
+		OreBlocks.register();
 		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, Terramax.id("blocks"),
 				FabricCreativeModeTab.builder()
 						.title(Component.translatable("itemGroup.terramax.blocks"))
@@ -65,6 +66,7 @@ public final class TerramaxBlocks {
 						.displayItems((parameters, output) -> {
 							ROCKS.forEach(output::accept);
 							output.accept(DESERT_GRAVEL);
+							OreBlocks.ALL.forEach(ore -> output.accept(ore.block()));
 						})
 						.build());
 	}
@@ -78,7 +80,7 @@ public final class TerramaxBlocks {
 				.requiresCorrectToolForDrops().strength(hardness, resistance));
 	}
 
-	private static Block register(
+	static Block register(
 			final String name, final Function<BlockBehaviour.Properties, Block> factory,
 			final BlockBehaviour.Properties properties) {
 		Identifier id = Terramax.id(name);

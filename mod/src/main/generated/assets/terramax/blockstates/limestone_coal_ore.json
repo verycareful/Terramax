@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/limestone_coal_ore"
+      },
+      {
+        "model": "terramax:block/limestone_coal_ore_1"
+      },
+      {
+        "model": "terramax:block/limestone_coal_ore_2"
+      },
+      {
+        "model": "terramax:block/limestone_coal_ore_3"
+      }
+    ]
+  }
+}

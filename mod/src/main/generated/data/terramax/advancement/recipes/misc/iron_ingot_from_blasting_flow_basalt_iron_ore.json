@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_flow_basalt_iron_ore": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:flow_basalt_iron_ore"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:iron_ingot_from_blasting_flow_basalt_iron_ore"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_flow_basalt_iron_ore"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:iron_ingot_from_blasting_flow_basalt_iron_ore"
+    ]
+  }
+}
