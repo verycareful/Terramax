@@ -1,0 +1,73 @@
+package com.fury.terramax.core.terrain;
+
+import com.fury.terramax.core.region.RegionType;
+
+/**
+ * What a place would be called by somebody standing there.
+ *
+ * <p>A region only says what the ground is like where nothing raises it. A range built at a plate
+ * edge, a volcano or the high ground behind a collision stands on top of the region and hides it.
+ */
+public enum Landform {
+	PLAIN,
+	ROLLING_HILLS,
+	HILLS,
+	PLATEAU,
+	MESA,
+	PLAIN_WITH_ROCK_DOMES,
+	SEA_FLOOR,
+	GREAT_RANGE,
+	PLATEAU_BEHIND_A_GREAT_RANGE,
+	OLD_WORN_RANGE,
+	COASTAL_VOLCANIC_RANGE,
+	VOLCANIC_ISLAND_CHAIN,
+	MID_OCEAN_RIDGE,
+	RIFT_VALLEY,
+	BASIN_AND_RANGE,
+	FAULT_RIDGES,
+	SHIELD_VOLCANO;
+
+	/** Blocks a range has to raise the ground before it counts for more than the region. */
+	private static final double RANGE_RELIEF = 40.0;
+
+	/** The same for the high ground behind a collision, which rises slowly from the lowland. */
+	private static final double HIGH_PLATEAU = 150.0;
+
+	public static Landform of(final UpliftHeight.Sample uplift) {
+		TectonicHeight.Sample tectonic = uplift.tectonic();
+		RegionType region = uplift.region().region().type();
+
+		if (tectonic.plateau() > HIGH_PLATEAU) {
+			return PLATEAU_BEHIND_A_GREAT_RANGE;
+		}
+
+		return tectonic.relief() > RANGE_RELIEF ? of(tectonic.type(), region) : of(region);
+	}
+
+	private static Landform of(final RangeType range, final RegionType region) {
+		return switch (range) {
+			case CONTINENTAL_COLLISION -> GREAT_RANGE;
+			case FOSSIL_SUTURE -> OLD_WORN_RANGE;
+			case SUBDUCTION_ARC -> COASTAL_VOLCANIC_RANGE;
+			case ISLAND_ARC -> VOLCANIC_ISLAND_CHAIN;
+			case OCEANIC_RIDGE -> MID_OCEAN_RIDGE;
+			case CONTINENTAL_RIFT -> RIFT_VALLEY;
+			case FAULT_BLOCK -> BASIN_AND_RANGE;
+			case TRANSFORM -> FAULT_RIDGES;
+			case HOTSPOT -> SHIELD_VOLCANO;
+			case PASSIVE_MARGIN -> of(region);
+		};
+	}
+
+	private static Landform of(final RegionType region) {
+		return switch (region) {
+			case PLAIN -> PLAIN;
+			case ROLLING_HILLS -> ROLLING_HILLS;
+			case HILL -> HILLS;
+			case PLATEAU -> PLATEAU;
+			case MESA -> MESA;
+			case INSELBERG_PLAIN -> PLAIN_WITH_ROCK_DOMES;
+			case OCEAN_FLOOR -> SEA_FLOOR;
+		};
+	}
+}

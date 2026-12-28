@@ -14,6 +14,7 @@ import com.fury.terramax.core.fluvial.RiversBeside;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.plate.CrustType;
 import com.fury.terramax.core.region.RegionSample;
+import com.fury.terramax.core.terrain.Landform;
 import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.world.DimensionBounds;
@@ -79,11 +80,12 @@ final class PlaceReport {
 				(x, z) -> world.regions().sample(x, z, crust).boundaryDistance(),
 				feet.getX(), feet.getZ());
 
-		lines.add(line("Region: %s, next is %s, %.0f blocks %s",
+		lines.add("Landform: " + name(Landform.of(column.uplift())));
+		lines.add(line("Raised %.0f by %s (volcano %.0f, plateau %.0f of it)",
+				tectonic.relief(), name(column.rangeType()), tectonic.hotspot(), column.plateau()));
+		lines.add(line("Base terrain: %s, next is %s, %.0f blocks %s",
 				name(region.region().type()), name(region.neighbour().type()),
 				region.boundaryDistance(), way));
-		lines.add(line("Range: %s, raised %.0f (volcano %.0f, plateau %.0f of it)",
-				name(column.rangeType()), tectonic.relief(), tectonic.hotspot(), column.plateau()));
 		lines.add(line("Ground y: %.1f, before erosion %.1f",
 				gameY(column.surface()), gameY(column.uplift().height())));
 	}
