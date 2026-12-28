@@ -223,6 +223,11 @@ final class RiverGrid {
 		return cutOff[nodeAt(x, z)];
 	}
 
+	/** Whether low ground here is not under the sea: in a closed basin, or under a lake that stands higher. */
+	boolean isKeptFromSea(final double x, final double z) {
+		return isCutOff(x, z) || drainage.lakeSurfaceAt(x, z) > WindowSolver.SHORE;
+	}
+
 	/** True where sediment covers ground of this height. */
 	boolean isLevelled(final double uplift, final double x, final double z) {
 		return uplift < flat[nodeAt(x, z)];

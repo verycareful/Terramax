@@ -146,7 +146,7 @@ public final class WindowSolver {
 		return new ErodedWindow(
 				KeptHeights.of(grid, seed, centreX, centreZ, usable),
 				KeptDebris.of(grid, debris, seed, centreX, centreZ, usable),
-				ExposureGrid.of(grid, around.rivers()::isCutOff, wind, centreX, centreZ, fineHalf, usable),
+				ExposureGrid.of(grid, around.rivers()::isKeptFromSea, wind, centreX, centreZ, fineHalf, usable),
 				around.rivers().lakes().crop(centreX, centreZ, usable));
 	}
 
