@@ -22,6 +22,7 @@ import java.util.function.DoubleFunction;
 import java.util.function.Supplier;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -39,6 +40,11 @@ public final class TerrainColumns {
 	private static final int SLOTS_PER_AXIS = 16;
 
 	private static final int SLOT_MASK = SLOTS_PER_AXIS - 1;
+
+	/** The same for biomes, in biome cells. */
+	private static final int BIOME_SLOTS_PER_AXIS = SLOTS_PER_AXIS / QuartPos.SIZE;
+
+	private static final int BIOME_SLOT_MASK = BIOME_SLOTS_PER_AXIS - 1;
 
 	/** From a block's lowest corner, which its coordinates name, to its middle. */
 	static final float BLOCK_CENTRE = 0.5F;
@@ -141,9 +147,26 @@ public final class TerrainColumns {
 		return cover;
 	}
 
-	/** The biome of a column. Not remembered. */
+	/**
+	 * The biome of a column.
+	 *
+	 * <p>Remembered for one column in each biome cell: the game asks again for every four blocks of
+	 * height, hundreds of times over the height of the world, and a biome costs more than a column.
+	 */
 	public BiomeSpot biomeAt(final int blockX, final int blockZ) {
-		return world.biomes().at(blockX, blockZ, at(blockX, blockZ), world.terrain());
+		Slots recent = slots.get();
+		int slot = (QuartPos.fromBlock(blockX) & BIOME_SLOT_MASK)
+				+ (QuartPos.fromBlock(blockZ) & BIOME_SLOT_MASK) * BIOME_SLOTS_PER_AXIS;
+		BiomeSpot biome = recent.biomes[slot];
+
+		if (biome == null || recent.biomeX[slot] != blockX || recent.biomeZ[slot] != blockZ) {
+			biome = world.biomes().at(blockX, blockZ, at(blockX, blockZ), world.terrain());
+			recent.biomeX[slot] = blockX;
+			recent.biomeZ[slot] = blockZ;
+			recent.biomes[slot] = biome;
+		}
+
+		return biome;
 	}
 
 	/** The highest block whose middle is under the surface, given in blocks above the sea. */
@@ -172,5 +195,9 @@ public final class TerrainColumns {
 
 		/** Null until asked for. Belongs to the column in the same slot. */
 		private final @Nullable GroundCover[] covers = new GroundCover[SLOTS_PER_AXIS * SLOTS_PER_AXIS];
+
+		private final int[] biomeX = new int[BIOME_SLOTS_PER_AXIS * BIOME_SLOTS_PER_AXIS];
+		private final int[] biomeZ = new int[BIOME_SLOTS_PER_AXIS * BIOME_SLOTS_PER_AXIS];
+		private final @Nullable BiomeSpot[] biomes = new BiomeSpot[BIOME_SLOTS_PER_AXIS * BIOME_SLOTS_PER_AXIS];
 	}
 }
