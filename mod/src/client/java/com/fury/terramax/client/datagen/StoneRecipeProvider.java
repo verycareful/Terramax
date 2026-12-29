@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
 
 import net.minecraft.advancements.Advancement;
 import net.minecraft.core.HolderLookup;
@@ -70,6 +71,7 @@ public class StoneRecipeProvider extends FabricRecipeProvider {
 		public void buildRecipes() {
 			WorkedStone.ALL.forEach(this::work);
 			insteadOfCobblestone();
+			insteadOfCobblestoneInStone();
 			insteadOfStone();
 			insteadOfSmoothStone();
 		}
@@ -151,6 +153,17 @@ public class StoneRecipeProvider extends FabricRecipeProvider {
 			saveBeside(shaped(RecipeCategory.REDSTONE, Items.LEVER)
 					.define('#', rock).define('X', Items.STICK)
 					.pattern("X").pattern("#"), rock, Items.LEVER);
+		}
+
+		/** Only cobble will do, as in vanilla. Its granite is made from diorite, so it needs nothing here. */
+		private void insteadOfCobblestoneInStone() {
+			TagKey<Item> cobble = ConventionalItemTags.NORMAL_COBBLESTONES;
+
+			saveBeside(shaped(RecipeCategory.BUILDING_BLOCKS, Items.DIORITE, 2)
+					.define('C', cobble).define('Q', Items.QUARTZ)
+					.pattern("CQ").pattern("QC"), cobble, Items.DIORITE);
+			saveBeside(shapeless(RecipeCategory.BUILDING_BLOCKS, Items.ANDESITE, 2)
+					.requires(Items.DIORITE).requires(cobble), cobble, Items.ANDESITE);
 		}
 
 		private void insteadOfStone() {
