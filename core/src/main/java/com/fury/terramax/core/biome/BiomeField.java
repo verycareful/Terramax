@@ -90,6 +90,10 @@ public final class BiomeField {
 	private static final double WET_HEIGHT = 2.5;
 	private static final double WET_RAGGED = 0.4;
 
+	/** Rain from which level ground is a wetland, and the blocks it rises and falls at most. */
+	private static final double WETLAND_RAIN = 0.015;
+	private static final double WETLAND_RELIEF = 4.0;
+
 	/** Share of what the air can hold from which a coast without rain has fog, and how high it reaches. */
 	private static final double FOG_HUMIDITY = 0.7;
 	private static final double FOG_HEIGHT = 120.0;
@@ -118,6 +122,7 @@ public final class BiomeField {
 	private final TemperatureField temperature;
 	private final MoistureField air;
 	private final WideRain rain;
+	private final LevelGround level;
 	private final FractalNoise2D wander;
 	private final FractalNoise2D ragged;
 	private final FractalNoise2D mix;
@@ -134,6 +139,7 @@ public final class BiomeField {
 		this.temperature = temperature;
 		this.air = air;
 		this.rain = new WideRain(rain);
+		this.level = new LevelGround(uplift);
 		this.wander = FractalNoise2D.standard(seed ^ SALT_WANDER, 3, WANDER_WIDTH);
 		this.ragged = FractalNoise2D.standard(seed ^ SALT_RAGGED, 2, RAGGED_WIDTH);
 		this.mix = FractalNoise2D.standard(seed ^ SALT_MIX, 3, MIX_WIDTH);
@@ -174,7 +180,8 @@ public final class BiomeField {
 		double mixed = mix.sample(x, z);
 		TemperatureBand warmth = TemperatureBand.of(
 				climate.seaTemperature() - temperature.cooling(height) + MIX_CELSIUS * mixed);
-		RainBand rainfall = RainBand.of(rain.at(nearX, nearZ) * (1.0 + MIX_RAIN * mixed));
+		double raining = rain.at(nearX, nearZ) * (1.0 + MIX_RAIN * mixed);
+		RainBand rainfall = RainBand.of(raining);
 		double rank = variantSpread.uniform(variant.sample(nearX, nearZ));
 
 		if (wet) {
@@ -182,8 +189,13 @@ public final class BiomeField {
 		}
 
 		Landform landform = Landform.of(uplift.sample(nearX, nearZ));
+		List<Place> places = special(x, z, column, ground, sea, landform, rainfall, clumps);
 
-		for (Place place : special(x, z, column, ground, sea, landform, rainfall, clumps)) {
+		if (raining > WETLAND_RAIN && level.reliefAt(nearX, nearZ) < WETLAND_RELIEF) {
+			places.add(Place.WETLAND);
+		}
+
+		for (Place place : places) {
 			BiomeSpot spot = choose(place, warmth, rainfall, rank);
 
 			if (!spot.biome().equals(BiomeTable.SURFACE)

@@ -37,6 +37,8 @@ public enum Place {
 	/** Islands on a mid-ocean ridge. */
 	RIDGE,
 	STEEP,
+	/** Level ground under heavy rain. */
+	WETLAND,
 	RIVERBANK,
 	LAKESHORE,
 	BEACH,
