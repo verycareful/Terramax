@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.2,
+  "group": "quartz",
+  "ingredient": "terramax:gneiss_quartz_ore",
+  "result": {
+    "id": "minecraft:quartz"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_lapis",
+  "placement": [
+    {
+      "type": "terramax:high_ground",
+      "from_y": 64,
+      "spacing": 80
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

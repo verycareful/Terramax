@@ -6,6 +6,7 @@ package com.fury.terramax.client.datagen;
 import java.util.concurrent.CompletableFuture;
 
 import com.fury.terramax.biome.TerramaxBiomes;
+import com.fury.terramax.worldgen.TerramaxFeatures;
 import com.fury.terramax.worldgen.TerramaxPlacements;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
@@ -28,7 +29,13 @@ public class BiomeProvider extends FabricDynamicRegistryProvider {
 
 	@Override
 	protected void configure(final HolderLookup.Provider registries, final Entries entries) {
+		entries.add(registries.lookupOrThrow(Registries.FEATURE), TerramaxFeatures.SLATE);
+		entries.add(registries.lookupOrThrow(Registries.FEATURE), TerramaxFeatures.ORE_QUARTZ);
 		entries.add(registries.lookupOrThrow(Registries.PLACED_FEATURE), TerramaxPlacements.AMETHYST_GEODE);
+		entries.add(registries.lookupOrThrow(Registries.PLACED_FEATURE), TerramaxPlacements.SLATE);
+		entries.add(registries.lookupOrThrow(Registries.PLACED_FEATURE), TerramaxPlacements.ORE_QUARTZ);
+		TerramaxPlacements.HIGH_ORES.forEach(ore ->
+				entries.add(registries.lookupOrThrow(Registries.PLACED_FEATURE), ore.key()));
 		entries.add(registries.lookupOrThrow(Registries.BIOME), TerramaxBiomes.STEPPE);
 	}
 

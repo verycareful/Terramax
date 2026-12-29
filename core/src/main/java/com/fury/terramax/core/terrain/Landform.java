@@ -56,6 +56,14 @@ public enum Landform {
 				? FOOTHILLS_OF_A_GREAT_RANGE : of(tectonic.type(), region);
 	}
 
+	/** True where plates pressed the ground together and folded its beds, which turns shale into slate. */
+	public boolean isFolded() {
+		return switch (this) {
+			case GREAT_RANGE, FOOTHILLS_OF_A_GREAT_RANGE, OLD_WORN_RANGE -> true;
+			default -> false;
+		};
+	}
+
 	private static Landform of(final RangeType range, final RegionType region) {
 		return switch (range) {
 			case CONTINENTAL_COLLISION -> GREAT_RANGE;

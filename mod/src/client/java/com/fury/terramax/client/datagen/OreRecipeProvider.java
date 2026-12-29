@@ -48,6 +48,7 @@ public class OreRecipeProvider extends FabricRecipeProvider {
 				cook(Ore.LAPIS, Items.LAPIS_LAZULI, 0.2F, "lapis_lazuli");
 				cook(Ore.DIAMOND, Items.DIAMOND, 1.0F, "diamond");
 				cook(Ore.EMERALD, Items.EMERALD, 1.0F, "emerald");
+				cook(Ore.QUARTZ, Items.QUARTZ, 0.2F, "quartz");
 			}
 
 			private void cook(final Ore ore, final Item result, final float experience, final String group) {

@@ -77,10 +77,10 @@ public class ModelProvider extends FabricModelProvider {
 		Material deepslateEnd = TextureMapping.getBlockTexture(Blocks.DEEPSLATE, "_top");
 
 		for (Ore ore : Ore.values()) {
-			addLooks(generators, ore.inStone(),
-					look -> oreModel(generators, ore.inStone(), ore, stone, stone, look));
-			addLooks(generators, ore.inDeepslate(),
-					look -> oreModel(generators, ore.inDeepslate(), ore, deepslate, deepslateEnd, look));
+			ore.inStone().ifPresent(block -> addLooks(generators, block,
+					look -> oreModel(generators, block, ore, stone, stone, look)));
+			ore.inDeepslate().ifPresent(block -> addLooks(generators, block,
+					look -> oreModel(generators, block, ore, deepslate, deepslateEnd, look)));
 		}
 	}
 

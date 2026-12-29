@@ -238,6 +238,9 @@
     "terramax:schist_diamond_ore",
     "terramax:granite_diamond_ore",
     "terramax:schist_emerald_ore",
-    "terramax:granite_emerald_ore"
+    "terramax:granite_emerald_ore",
+    "terramax:gneiss_quartz_ore",
+    "terramax:schist_quartz_ore",
+    "terramax:granite_quartz_ore"
   ]
 }

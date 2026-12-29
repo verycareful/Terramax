@@ -59,6 +59,7 @@ public class BlockLootProvider extends FabricBlockLootSubProvider {
 			case LAPIS -> createLapisOreDrops(block);
 			case DIAMOND -> createOreDrop(block, Items.DIAMOND);
 			case EMERALD -> createOreDrop(block, Items.EMERALD);
+			case QUARTZ -> createOreDrop(block, Items.QUARTZ);
 		};
 	}
 }

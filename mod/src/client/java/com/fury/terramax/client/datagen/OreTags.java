@@ -5,10 +5,13 @@ package com.fury.terramax.client.datagen;
 
 import com.fury.terramax.block.Ore;
 
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
+
 import net.minecraft.tags.BlockItemTagId;
 import net.minecraft.tags.BlockItemTags;
 
-/** Vanilla's tags for the blocks and items of each ore. */
+/** The tags for the blocks and items of each ore: vanilla's, or the common one where it has none. */
 final class OreTags {
 	private OreTags() {
 	}
@@ -23,6 +26,7 @@ final class OreTags {
 			case LAPIS -> BlockItemTags.LAPIS_ORES;
 			case DIAMOND -> BlockItemTags.DIAMOND_ORES;
 			case EMERALD -> BlockItemTags.EMERALD_ORES;
+			case QUARTZ -> new BlockItemTagId(ConventionalBlockTags.QUARTZ_ORES, ConventionalItemTags.QUARTZ_ORES);
 		};
 	}
 }

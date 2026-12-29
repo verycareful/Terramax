@@ -1,0 +1,14 @@
+{
+  "type": "terramax:buried_ore",
+  "discard_chance_on_air_exposure": 0.0,
+  "size": 64,
+  "targets": [
+    {
+      "state": "minecraft:deepslate",
+      "target": {
+        "block": "terramax:shale",
+        "predicate_type": "minecraft:block_match"
+      }
+    }
+  ]
+}

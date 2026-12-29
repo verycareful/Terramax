@@ -1,0 +1,13 @@
+{
+  "feature": "terramax:ore_quartz",
+  "placement": [
+    {
+      "type": "terramax:high_ground",
+      "from_y": 63,
+      "spacing": 96
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

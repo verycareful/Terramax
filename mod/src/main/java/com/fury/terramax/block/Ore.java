@@ -5,6 +5,7 @@ package com.fury.terramax.block;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.util.valueproviders.IntProvider;
@@ -37,14 +38,27 @@ public enum Ore {
 			TerramaxBlocks.LIMESTONE, TerramaxBlocks.GNEISS, TerramaxBlocks.SCHIST,
 			TerramaxBlocks.GRANITE)),
 	EMERALD(Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE, UniformInt.of(3, 7), List.of(
-			TerramaxBlocks.SCHIST, TerramaxBlocks.GRANITE));
+			TerramaxBlocks.SCHIST, TerramaxBlocks.GRANITE)),
+	/** Vanilla's lies in the Nether alone. */
+	QUARTZ(UniformInt.of(2, 5), List.of(
+			TerramaxBlocks.GNEISS, TerramaxBlocks.SCHIST, TerramaxBlocks.GRANITE));
 
-	private final Block inStone;
-	private final Block inDeepslate;
+	private final Optional<Block> inStone;
+	private final Optional<Block> inDeepslate;
 	private final IntProvider experience;
 	private final List<Block> rocks;
 
 	Ore(final Block inStone, final Block inDeepslate, final IntProvider experience, final List<Block> rocks) {
+		this(Optional.of(inStone), Optional.of(inDeepslate), experience, rocks);
+	}
+
+	Ore(final IntProvider experience, final List<Block> rocks) {
+		this(Optional.empty(), Optional.empty(), experience, rocks);
+	}
+
+	Ore(
+			final Optional<Block> inStone, final Optional<Block> inDeepslate,
+			final IntProvider experience, final List<Block> rocks) {
 		this.inStone = inStone;
 		this.inDeepslate = inDeepslate;
 		this.experience = experience;
@@ -55,13 +69,13 @@ public enum Ore {
 		return name().toLowerCase(Locale.ROOT);
 	}
 
-	/** Vanilla's block of this ore in stone. */
-	public Block inStone() {
+	/** Vanilla's block of this ore in stone, or empty where it has none. */
+	public Optional<Block> inStone() {
 		return inStone;
 	}
 
-	/** Vanilla's block of this ore in deepslate. */
-	public Block inDeepslate() {
+	/** Vanilla's block of this ore in deepslate, or empty where it has none. */
+	public Optional<Block> inDeepslate() {
 		return inDeepslate;
 	}
 

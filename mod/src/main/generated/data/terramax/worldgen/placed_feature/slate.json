@@ -1,0 +1,15 @@
+{
+  "feature": "terramax:slate",
+  "placement": [
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "terramax:folded_range",
+      "max_depth": 200
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

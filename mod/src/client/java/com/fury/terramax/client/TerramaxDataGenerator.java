@@ -15,6 +15,7 @@ import com.fury.terramax.client.datagen.StoneRecipeProvider;
 import com.fury.terramax.client.datagen.WorldPresetTagsProvider;
 import com.fury.terramax.client.datagen.WorldgenProvider;
 import com.fury.terramax.worldgen.TerramaxDimensionTypes;
+import com.fury.terramax.worldgen.TerramaxFeatures;
 import com.fury.terramax.worldgen.TerramaxPlacements;
 import com.fury.terramax.worldgen.TerramaxWorldPresets;
 
@@ -43,6 +44,7 @@ public class TerramaxDataGenerator implements DataGeneratorEntrypoint {
 
 	@Override
 	public void buildRegistry(final RegistrySetBuilder registryBuilder) {
+		registryBuilder.add(Registries.FEATURE, TerramaxFeatures::bootstrap);
 		registryBuilder.add(Registries.PLACED_FEATURE, TerramaxPlacements::bootstrap);
 		registryBuilder.add(Registries.BIOME, TerramaxBiomes::bootstrap);
 		registryBuilder.add(Registries.DIMENSION_TYPE, TerramaxDimensionTypes::bootstrap);

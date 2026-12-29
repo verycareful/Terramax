@@ -78,7 +78,7 @@ public class BlockTagsProvider extends FabricTagsProvider<Block> {
 	/** The weakest pickaxe that gets anything out of an ore, or empty where any does. */
 	private static Optional<TagKey<Block>> toolFor(final Ore ore) {
 		return switch (ore) {
-			case COAL -> Optional.empty();
+			case COAL, QUARTZ -> Optional.empty();
 			case IRON, COPPER, LAPIS -> Optional.of(BlockTags.NEEDS_STONE_TOOL);
 			case GOLD, REDSTONE, DIAMOND, EMERALD -> Optional.of(BlockTags.NEEDS_IRON_TOOL);
 		};

@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_coal",
+  "placement": [
+    {
+      "type": "terramax:high_ground",
+      "from_y": 136,
+      "spacing": 7
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}
