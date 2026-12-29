@@ -341,6 +341,10 @@ final class TerrainProbe {
 
 	/** Water or ice up to the column's level on ground below it, and none on ground above it. */
 	private static boolean fluidIsRight(final int topSolid, final int topWater, final TerrainColumn column) {
+		if (column.isDry()) {
+			return topWater == NO_WATER;
+		}
+
 		int level = TerrainColumns.topWaterBlockOf(column);
 
 		return topWater == (topSolid < level ? level : NO_WATER);

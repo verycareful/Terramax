@@ -49,7 +49,7 @@ public final class TerramaxWorldPresets {
 				new NoiseBasedChunkGenerator(
 						TerramaxBiomeSource.current(
 								context.lookup(Registries.BIOME), context.lookup(Registries.PLACED_FEATURE)),
-						Holder.direct(TerramaxNoiseSettings.create())));
+						Holder.direct(TerramaxNoiseSettings.create(context))));
 	}
 
 	private static LevelStem nether(final BootstrapContext<WorldPreset> context) {

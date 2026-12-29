@@ -120,6 +120,11 @@ public final class TerrainHeight implements HeightField {
 		return covers.shoreAt(worldX, worldZ, ground, surface);
 	}
 
+	/** How high caves may reach here, in blocks above the sea: over the ground where they may open. */
+	public double caveCeilingAt(final double worldX, final double worldZ) {
+		return CaveCeiling.at(this, drainage, uplift.seaLevel(), worldX, worldZ);
+	}
+
 	/** The climate that the ground and its cover follow. */
 	public LocalClimate climateAt(final double worldX, final double worldZ) {
 		return rocks.climateAt(worldX, worldZ);

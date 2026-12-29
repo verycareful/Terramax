@@ -10,6 +10,7 @@
 		"CompileContextMixin",
 		"MaterialRuleContextMixin",
 		"NoiseBasedChunkGeneratorMixin",
+		"NoiseRouterDataAccessor",
 		"RandomStateMixin",
 		"ServerLevelMixin"
 	],

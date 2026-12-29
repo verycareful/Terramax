@@ -3,7 +3,6 @@
 
 package com.fury.terramax.worldgen;
 
-import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.world.WorldSettings;
 
 import com.mojang.serialization.Codec;
@@ -31,16 +30,24 @@ public record TerrainFunction(Field field, int generationVersion) implements Den
 		/** Height of the finished ground. */
 		SURFACE("surface", Interval.of(DimensionType.MIN_Y, DimensionType.MAX_Y)) {
 			@Override
-			double read(final TerrainColumn column) {
-				return column.surface();
+			double read(final TerrainColumns columns, final int blockX, final int blockZ) {
+				return columns.at(blockX, blockZ).surface();
 			}
 		},
 
 		/** Level of the sea or lake over the ground, negative infinity where it is dry. */
 		WATER_LEVEL("water_level", Interval.INFINITE) {
 			@Override
-			double read(final TerrainColumn column) {
-				return column.waterLevel();
+			double read(final TerrainColumns columns, final int blockX, final int blockZ) {
+				return columns.at(blockX, blockZ).waterLevel();
+			}
+		},
+
+		/** How high caves may reach. Not remembered, and dearer than a column: ask for few. */
+		CAVE_CEILING("cave_ceiling", Interval.of(DimensionType.MIN_Y, DimensionType.MAX_Y)) {
+			@Override
+			double read(final TerrainColumns columns, final int blockX, final int blockZ) {
+				return columns.world().terrain().caveCeilingAt(blockX, blockZ);
 			}
 		};
 
@@ -59,7 +66,7 @@ public record TerrainFunction(Field field, int generationVersion) implements Den
 					.xmap(version -> new TerrainFunction(this, version), TerrainFunction::generationVersion);
 		}
 
-		abstract double read(TerrainColumn column);
+		abstract double read(TerrainColumns columns, int blockX, int blockZ);
 
 		public String id() {
 			return id;
@@ -146,7 +153,7 @@ public record TerrainFunction(Field field, int generationVersion) implements Den
 		}
 
 		private float read(final int blockX, final int blockZ) {
-			return (float) field.read(columns.at(blockX, blockZ));
+			return (float) field.read(columns, blockX, blockZ);
 		}
 	}
 }

@@ -23,7 +23,7 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 /**
  * What biomes made for vanilla's ground generate on Terramax's.
  *
- * <p>Left out are carvers and lava lakes, which cut the surface and flood below the sea; blobs of
+ * <p>Left out are carvers and lava lakes, which cut the surface wherever it lies; blobs of
  * other stone, dirt and gravel, which would lie across the beds of rock; stone with silverfish,
  * which would stand out in any other rock; magma under water far from a volcano; and freezing by
  * the biome's one temperature, where the terrain knows how cold each place is.

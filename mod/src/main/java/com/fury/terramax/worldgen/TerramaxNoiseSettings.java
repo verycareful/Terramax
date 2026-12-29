@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.Holder;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
@@ -20,8 +21,8 @@ import net.minecraft.world.level.levelgen.material.MaterialRules;
 import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 
 /**
- * The noise settings of a new Terramax world: rock up to the terrain's surface, water up to
- * the sea.
+ * The noise settings of a new Terramax world: rock up to the terrain's surface with
+ * caves in it, water up to the sea.
  */
 public final class TerramaxNoiseSettings {
 	/**
@@ -38,7 +39,7 @@ public final class TerramaxNoiseSettings {
 	private TerramaxNoiseSettings() {
 	}
 
-	public static NoiseGeneratorSettings create() {
+	public static NoiseGeneratorSettings create(final BootstrapContext<?> context) {
 		DensityFunction surface = inGameHeights(TerrainFunction.Field.SURFACE);
 		DensityFunction waterLevel = inGameHeights(TerrainFunction.Field.WATER_LEVEL);
 
@@ -46,7 +47,7 @@ public final class TerramaxNoiseSettings {
 				NoiseSettings.create(DimensionBounds.MIN_Y, DimensionBounds.HEIGHT),
 				RockBlocks.FILL,
 				Blocks.WATER.defaultBlockState(),
-				router(surface),
+				router(context, surface),
 				Holder.direct(MaterialRules.sequence(
 						bedrockFloor(), CoverRule.current(), RockRule.current())),
 				List.of(),
@@ -67,12 +68,16 @@ public final class TerramaxNoiseSettings {
 				MaterialRules.state(Blocks.BEDROCK.defaultBlockState()));
 	}
 
-	private static NoiseRouter router(final DensityFunction surface) {
+	private static NoiseRouter router(final BootstrapContext<?> context, final DensityFunction surface) {
+		DensityFunction ground = surface.sub(blockCentreHeight()).div(TRANSITION_BLOCKS);
+		DensityFunction ceiling = TerramaxCaves.betweenCells(inGameHeights(TerrainFunction.Field.CAVE_CEILING));
+		DensityFunction aboveCeiling = blockCentreHeight().sub(ceiling).div(TRANSITION_BLOCKS);
+
 		return new NoiseRouter(
 				DensityFunctions.zero(), DensityFunctions.zero(), DensityFunctions.zero(),
 				DensityFunctions.zero(), DensityFunctions.zero(), DensityFunctions.zero(),
 				surface,
-				surface.sub(blockCentreHeight()).div(TRANSITION_BLOCKS)
+				DensityFunctions.min(ground, TerramaxCaves.density(context, ground, aboveCeiling))
 						.add(DensityFunctions.beardifier()));
 	}
 

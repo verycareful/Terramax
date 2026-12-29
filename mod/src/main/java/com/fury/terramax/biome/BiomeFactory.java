@@ -80,8 +80,8 @@ public final class BiomeFactory {
 		BiomeGenerationSettings.Builder generation = new BiomeGenerationSettings.Builder(placedFeatures, carvers);
 
 		// Everything vanilla gives every overworld biome except its carvers, lava lakes, surface
-		// freezing and blobs of other stone, dirt and gravel. Carvers and lakes cut the terrain's surface,
-		// and below the sea a carved cave would be flooded to its ceiling. The blobs would lie
+		// freezing and blobs of other stone, dirt and gravel. Carvers and lakes cut the terrain's surface
+		// wherever it lies, also in steep slopes and river beds. The blobs would lie
 		// across the beds of rock. Surface freezing would cover water by the biome's one
 		// temperature, where the terrain knows how cold each place is.
 		generation.addFeature(GenerationStep.Decoration.LOCAL_MODIFICATIONS, TerramaxPlacements.AMETHYST_GEODE);

@@ -4,6 +4,7 @@
 package com.fury.terramax.worldgen;
 
 import com.fury.terramax.core.terrain.TerrainColumn;
+import com.fury.terramax.core.world.DimensionBounds;
 
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Aquifer;
@@ -13,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What fills the open space of a Terramax world: rivers, lakes and the sea, and lava at the very
- * bottom.
+ * bottom. Caves are dry, also under the sea.
  *
  * <p>Remembers the last column, since the game asks block by block down each one. Belongs to one
  * chunk and its thread.
@@ -30,11 +31,18 @@ public final class TerramaxFluids implements Aquifer.FluidPicker {
 	private static final Aquifer.FluidStatus LAVA =
 			new Aquifer.FluidStatus(LAVA_LEVEL, Blocks.LAVA.defaultBlockState());
 
+	/** No water, as in a cave. */
+	private static final Aquifer.FluidStatus DRY =
+			new Aquifer.FluidStatus(DimensionBounds.MIN_Y, Blocks.WATER.defaultBlockState());
+
 	private final TerrainColumns columns;
 	private final Aquifer.FluidStatus sea;
 
 	private int lastX;
 	private int lastZ;
+
+	/** The highest block of ground in the last column. */
+	private int lastTop;
 
 	/** The water of the last column, or null before the first. */
 	private Aquifer.@Nullable FluidStatus lastWater;
@@ -57,21 +65,22 @@ public final class TerramaxFluids implements Aquifer.FluidPicker {
 			lastX = blockX;
 			lastZ = blockZ;
 			lastWater = water;
+			lastTop = TerrainColumns.topBlockOf(columns.at(blockX, blockZ).surface());
 		}
 
-		return water;
+		// The topmost block of ground may be left open where the ground ends right in its middle.
+		return blockY < lastTop ? DRY : water;
 	}
 
-	/**
-	 * Dry ground has the sea's level too, for what a structure opens below it. Where the ground lies
-	 * lower than that, in a basin the sea does not get into, the water stays under its topmost block:
-	 * that one may be left open where the ground ends right in a block's middle.
-	 */
+	/** The water over the ground of a column. */
 	private Aquifer.FluidStatus waterOf(final int blockX, final int blockZ) {
 		TerrainColumn column = columns.at(blockX, blockZ);
-		int level = column.isDry()
-				? Math.min(sea.fluidLevel(), TerrainColumns.topBlockOf(column.surface()))
-				: TerrainColumns.topWaterBlockOf(column) + 1;
+
+		if (column.isDry()) {
+			return DRY;
+		}
+
+		int level = TerrainColumns.topWaterBlockOf(column) + 1;
 
 		return level == sea.fluidLevel() ? sea : new Aquifer.FluidStatus(level, sea.fluidType());
 	}
