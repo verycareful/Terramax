@@ -23,6 +23,13 @@ final class SteepReach {
 	private final int from;
 	private final int to;
 
+	/** Where the whole river begins, or null, and how far from there this stretch starts. */
+	private final RiverHead head;
+	private final double past;
+
+	/** Half the width of the widest large river that has joined before this stretch, or 0. */
+	private final double fed;
+
 	/** Level of what it runs into, unless that is a steep stretch too. */
 	private final double rest;
 	private SteepReach into;
@@ -34,8 +41,16 @@ final class SteepReach {
 	 * @param whole the river it is part of
 	 * @param from  its first point
 	 * @param to    its last point, where the ground holds the river again or the river ends
+	 * @param head  where the whole river begins as a large one, or null if in a lake
+	 * @param past  blocks from there to the first point
+	 * @param fed   half the width of the widest large river that has joined by then, or 0
 	 */
-	SteepReach(final RiverStem whole, final int from, final int to) {
+	SteepReach(
+			final RiverStem whole, final int from, final int to, final RiverHead head, final double past,
+			final double fed) {
+		this.fed = fed;
+		this.head = head;
+		this.past = past;
 		this.from = from;
 		this.to = to;
 		this.rest = whole.level[to];
@@ -95,7 +110,9 @@ final class SteepReach {
 		try {
 			stem.level = levelsOn(ground);
 			Footing[] footing = SunkLevels.footing(stem, into == null ? null : into.stem);
-			mine.complete(Rivers.sorted(List.of(Rivers.pieces(stem, footing)), Rivers.Bounds.NONE));
+			double[] joined = new double[stem.points()];
+			Arrays.fill(joined, fed);
+			mine.complete(Rivers.sorted(List.of(Rivers.pieces(stem, footing, head, past, joined)), Rivers.Bounds.NONE));
 		} catch (RuntimeException | Error failure) {
 			// Later readers try again rather than wait for good.
 			laid.set(null);

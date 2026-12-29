@@ -32,13 +32,23 @@ public final class StreamMap {
 
 	/** Rivers and streams beside a column. The first to ask in a new square waits for all its ground. */
 	public RiversBeside riversBeside(final double worldX, final double worldZ) {
-		long x = square(worldX);
-		long z = square(worldZ);
-		Piece[] streams = squares.at(x, z, () -> StreamSquare.solve(seed, this, ground, x, z))
-				.get(Rivers.squareAt(worldX, worldZ));
 
 		return drainage.riversBeside(worldX, worldZ).laidOn(
-				ground, worldX, worldZ, streams, drainage.ragged());
+				ground, worldX, worldZ, streamsBeside(worldX, worldZ),
+				head -> head.start(() -> streamsBeside(head.x, head.z)), drainage.ragged());
+	}
+
+	private Piece[] streamsBeside(final double worldX, final double worldZ) {
+		long x = square(worldX);
+		long z = square(worldZ);
+
+		return squares.at(x, z, () -> StreamSquare.solve(seed, this, ground, x, z))
+				.get(Rivers.squareAt(worldX, worldZ));
+	}
+
+	/** Middle of the planned river whose water a place lies in, where that may turn out narrower, or null. */
+	double[] middleOfGrowing(final double x, final double z) {
+		return drainage.riversBeside(x, z).middleOfGrowing(x, z);
 	}
 
 	/** Whether {@link #riversBeside} answers at once here. */
@@ -49,16 +59,16 @@ public final class StreamMap {
 
 	/** Blocks around a column within which its streams ask for ground. */
 	public static double reach() {
-		return StreamSquare.SIDE + StreamSquare.MARGIN;
+		return StreamSquare.SIDE + StreamSquare.MARGIN + RiverHead.GROWING + Rivers.REACH;
 	}
 
 	private static long square(final double at) {
 		return (long) Math.floor(at / StreamSquare.SIDE);
 	}
 
-	/** Level of the large river, lake or sea over ground of this height, or {@link #NO_WATER}. */
+	/** Level of the large river as wide as planned, lake or sea over ground of this height, or {@link #NO_WATER}. */
 	double waterAt(final double x, final double z, final double height) {
-		RiverSample river = drainage.riversBeside(x, z).laidOn(ground, x, z, null, drainage.ragged()).at(x, z);
+		RiverSample river = drainage.riversBeside(x, z).laidOn(ground, x, z, null, null, drainage.ragged()).at(x, z);
 		double lake = drainage.lakeSurfaceAt(x, z);
 
 		if (river.onWater()) {

@@ -42,7 +42,7 @@ final class StreamSquare {
 	private static final double BANK_CELL = 4.0;
 
 	/** Half the width of the thinnest stream. Blocks of a thinner one would touch at corners only. */
-	private static final double LEAST_HALF = 0.71;
+	static final double LEAST_HALF = 0.71;
 
 	/** How unequal a stream's width is, and the blocks over which it changes. */
 	private static final double WIDTH_RANGE = 0.45;
@@ -80,7 +80,7 @@ final class StreamSquare {
 		StreamSquare square = new StreamSquare(seed, map, ground, x, z);
 		List<RiverStem> streams = square.trace();
 
-		return Rivers.sorted(streams.stream().map(stem -> Rivers.pieces(stem, SunkLevels.footing(stem, stem.into))).toList(),
+		return Rivers.sorted(streams.stream().map(stem -> Rivers.pieces(stem, SunkLevels.footing(stem, stem.into), null, 0.0, new double[stem.points()])).toList(),
 				new Rivers.Bounds(x * SIDE, z * SIDE, (x + 1) * SIDE, (z + 1) * SIDE));
 	}
 
@@ -150,7 +150,7 @@ final class StreamSquare {
 				continue;
 			}
 
-			RiverStem stem = stem(path.reversed(), flow, heights);
+			RiverStem stem = stem(path.reversed(), flow, heights, into == null);
 			stem.into = into;
 			stem.joinAt = into == null ? 0 : pointAt.get(below);
 			int rank = into == null ? 0 : rankOf.get(into) + 1;
@@ -171,20 +171,30 @@ final class StreamSquare {
 		return ranks;
 	}
 
-	private RiverStem stem(final List<Integer> path, final double[] flow, final double[] heights) {
-		int points = path.size();
+	/** @param endsInRiver whether it runs into something other than a small stream */
+	private RiverStem stem(
+			final List<Integer> path, final double[] flow, final double[] heights, final boolean endsInRiver) {
+		int last = path.getLast();
+		// A large river may be narrower than the water the rain was followed to.
+		double[] middle = endsInRiver ? map.middleOfGrowing(worldX(last), worldZ(last)) : null;
+		int points = path.size() + (middle == null ? 0 : 1);
 		double[] x = new double[points];
 		double[] z = new double[points];
 		double[] water = new double[points];
 		double[] bed = new double[points];
 
 		for (int i = 0; i < points; i++) {
-			int c = path.get(i);
+			int c = path.get(Math.min(i, path.size() - 1));
 			x[i] = worldX(c);
 			z[i] = worldZ(c);
 			// The last node holds the water of whatever the stream runs into.
-			water[i] = i == points - 1 ? water[i - 1] : flow[c];
+			water[i] = i >= path.size() - 1 ? water[i - 1] : flow[c];
 			bed[i] = i == 0 ? heights[c] : Math.min(bed[i - 1], heights[c]);
+		}
+
+		if (middle != null) {
+			x[points - 1] = middle[0];
+			z[points - 1] = middle[1];
 		}
 
 		int spring = path.getFirst();

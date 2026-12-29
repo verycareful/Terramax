@@ -45,6 +45,29 @@ final class RiverReaches {
 		return footing;
 	}
 
+	/** The first point whose piece is not left out, or the last point. */
+	static int first(final Footing[] footing) {
+		int first = 0;
+
+		while (first < footing.length - 1 && footing[first] == null) {
+			first++;
+		}
+
+		return first;
+	}
+
+	/**
+	 * Where a river begins as a large one, or null if it comes out of a lake there or never does.
+	 *
+	 * @param fed half the width of the widest large river that has joined it by each point, or 0
+	 */
+	static RiverHead headOf(final RiverStem stem, final Footing[] footing, final double[] fed) {
+		int first = first(footing);
+
+		return first == footing.length - 1 || stem.inLake[first] ? null
+				: new RiverHead(stem.x[first], stem.z[first], stem.half[first], fed[Math.min(first + 1, fed.length - 1)]);
+	}
+
 	/** The point where the river has become a large one. A river out of a lake is one from there on. */
 	private static int smallUntil(final RiverStem stem) {
 		int last = stem.points() - 1;

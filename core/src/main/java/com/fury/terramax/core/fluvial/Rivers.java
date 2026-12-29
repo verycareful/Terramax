@@ -83,12 +83,29 @@ final class Rivers {
 	 *                where positive offsets do
 	 * @param footing how it goes together with the ground
 	 * @param spring  how close the spring of a small stream is, from 1 right at it to 0
+	 * @param head    where the large river it is part of begins, or null if that is far or in a lake
+	 * @param past0   blocks from there to the upstream end
+	 * @param fed     half the width of the widest large river that has joined since, or 0
 	 */
 	record Piece(
 			double x0, double z0, double x1, double z1, double half0, double half1,
 			double depth0, double depth1, double level, double drowned0, double drowned1,
 			boolean atSea, boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink, Brink lip, Footing footing,
-			double spring) {
+			double spring, RiverHead head, double past0, double fed) {
+		/** The same as wide as it is on the finished ground. */
+		Piece grownFrom(final double startHalf) {
+			double past1 = past0 + Math.hypot(x1 - x0, z1 - z0);
+			double share0 = Math.min(1.0, past0 / RiverHead.GROWING);
+			double share1 = Math.min(1.0, past1 / RiverHead.GROWING);
+			double grown0 = Math.max(lerp(startHalf, half0, share0), Math.min(fed, half0));
+			double grown1 = Math.max(lerp(startHalf, half1, share1), Math.min(fed, half1));
+
+			return new Piece(x0, z0, x1, z1, grown0, grown1,
+					depth0 * Math.min(1.0, grown0 / half0), depth1 * Math.min(1.0, grown1 / half1),
+					level, drowned0, drowned1, atSea, inLake, fall0, fall1, turn0, turn1, brink, lip, footing,
+					spring, head, past0, fed);
+		}
+
 		boolean isDrowned() {
 			return drowned0 < 0.0 || drowned1 < 0.0;
 		}
@@ -147,9 +164,17 @@ final class Rivers {
 		Map<Long, List<SteepReach>> steep = new HashMap<>();
 		Map<RiverStem, List<SteepReach>> reachesOf = new IdentityHashMap<>();
 
+		Map<RiverStem, Footing[]> footings = new IdentityHashMap<>();
+		tree.stems().forEach(stem -> footings.put(stem, RiverReaches.of(stem)));
+		Map<RiverStem, double[]> fedBy = fed(footings);
+
 		for (RiverStem stem : tree.stems()) {
-			Footing[] footing = RiverReaches.of(stem);
-			all.add(pieces(stem, footing));
+			Footing[] footing = footings.get(stem);
+			double[] fed = fedBy.get(stem);
+			RiverHead head = RiverReaches.headOf(stem, footing, fed);
+			int first = head == null ? 0 : RiverReaches.first(footing);
+			double[] along = RiverStem.lengths(stem.x, stem.z);
+			all.add(pieces(stem, footing, head, -along[first], fed));
 
 			for (int i = 0; i < footing.length - 1; i++) {
 				int from = i;
@@ -159,7 +184,7 @@ final class Rivers {
 				}
 
 				if (i > from) {
-					SteepReach reach = new SteepReach(stem, from, i);
+					SteepReach reach = new SteepReach(stem, from, i, head, along[from] - along[first], fed[from]);
 					reachesOf.computeIfAbsent(stem, key -> new ArrayList<>()).add(reach);
 					Set<Long> beside = new HashSet<>();
 
@@ -180,6 +205,27 @@ final class Rivers {
 		steep.forEach((key, found) -> reaches.put(key, found.toArray(SteepReach[]::new)));
 
 		return new Rivers(sorted(all, bounds), reaches);
+	}
+
+	/** Half the width of the widest large river that has joined each river by each of its points, or 0. */
+	private static Map<RiverStem, double[]> fed(final Map<RiverStem, Footing[]> footings) {
+		Map<RiverStem, double[]> fed = new IdentityHashMap<>();
+		footings.keySet().forEach(stem -> fed.put(stem, new double[stem.points()]));
+		footings.forEach((stem, footing) -> {
+			double[] into = stem.into == null ? null : fed.get(stem.into);
+
+			if (into != null && footing[stem.points() - 2] != null) {
+				into[stem.joinAt] = Math.max(into[stem.joinAt], stem.half[stem.points() - 1]);
+			}
+		});
+
+		for (double[] joined : fed.values()) {
+			for (int i = 1; i < joined.length; i++) {
+				joined[i] = Math.max(joined[i], joined[i - 1]);
+			}
+		}
+
+		return fed;
 	}
 
 	private static void joinSteep(final Map<RiverStem, List<SteepReach>> reachesOf) {
@@ -234,8 +280,15 @@ final class Rivers {
 		return FlowLattice.worldCell(square(x), square(z));
 	}
 
-	/** @param footing of the piece that starts at each point, null for those to leave out */
-	static List<Piece> pieces(final RiverStem stem, final Footing[] footing) {
+	/**
+	 * @param footing of the piece that starts at each point, null for those to leave out
+	 * @param head    where the river begins, or null if it is a small stream or comes out of a lake
+	 * @param past    blocks from there to the first point, negative if it lies before it
+	 * @param fed     half the width of the widest large river that has joined by each point, or 0
+	 */
+	static List<Piece> pieces(
+			final RiverStem stem, final Footing[] footing, final RiverHead head, final double past,
+			final double[] fed) {
 		List<Piece> pieces = new ArrayList<>(stem.points() - 1);
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 		double[] fall = falls(stem, along);
@@ -267,7 +320,8 @@ final class Rivers {
 					level, drowned(stem, i, level), drowned(stem, i + 1, level),
 					isAtSea(stem, level), isOpenWater(stem, i) && isOpenWater(stem, i + 1),
 					fall[i], fall[i + 1], turn[i], turn[i + 1], brink, lips[i], footing[i],
-					stem.isStream() ? Math.max(0.0, 1.0 - along[i] / SPRING_BLOCKS) : 0.0));
+					stem.isStream() ? Math.max(0.0, 1.0 - along[i] / SPRING_BLOCKS) : 0.0,
+					past + along[i] < RiverHead.GROWING ? head : null, past + along[i], fed[i]));
 		}
 
 		return pieces;

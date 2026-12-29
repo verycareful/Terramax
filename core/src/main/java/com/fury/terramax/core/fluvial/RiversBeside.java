@@ -12,6 +12,7 @@ import com.fury.terramax.core.util.FractalNoise2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.ToDoubleFunction;
 
 /** What the rivers beside a place make of it. */
 public final class RiversBeside {
@@ -109,21 +110,50 @@ public final class RiversBeside {
 		return lowest;
 	}
 
-	/** Whether the steep stretches here are laid already, so that {@link #laidOn} answers at once. */
+	/** Whether the steep stretches here are laid and the starts of rivers known, so that {@link #laidOn} answers at once. */
 	boolean areLaid() {
-		return reaches.stream().allMatch(SteepReach::isLaid);
+		return reaches.stream().allMatch(SteepReach::isLaid)
+				&& pieces.stream().allMatch(piece -> piece.head() == null || piece.head().isKnown());
+	}
+
+	private boolean hasHead() {
+		return pieces.stream().anyMatch(piece -> piece.head() != null);
+	}
+
+	/**
+	 * The middle of the river whose water a place lies in, if that river is still growing there and so may
+	 * be narrower than planned, or null.
+	 */
+	double[] middleOfGrowing(final double x, final double z) {
+		double[] middle = null;
+		// Noise moves the bank out by this much at most.
+		double least = MOST_RAGGED;
+
+		for (Piece piece : pieces) {
+			double t = piece.along(x, z);
+			double away = piece.distance(x, z, t) - lerp(piece.half0(), piece.half1(), t);
+
+			if (away < least) {
+				least = away;
+				middle = piece.head() == null ? null
+						: new double[] {lerp(piece.x0(), piece.x1(), t), lerp(piece.z0(), piece.z1(), t)};
+			}
+		}
+
+		return middle;
 	}
 
 	/**
 	 * The same on finished ground. Waits for all the ground the steep stretches run over.
 	 *
 	 * @param streams small streams found on that ground, or null where there are none
+	 * @param starts  gives half the width a large river starts with, or null to leave all as wide as planned
 	 * @param uneven  as the {@code ragged} of the constructor, as there may be only streams here
 	 */
 	RiversBeside laidOn(
 			final HeightField ground, final double x, final double z, final Piece[] streams,
-			final FractalNoise2D uneven) {
-		if (reaches.isEmpty() && streams == null) {
+			final ToDoubleFunction<RiverHead> starts, final FractalNoise2D uneven) {
+		if (reaches.isEmpty() && streams == null && (starts == null || !hasHead())) {
 			return this;
 		}
 
@@ -135,6 +165,11 @@ public final class RiversBeside {
 			if (near != null) {
 				Collections.addAll(laid, near);
 			}
+		}
+
+		if (starts != null) {
+			laid.replaceAll(piece -> piece.head() == null ? piece
+					: piece.grownFrom(starts.applyAsDouble(piece.head())));
 		}
 
 		if (streams != null) {
