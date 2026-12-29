@@ -11,6 +11,7 @@ import com.fury.terramax.block.WorkedStone;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 import net.fabricmc.fabric.api.datagen.v1.FabricPackOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricTagsProvider;
@@ -46,6 +47,8 @@ public class BlockTagsProvider extends FabricTagsProvider<Block> {
 
 	@Override
 	protected void addTags(final HolderLookup.Provider registries) {
+		addSolid();
+
 		for (Block rock : TerramaxBlocks.ROCKS) {
 			builder(BlockTags.MINEABLE_WITH_PICKAXE).add(rock.builtInRegistryHolder().key());
 			LIKE_STONE.forEach(tag -> builder(tag).add(rock.builtInRegistryHolder().key()));
@@ -73,6 +76,24 @@ public class BlockTagsProvider extends FabricTagsProvider<Block> {
 			builder(OreTags.of(ore.ore()).block()).add(ore.block().builtInRegistryHolder().key());
 			toolFor(ore.ore()).ifPresent(tool -> builder(tool).add(ore.block().builtInRegistryHolder().key()));
 		}
+	}
+
+	/**
+	 * Says that every block is solid. The game goes by this tag, not by the block's shape, for how high
+	 * the ground reaches, and so for where ores, plants, rain and mobs go, and for what holds back water.
+	 *
+	 * <p>Stairs, slabs and walls are in it through vanilla's own tags for them.
+	 */
+	private void addSolid() {
+		Stream.of(
+				TerramaxBlocks.ROCKS.stream(), Stream.of(TerramaxBlocks.DESERT_GRAVEL),
+				OreBlocks.ALL.stream().map(OreBlocks.OreBlock::block),
+				WorkedStone.ALL.stream().flatMap(stone -> Stream.concat(
+						stone.cuts().map(WorkedStone.Cut::block).filter(block -> block != stone.rock()),
+						stone.chiseled().stream())))
+				.flatMap(blocks -> blocks)
+				.forEach(block -> builder(BlockTags.BLOCKS_MOTION_NO_LEAVES)
+						.add(block.builtInRegistryHolder().key()));
 	}
 
 	/** The weakest pickaxe that gets anything out of an ore, or empty where any does. */
