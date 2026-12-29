@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 package com.fury.terramax.core.fluvial;
 
 /** Sets of sides of a lattice, as bits. */

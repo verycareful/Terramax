@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 package com.fury.terramax.core.erosion;
 
 import static com.fury.terramax.core.util.Interpolation.lerp;

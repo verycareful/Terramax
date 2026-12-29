@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 # Automatically build the project and run any configured tests for every push
 # and submitted pull request. This can help catch issues that only occur on
 # certain platforms or Java versions, and provides a first line of defence
@@ -12,6 +15,8 @@ jobs:
     steps:
       - name: checkout repository
         uses: actions/checkout@v6
+      - name: check source file headers
+        run: scripts/check-headers.sh
       - name: validate gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
       - name: setup jdk

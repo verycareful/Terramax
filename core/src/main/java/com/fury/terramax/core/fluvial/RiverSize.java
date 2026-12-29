@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 package com.fury.terramax.core.fluvial;
 
 /** How wide and deep a river runs, from its flow. */
