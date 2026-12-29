@@ -51,6 +51,9 @@ final class Rivers {
 	/** Least drop of a fall that runs free. The banks of a lower step hold the water in on both sides of it. */
 	private static final double FREE_FALL = 8.0;
 
+	/** Blocks of a small stream over which its spring counts as close. */
+	private static final double SPRING_BLOCKS = 12.0;
+
 	/** Turn over that stretch that makes a tight bend. */
 	private static final double TIGHT_TURN = 1.2;
 
@@ -79,11 +82,13 @@ final class Rivers {
 	 * @param turn0   how sharply the river bends there, from 0 to 1, positive if its inside lies
 	 *                where positive offsets do
 	 * @param footing how it goes together with the ground
+	 * @param spring  how close the spring of a small stream is, from 1 right at it to 0
 	 */
 	record Piece(
 			double x0, double z0, double x1, double z1, double half0, double half1,
 			double depth0, double depth1, double level, double drowned0, double drowned1,
-			boolean atSea, boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink, Brink lip, Footing footing) {
+			boolean atSea, boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink, Brink lip, Footing footing,
+			double spring) {
 		boolean isDrowned() {
 			return drowned0 < 0.0 || drowned1 < 0.0;
 		}
@@ -261,7 +266,8 @@ final class Rivers {
 					RiverSize.depth(stem.flow[i]), RiverSize.depth(stem.flow[i + 1]),
 					level, drowned(stem, i, level), drowned(stem, i + 1, level),
 					isAtSea(stem, level), isOpenWater(stem, i) && isOpenWater(stem, i + 1),
-					fall[i], fall[i + 1], turn[i], turn[i + 1], brink, lips[i], footing[i]));
+					fall[i], fall[i + 1], turn[i], turn[i + 1], brink, lips[i], footing[i],
+					stem.isStream() ? Math.max(0.0, 1.0 - along[i] / SPRING_BLOCKS) : 0.0));
 		}
 
 		return pieces;

@@ -53,6 +53,9 @@ public final class RiversBeside {
 	private static final double LEAST_STEEPENING = 0.1;
 	private static final double MOST_STEEPENING = 0.4;
 
+	/** Added to that rise right at a spring, or water that starts in a steep slope would hollow it out. */
+	private static final double SPRING_RISE = 4.0;
+
 	/** Blocks added to how far each piece lies away, before that is weighed, and the power it counts by. */
 	private static final double SIDE_BLUR = 1.5;
 	private static final int SIDE_POWER = 4;
@@ -178,6 +181,7 @@ public final class RiversBeside {
 
 		double sideWeights = 0.0;
 		double sideLevels = 0.0;
+		double sideSprings = 0.0;
 		double sideOut = Double.POSITIVE_INFINITY;
 		double sideHalf = 0.0;
 
@@ -199,6 +203,7 @@ public final class RiversBeside {
 				double weight = 1.0 / Math.pow(out + SIDE_BLUR, SIDE_POWER);
 				sideWeights += weight;
 				sideLevels += weight * piece.level();
+				sideSprings += weight * piece.spring();
 
 				if (distance - half < sideOut) {
 					sideOut = distance - half;
@@ -254,7 +259,8 @@ public final class RiversBeside {
 
 		double out = Math.max(0.0, sideOut);
 		double side = sideWeights == 0.0 ? RiverSample.NO_SIDE
-				: sideLevels / sideWeights + SIDE_LIP + out * (SIDE_RISE + out
+				: sideLevels / sideWeights + SIDE_LIP + out * (SIDE_RISE
+						+ SPRING_RISE * sideSprings / sideWeights + out
 						* Math.clamp(SIDE_STEEPENING / sideHalf, LEAST_STEEPENING, MOST_STEEPENING));
 		double half = lerp(nearest.half0(), nearest.half1(), nearestAlong);
 		double inside = lerp(nearest.turn0(), nearest.turn1(), nearestAlong) * nearest.side(x, z) * Math.min(1.0, (edge + half) / half);
