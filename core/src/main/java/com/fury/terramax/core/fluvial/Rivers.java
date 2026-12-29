@@ -164,8 +164,7 @@ final class Rivers {
 		Map<Long, List<SteepReach>> steep = new HashMap<>();
 		Map<RiverStem, List<SteepReach>> reachesOf = new IdentityHashMap<>();
 
-		Map<RiverStem, Footing[]> footings = new IdentityHashMap<>();
-		tree.stems().forEach(stem -> footings.put(stem, RiverReaches.of(stem)));
+		Map<RiverStem, Footing[]> footings = RiverReaches.of(tree.stems());
 		Map<RiverStem, double[]> fedBy = fed(footings);
 
 		for (RiverStem stem : tree.stems()) {
