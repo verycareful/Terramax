@@ -8,6 +8,7 @@ import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.util.GradientNoise2D;
 import java.util.Arrays;
+import java.util.stream.IntStream;
 
 /**
  * Lets rivers bend as they do on soft ground: the water wears the outside of a bend, so bends
@@ -115,8 +116,14 @@ final class RiverBends {
 	/** Share of its neighbours a point takes on in each step, which keeps single points in line. */
 	private static final double STIFFNESS = 0.01;
 
+	/** Points along a path that one thread works on. A shorter path is not worth sharing out. */
+	private static final int STRETCH = 1_024;
+
 	private final RiverStem stem;
-	private final NearGround.Reader ground;
+	private final NearGround ground;
+
+	/** One for each stretch, as a reader serves one thread at a time. */
+	private NearGround.Reader[] readers = new NearGround.Reader[0];
 	private final GradientNoise2D startShort;
 	private final GradientNoise2D startLong;
 	private final GradientNoise2D patches;
@@ -136,6 +143,12 @@ final class RiverBends {
 	private double[] place;
 	private double[] soft;
 
+	/** How sharply the path turns at each point. */
+	private double[] curve;
+
+	/** First the share of the push from the point above that is left at each point, then the push there. */
+	private double[] pushed;
+
 	/** Where the next path is put together. */
 	private double[] nextX;
 	private double[] nextZ;
@@ -144,7 +157,7 @@ final class RiverBends {
 
 	RiverBends(final long seed, final RiverStem stem, final NearGround ground) {
 		this.stem = stem;
-		this.ground = ground.reader();
+		this.ground = ground;
 		this.startShort = new GradientNoise2D(seed ^ SALT_START);
 		this.startLong = new GradientNoise2D(seed ^ SALT_START + 1);
 		this.patches = new GradientNoise2D(seed ^ SALT_BANKS);
@@ -193,9 +206,11 @@ final class RiverBends {
 
 		for (int step = 0; step < STEPS && count >= LEAST_POINTS; step++) {
 			if (step % SOFTNESS_STEPS == 0) {
-				for (int i = 0; i < count; i++) {
-					soft[i] = softness(x[i], z[i], width[(int) place[i]]);
-				}
+				forEachStretch(0, count, (first, end, reader) -> {
+					for (int i = first; i < end; i++) {
+						soft[i] = softness(x[i], z[i], width[(int) place[i]]);
+					}
+				});
 			}
 
 			if (step == 0) {
@@ -216,6 +231,31 @@ final class RiverBends {
 		if (stem.into != null) {
 			RiverCrossings.endWhereMeeting(stem, stem.into);
 		}
+	}
+
+	/** Works on some points of the path. */
+	@FunctionalInterface
+	private interface Stretch {
+		void work(int first, int end, NearGround.Reader reader);
+	}
+
+	/** Shares points out between threads. What is done at one must not depend on what is done at another. */
+	private void forEachStretch(final int from, final int to, final Stretch stretch) {
+		int stretches = Math.max(1, (to - from + STRETCH - 1) / STRETCH);
+
+		if (stretches > readers.length) {
+			int had = readers.length;
+			readers = Arrays.copyOf(readers, stretches);
+			Arrays.setAll(readers, s -> s < had ? readers[s] : ground.reader());
+		}
+
+		if (stretches == 1) {
+			stretch.work(from, to, readers[0]);
+			return;
+		}
+
+		IntStream.range(0, stretches).parallel().forEach(s -> stretch.work(
+				from + s * STRETCH, Math.min(to, from + (s + 1) * STRETCH), readers[s]));
 	}
 
 	/** Points along the unbent path, at a spacing that follows the river's width. */
@@ -247,6 +287,8 @@ final class RiverBends {
 		z = new double[room];
 		place = new double[room];
 		soft = new double[room];
+		curve = new double[room];
+		pushed = new double[room];
 		nextX = new double[room];
 		nextZ = new double[room];
 		nextPlace = new double[room];
@@ -281,12 +323,32 @@ final class RiverBends {
 
 	/** One step of growth. */
 	private void move() {
+		forEachStretch(1, count - 1, (first, end, reader) -> findCurves(first, end));
 		double push = 0.0;
-		double aheadX = x[1] - x[0];
-		double aheadZ = z[1] - z[0];
+
+		// The push of the river above is handed on from point to point.
+		for (int i = 1; i < count - 1; i++) {
+			push = push * pushed[i] + curve[i] * (1.0 - pushed[i]);
+			pushed[i] = push;
+		}
+
+		forEachStretch(1, count - 1, (first, end, reader) -> {
+			for (int i = first; i < end; i++) {
+				double here = width[(int) place[i]];
+				double freedom = freedom(i);
+				step(i, freedom <= 0.0 ? 0.0 : held(reader, i, here,
+						here * STEP_WIDTHS * (PUSH * pushed[i] - curve[i]) * freedom));
+			}
+		});
+		takeSteps();
+	}
+
+	private void findCurves(final int first, final int end) {
+		double aheadX = x[first] - x[first - 1];
+		double aheadZ = z[first] - z[first - 1];
 		double ahead = Math.sqrt(aheadX * aheadX + aheadZ * aheadZ);
 
-		for (int i = 1; i < count - 1; i++) {
+		for (int i = first; i < end; i++) {
 			double here = width[(int) place[i]];
 			double behindX = aheadX;
 			double behindZ = aheadZ;
@@ -298,16 +360,9 @@ final class RiverBends {
 			// Twice the tangent of half the angle, which is the angle itself for all but the sharpest.
 			double turn = 2.0 * (behindX * aheadZ - behindZ * aheadX) / Math.max(1e-9,
 					behind * ahead + behindX * aheadX + behindZ * aheadZ);
-			double curve = Math.clamp(here * 2.0 * turn / Math.max(1e-9, behind + ahead), -1.0, 1.0);
-			double kept = Math.exp(-behind / (PUSH_WIDTHS * here));
-			push = push * kept + curve * (1.0 - kept);
-
-			double freedom = freedom(i);
-			step(i, freedom <= 0.0 ? 0.0 : held(i, here,
-					here * STEP_WIDTHS * (PUSH * push - curve) * freedom));
+			curve[i] = Math.clamp(here * 2.0 * turn / Math.max(1e-9, behind + ahead), -1.0, 1.0);
+			pushed[i] = Math.exp(-behind / (PUSH_WIDTHS * here));
 		}
-
-		takeSteps();
 	}
 
 	/** Puts down where a point goes when it moves sideways. */
@@ -325,14 +380,14 @@ final class RiverBends {
 	}
 
 	/** What is left of a movement once high ground and the end of the river's belt have their say. */
-	private double held(final int i, final double here, final double move) {
+	private double held(final NearGround.Reader reader, final int i, final double here, final double move) {
 		double alongX = x[i + 1] - x[i - 1];
 		double alongZ = z[i + 1] - z[i - 1];
 		double length = Math.max(1e-9, Math.sqrt(alongX * alongX + alongZ * alongZ));
 		double outX = alongZ / length * Math.signum(move);
 		double outZ = -alongX / length * Math.signum(move);
 		int base = (int) place[i];
-		double rise = ground.at(x[i] + outX * here, z[i] + outZ * here) - water[base];
+		double rise = reader.at(x[i] + outX * here, z[i] + outZ * here) - water[base];
 		double left = Math.abs(move) * (1.0 - ramp(HOLDING_RISE, FIRM_RISE, rise));
 		double limit = belt[base];
 		double free = limit * FREE_BELT;
@@ -411,11 +466,13 @@ final class RiverBends {
 		x[count - 1] = nextX[count - 1];
 		z[count - 1] = nextZ[count - 1];
 
-		for (int i = 1; i < count - 1; i++) {
-			double stiffness = stiffness(i);
-			x[i] = nextX[i] * (1.0 - 2.0 * stiffness) + (nextX[i - 1] + nextX[i + 1]) * stiffness;
-			z[i] = nextZ[i] * (1.0 - 2.0 * stiffness) + (nextZ[i - 1] + nextZ[i + 1]) * stiffness;
-		}
+		forEachStretch(1, count - 1, (first, end, reader) -> {
+			for (int i = first; i < end; i++) {
+				double stiffness = stiffness(i);
+				x[i] = nextX[i] * (1.0 - 2.0 * stiffness) + (nextX[i - 1] + nextX[i + 1]) * stiffness;
+				z[i] = nextZ[i] * (1.0 - 2.0 * stiffness) + (nextZ[i - 1] + nextZ[i + 1]) * stiffness;
+			}
+		});
 
 		System.arraycopy(nextPlace, 0, place, 0, count);
 		System.arraycopy(nextSoft, 0, soft, 0, count);
@@ -447,11 +504,16 @@ final class RiverBends {
 		}
 
 		PointSquares squares = new PointSquares(x, z, count, widest * CUTOFF_WIDTHS);
+		int[] backs = new int[count];
+		forEachStretch(0, count, (first, end, reader) -> {
+			for (int i = first; i < end; i++) {
+				backs[i] = squares.lastWithin(x[i], z[i], width[(int) place[i]] * CUTOFF_WIDTHS, x, z);
+			}
+		});
 		int kept = 0;
 
 		for (int i = 0; i < count; ) {
-			int back = squares.lastWithin(
-					x[i], z[i], width[(int) place[i]] * CUTOFF_WIDTHS, x, z);
+			int back = backs[i];
 			nextX[kept] = x[i];
 			nextZ[kept] = z[i];
 			nextPlace[kept] = place[i];

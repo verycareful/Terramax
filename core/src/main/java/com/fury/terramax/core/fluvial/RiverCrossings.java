@@ -45,13 +45,18 @@ final class RiverCrossings {
 		largestFirst.sort(Comparator.<RiverStem>comparingDouble(s -> -s.cellFlow[s.cellFlow.length - 1])
 				.thenComparingLong(s -> s.spring));
 
+		List<Box> boxes = new ArrayList<>(finished.stream().map(Box::of).toList());
+
 		for (RiverStem stem : largestFirst) {
-			beginPast(stem, finished);
+			beginPast(stem, finished, boxes);
+			Box box = Box.of(stem);
 			Crossing met = null;
 			RiverStem other = null;
 
-			for (RiverStem done : finished) {
-				if (done == stem.into || !Box.of(stem).meets(Box.of(done))) {
+			for (int d = 0; d < boxes.size(); d++) {
+				RiverStem done = finished.get(d);
+
+				if (done == stem.into || !box.meets(boxes.get(d))) {
 					continue;
 				}
 
@@ -68,15 +73,18 @@ final class RiverCrossings {
 			}
 
 			finished.add(stem);
+			boxes.add(Box.of(stem));
 		}
 	}
 
 	/** Moves the spring of a river that rises on top of another one to where it is clear of it. */
-	private static void beginPast(final RiverStem stem, final List<RiverStem> finished) {
+	private static void beginPast(final RiverStem stem, final List<RiverStem> finished, final List<Box> boxes) {
+		Box box = Box.of(stem);
 		int clear = 0;
 
-		for (RiverStem done : finished) {
-			if (Box.of(stem).meets(Box.of(done))) {
+		for (int d = 0; d < boxes.size(); d++) {
+			if (box.meets(boxes.get(d))) {
+				RiverStem done = finished.get(d);
 				PointSquares squares = new PointSquares(done.x, done.z, done.points(), SQUARE);
 
 				for (int i = 0; i <= Math.min(AT_SPRING, stem.points() - 2); i++) {

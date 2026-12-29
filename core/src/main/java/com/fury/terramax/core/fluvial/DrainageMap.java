@@ -174,15 +174,16 @@ public final class DrainageMap {
 	}
 
 	/**
-	 * Works out the areas a square lies in, one after another. Many threads that ran into the
-	 * same one unprepared would mostly wait for each other.
+	 * Works out the areas a square lies in, one after another, and shapes the rivers near it. Many
+	 * threads that ran into the same one unprepared would mostly wait for each other.
 	 */
 	public void prepare(final double centreX, final double centreZ, final double half) {
 		double area = settings.areaBlocks();
 
 		for (double z = centreZ - half; z < centreZ + half + area; z += area) {
 			for (double x = centreX - half; x < centreX + half + area; x += area) {
-				areaAt(Math.min(x, centreX + half), Math.min(z, centreZ + half));
+				areaAt(Math.min(x, centreX + half), Math.min(z, centreZ + half))
+						.shapeRivers(centreX - half, centreZ - half, centreX + half, centreZ + half, shaper);
 			}
 		}
 	}

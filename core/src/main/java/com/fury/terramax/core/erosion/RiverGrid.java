@@ -6,6 +6,7 @@ package com.fury.terramax.core.erosion;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.fluvial.RiverSample;
+import com.fury.terramax.core.fluvial.RiversBeside;
 import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.SharedTiles;
 import java.util.Arrays;
@@ -128,7 +129,8 @@ final class RiverGrid {
 				// A lake at the level of the sea is held by the same shores.
 				boolean inLake = lake > WindowSolver.SHORE
 						|| lake != DrainageSample.NO_LAKE && cutOff[c];
-				held[c] = heldAt(drainage, ON_RIVER_CELLS * cell, Double.POSITIVE_INFINITY, x, z);
+				held[c] = heldBy(drainage.riversBeside(x, z).holding().at(x, z), drainage,
+						ON_RIVER_CELLS * cell, Double.POSITIVE_INFINITY, x, z);
 				lakeLevel[c] = inLake ? lake : DrainageSample.NO_LAKE;
 				anyRiver |= !Double.isNaN(held[c]);
 				anyLake |= inLake;
@@ -142,11 +144,9 @@ final class RiverGrid {
 		});
 	}
 
-	private static double heldAt(
-			final DrainageMap drainage, final double reach, final double uplift,
+	private static double heldBy(
+			final RiverSample river, final DrainageMap drainage, final double reach, final double uplift,
 			final double x, final double z) {
-		RiverSample river = drainage.riversBeside(x, z).holding().at(x, z);
-
 		if (!river.onWater() && river.distance() >= reach) {
 			return Double.NaN;
 		}
@@ -170,35 +170,54 @@ final class RiverGrid {
 		return lakes;
 	}
 
-	/** The height a river holds the ground at, on it and within {@code reach} of its middle. NaN elsewhere. */
-	double heldAt(final double reach, final double uplift, final double x, final double z) {
-		return heldAt(drainage, reach, uplift, x, z);
-	}
+	/** The rivers beside one place, looked up once for all that is asked about them. */
+	final class Beside {
+		private final double x;
+		private final double z;
+		private final RiversBeside rivers;
+		private final RiverSample holding;
 
-	/**
-	 * The height that a steep river cuts the ground down to, on it and within {@code reach} of its
-	 * middle. {@link Double#POSITIVE_INFINITY} elsewhere.
-	 */
-	double cutAt(final double reach, final double x, final double z) {
-		double level = drainage.riversBeside(x, z).steepLevelAt(x, z, reach);
-
-		return Double.isNaN(level) ? Double.POSITIVE_INFINITY : SummitEasing.undo(level);
-	}
-
-	/**
-	 * Lowest the ground may lie for the lakes around it. A river that passes well clear of a lake
-	 * cuts a slope into the bank of its rim.
-	 */
-	double lakeFloorAt(final double x, final double z) {
-		double floor = lakes.lowestAt(x, z);
-		RiverSample river = drainage.riversBeside(x, z).at(x, z);
-
-		if (river.distance() == Double.MAX_VALUE
-				|| river.level() + RIM_CUT * river.edge() >= floor || isLakeNear(x, z)) {
-			return floor;
+		private Beside(final double x, final double z) {
+			this.x = x;
+			this.z = z;
+			this.rivers = drainage.riversBeside(x, z);
+			this.holding = rivers.holding().at(x, z);
 		}
 
-		return river.level() + RIM_CUT * Math.max(0.0, river.edge());
+		/** The height a river holds the ground at, on it and within {@code reach} of its middle. NaN elsewhere. */
+		double heldAt(final double reach, final double uplift) {
+			return heldBy(holding, drainage, reach, uplift, x, z);
+		}
+
+		/**
+		 * The height that a steep river cuts the ground down to, on it and within {@code reach} of its
+		 * middle. {@link Double#POSITIVE_INFINITY} elsewhere.
+		 */
+		double cutAt(final double reach) {
+			double level = rivers.steepLevelAt(x, z, reach);
+
+			return Double.isNaN(level) ? Double.POSITIVE_INFINITY : SummitEasing.undo(level);
+		}
+
+		/**
+		 * Lowest the ground may lie for the lakes around it. A river that passes well clear of a lake
+		 * cuts a slope into the bank of its rim.
+		 */
+		double lakeFloor() {
+			double floor = lakes.lowestAt(x, z);
+			RiverSample river = rivers.at(x, z);
+
+			if (river.distance() == Double.MAX_VALUE
+					|| river.level() + RIM_CUT * river.edge() >= floor || isLakeNear(x, z)) {
+				return floor;
+			}
+
+			return river.level() + RIM_CUT * Math.max(0.0, river.edge());
+		}
+	}
+
+	Beside beside(final double x, final double z) {
+		return new Beside(x, z);
 	}
 
 	private boolean isLakeNear(final double x, final double z) {

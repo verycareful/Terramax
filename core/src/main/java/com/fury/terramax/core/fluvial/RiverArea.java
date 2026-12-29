@@ -14,6 +14,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -406,6 +407,33 @@ public final class RiverArea {
 
 		return pieces.isEmpty() && reaches.isEmpty() ? RiversBeside.NONE
 				: new RiversBeside(pieces, reaches, shaper.ragged());
+	}
+
+	/** Shapes all rivers that can bend into the part of a rectangle that lies in this area. */
+	void shapeRivers(
+			final double west, final double north, final double east, final double south,
+			final RiverShaper shaper) {
+		int firstX = Math.clamp((int) Math.floor((west - originX) / spacing), SEARCH_CELLS, side - SEARCH_CELLS);
+		int firstZ = Math.clamp((int) Math.floor((north - originZ) / spacing), SEARCH_CELLS, side - SEARCH_CELLS);
+		int endX = Math.clamp((int) Math.ceil((east - originX) / spacing), SEARCH_CELLS, side - SEARCH_CELLS);
+		int endZ = Math.clamp((int) Math.ceil((south - originZ) / spacing), SEARCH_CELLS, side - SEARCH_CELLS);
+		BitSet wanted = new BitSet();
+
+		for (int z = firstZ; z < endZ; z++) {
+			for (int x = firstX; x < endX; x++) {
+				int[] near = treesNear[z * side + x];
+
+				if (near != null) {
+					Arrays.stream(near).forEach(wanted::set);
+				}
+			}
+		}
+
+		// Trees another thread is busy with come last, and only this thread waits for them: a pool
+		// whose threads wait has hardly any left to shape with.
+		wanted.stream().parallel().filter(tree -> rivers.get(tree) == null)
+				.forEach(tree -> rivers(tree, shaper));
+		wanted.stream().forEach(tree -> rivers(tree, shaper));
 	}
 
 	private Rivers rivers(final int tree, final RiverShaper shaper) {

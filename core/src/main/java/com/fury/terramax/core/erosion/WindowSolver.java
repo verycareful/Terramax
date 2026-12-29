@@ -238,11 +238,12 @@ public final class WindowSolver {
 		double shore = around.rivers().shoreAt(x, z);
 		double base = Math.min(budget, Math.max(shore, floor));
 		double rough = noise.rough().sample(x, z);
-		double river = around.rivers().heldAt(RIVER_CELLS * grid.cell, budget, x, z);
-		double cut = around.rivers().cutAt(RIVER_CELLS * grid.cell, x, z);
+		RiverGrid.Beside beside = around.rivers().beside(x, z);
+		double river = beside.heldAt(RIVER_CELLS * grid.cell, budget);
+		double cut = beside.cutAt(RIVER_CELLS * grid.cell);
 		int i = c % grid.size;
 		int j = c / grid.size;
-		double lakeFloor = around.rivers().lakeFloorAt(x, z);
+		double lakeFloor = beside.lakeFloor();
 		boolean edge = i == 0 || j == 0 || i == grid.size - 1 || j == grid.size - 1;
 
 		if (around.rivers().lakes().covers(x, z, budget)) {
@@ -262,7 +263,7 @@ public final class WindowSolver {
 		} else {
 			// What the grid before held for the river, this one frees again.
 			double bank = before == null ? Double.NaN
-					: around.rivers().heldAt(RIVER_CELLS * before.cell, budget, x, z);
+					: beside.heldAt(RIVER_CELLS * before.cell, budget);
 			double start = before == null
 					? Math.max(shore + START_MIN_HEIGHT, budget + START_ROUGHNESS * rough)
 					: before.heightAt(x, z);

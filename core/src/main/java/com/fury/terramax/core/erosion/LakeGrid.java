@@ -9,6 +9,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.stream.IntStream;
 
 /**
  * The lakes around a window, and the ground that holds them.
@@ -124,7 +125,7 @@ final class LakeGrid {
 		double[] ground = new double[level.length];
 		double[] low = new double[level.length];
 
-		for (int c = 0; c < low.length; c++) {
+		IntStream.range(0, low.length).parallel().forEach(c -> {
 			double x = levels.originX() + c % size * levels.cell();
 			double z = levels.originZ() + c / size * levels.cell();
 			double width = RIM_WIDTH * Math.clamp(0.5 + wander.sample(x, z), 0.0, 1.0);
@@ -132,7 +133,7 @@ final class LakeGrid {
 			ground[c] = uplift.heightAt(x, z);
 			low[c] = level[c] == DrainageSample.NO_LAKE ? NO_LIMIT
 					: Math.min(level[c] + SHORE_HOLD, ground[c]);
-		}
+		});
 
 		// Around a lake the limit falls away as a bank does. Dropped at once, it would be smoothed
 		// into the shore and leave a chasm there.
@@ -167,13 +168,13 @@ final class LakeGrid {
 		double[] source = new double[ground.length];
 		double[] fall = new double[ground.length];
 
-		for (int c = 0; c < ground.length; c++) {
+		IntStream.range(0, ground.length).parallel().forEach(c -> {
 			sediment[c] = flat[c] > ground[c] ? flat[c] : NO_LIMIT;
 			source[c] = sediment[c];
 			fall[c] = FAN_FALL * Math.exp(FAN_FALL_RANGE * wander.sample(
 					levels.originX() + c % size * levels.cell(),
 					levels.originZ() + c / size * levels.cell()));
-		}
+		});
 
 		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
 			double spread = sediment[from] - fall[c] * blocks;
@@ -184,12 +185,12 @@ final class LakeGrid {
 			}
 		});
 
-		for (int c = 0; c < ground.length; c++) {
+		IntStream.range(0, ground.length).parallel().forEach(c -> {
 			double humps = FAN_HUMPS * (source[c] - sediment[c]) * wander.sample(
 					HUMP_SCALE * (levels.originX() + c % size * levels.cell()),
 					HUMP_SCALE * (levels.originZ() + c / size * levels.cell()));
 			sediment[c] = Math.max(sediment[c] + humps, flat[c] > ground[c] ? flat[c] : NO_LIMIT);
-		}
+		});
 
 		return sediment;
 	}
@@ -198,9 +199,9 @@ final class LakeGrid {
 	private static double[] widened(final double[] limits, final int size) {
 		double[] wide = limits.clone();
 
-		for (int c = 0; c < limits.length; c++) {
+		IntStream.range(0, limits.length).parallel().forEach(c -> {
 			if (limits[c] != NO_LIMIT) {
-				continue;
+				return;
 			}
 
 			for (int j = Math.max(0, c / size - 1); j <= Math.min(size - 1, c / size + 1); j++) {
@@ -208,7 +209,7 @@ final class LakeGrid {
 					wide[c] = Math.max(wide[c], limits[j * size + i]);
 				}
 			}
-		}
+		});
 
 		return wide;
 	}

@@ -101,7 +101,7 @@ final class RiverLevels {
 		Map<RiverStem, double[]> grounds = new ConcurrentHashMap<>();
 		stems.parallelStream().forEach(stem -> {
 			stem.half = halfWidths(stem);
-			grounds.put(stem, IntStream.range(0, stem.points())
+			grounds.put(stem, IntStream.range(0, stem.points()).parallel()
 					.mapToDouble(i -> lowestAcross(stem, i)).toArray());
 			limits.put(stem, limits(stem, grounds.get(stem), joints.get(stem)));
 		});
@@ -299,12 +299,12 @@ final class RiverLevels {
 		stem.floorsMeet = new boolean[count];
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 
-		for (int i = 0; i < count; i++) {
+		IntStream.range(0, count).parallel().forEach(i -> {
 			LakeShore.Water found = lakes.lakeAt(stem.x[i], stem.z[i], stem.basin);
 			lake[i] = LakeLevels.levelOf(found) > lowest[i] ? found : null;
 			stem.floorsMeet[i] = lake[i] != null && LakeLevels.levelOf(found)
 					- ground.heightAt(stem.x[i], stem.z[i]) >= RiverSize.depth(stem.flow[i]);
-		}
+		});
 
 		for (int i = 0; i < count; i++) {
 			if (lake[i] == null) {
