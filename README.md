@@ -27,6 +27,15 @@ Plate centres sit roughly 100,000 blocks apart, and the dimension runs from y=-2
 
 Biomes are then placed from plate type, elevation and erosion rather than from vanilla's climate noise. This matters because a biome cannot control its own terrain shape in Minecraft: landforms like fjords, highlands and foothills are terrain features, not climate niches, and no amount of temperature and humidity tuning will produce them.
 
+## Installing
+
+1. Install [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 or newer for Minecraft 26.3.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 and the Terramax jar from the [releases page](https://github.com/verycareful/Terramax/releases) into the `mods` folder.
+3. Give Minecraft 8 GB of memory in the launcher (`-Xmx8G`). With 3 GB, creating a world runs out of memory and crashes.
+4. Create a new world and pick the Terramax world type.
+
+Creating a world can take more than a minute, because the ground around the start is eroded first.
+
 ## Building
 
 Requires **JDK 25 or newer**. Minecraft 26.3 runs on Java 25, and the build targets `release 25`.
