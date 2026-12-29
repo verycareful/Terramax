@@ -15,7 +15,7 @@ A Fabric mod for Minecraft **26.3** that generates worlds from a simulated tecto
 
 Terramax does not use Minecraft's default world generator. It ships its own world type, selectable at world creation. Vanilla worlds are untouched.
 
-> **Status: early development.** Terrain generation is being built now. Nothing here is playable yet.
+> **Status: early development, playable.** Terrain, rivers and lakes, biomes, rocks and ores are in. Structures such as villages and strongholds do not generate in Terramax worlds yet.
 
 > **Worlds made with a version below 1.0.0.0 are not carried forward.** Any 0.x update may change the terrain, so new chunks may not line up with the ones you already have. Stay on the version a world was made with, or start a new world after updating.
 
@@ -51,7 +51,7 @@ Minecraft 26.x uses calendar versioning (1.21.11 was the last release of the old
 
 ## Lineage
 
-Terramax succeeds `realworld` (Minecraft 1.21.8), which enlarged vanilla's Large Biomes preset to 16x by overriding its noise parameters. That approach is not carried forward: overriding vanilla's generator can only rescale what vanilla already produces, and Terramax replaces it outright.
+Terramax succeeds [`realworld`](https://github.com/verycareful/realworld) (Minecraft 1.21.8), which enlarged vanilla's Large Biomes preset to 16x by overriding its noise parameters. That approach is not carried forward: overriding vanilla's generator can only rescale what vanilla already produces, and Terramax replaces it outright.
 
 ## License
 
