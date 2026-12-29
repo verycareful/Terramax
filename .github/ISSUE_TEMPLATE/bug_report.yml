@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
+name: Bug report
+description: Something in Terramax does not work or look as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The seed and the coordinates let me stand where you stood, so please fill them in.
+        Do not report a security problem here. The repository's Security tab says how to report one privately.
+  - type: input
+    id: version
+    attributes:
+      label: Terramax version
+      description: The number in the name of the jar, or the commit if you built it yourself.
+      placeholder: 0.1.0.0
+    validations:
+      required: true
+  - type: input
+    id: minecraft
+    attributes:
+      label: Minecraft version
+      placeholder: "26.3"
+    validations:
+      required: true
+  - type: input
+    id: fabric
+    attributes:
+      label: Fabric Loader and Fabric API versions
+      placeholder: Loader 0.20.1, API 0.170.0+26.3
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: World seed
+      description: Run /seed in the world. If the problem is not in a world, write none.
+    validations:
+      required: true
+  - type: input
+    id: coordinates
+    attributes:
+      label: Coordinates
+      description: X, Y and Z from the F3 screen, where the problem shows. If it has no place, write none.
+      placeholder: 46290 180 47915
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the exact text of any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: Other mods, memory and processor
+      description: Optional, but needed for a crash, a freeze or slow loading. Say how much memory Minecraft is given.
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Screenshots, logs or crash reports
+      description: Optional. Logs are in the logs folder of the game, crash reports in crash-reports.
