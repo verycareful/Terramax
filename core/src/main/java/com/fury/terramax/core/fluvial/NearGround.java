@@ -14,18 +14,26 @@ import java.util.concurrent.ConcurrentHashMap;
  * nearly the same places. Safe to share between threads.
  */
 final class NearGround {
-	private static final double CELL = 32.0;
+	private static final double WIDE_CELL = 32.0;
 
 	/** Cells along the side of a tile. */
 	private static final int TILE = 16;
-	private static final double TILE_BLOCKS = CELL * TILE;
 	private static final int NODES = TILE + 1;
 
 	private final HeightField ground;
+	private final double cell;
+	private final double tileBlocks;
 	private final Map<Long, double[]> tiles = new ConcurrentHashMap<>();
 
 	NearGround(final HeightField ground) {
+		this(ground, WIDE_CELL);
+	}
+
+	/** @param cell blocks between the heights that are read */
+	NearGround(final HeightField ground, final double cell) {
 		this.ground = ground;
+		this.cell = cell;
+		this.tileBlocks = cell * TILE;
 	}
 
 	/** A reader for one thread, which keeps the tiles it used last at hand. */
@@ -38,7 +46,7 @@ final class NearGround {
 
 		for (int c = 0; c < heights.length; c++) {
 			heights[c] = ground.heightAt(
-					tileX * TILE_BLOCKS + c % NODES * CELL, tileZ * TILE_BLOCKS + c / NODES * CELL);
+					tileX * tileBlocks + c % NODES * cell, tileZ * tileBlocks + c / NODES * cell);
 		}
 
 		return heights;
@@ -52,11 +60,11 @@ final class NearGround {
 		private final double[][] recent = new double[KEPT * KEPT][];
 
 		double at(final double x, final double z) {
-			long tileX = (long) Math.floor(x / TILE_BLOCKS);
-			long tileZ = (long) Math.floor(z / TILE_BLOCKS);
+			long tileX = (long) Math.floor(x / tileBlocks);
+			long tileZ = (long) Math.floor(z / tileBlocks);
 			double[] heights = tile(tileX, tileZ);
-			double a = (x - tileX * TILE_BLOCKS) / CELL;
-			double b = (z - tileZ * TILE_BLOCKS) / CELL;
+			double a = (x - tileX * tileBlocks) / cell;
+			double b = (z - tileZ * tileBlocks) / cell;
 			int i = Math.min(TILE - 1, (int) a);
 			int j = Math.min(TILE - 1, (int) b);
 			int c = j * NODES + i;

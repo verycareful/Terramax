@@ -33,6 +33,15 @@ final class RiverSize {
 		return size(flow, SPRING_WIDTH, LEAST_WIDTH, WIDTH_EXPONENT);
 	}
 
+	/** Width of a stream found on the finished ground: one block at its spring, a large river's where one begins. */
+	static double streamWidth(final double flow) {
+		double share = (flow - StreamSquare.LEAST_FLOW) / (RiverReaches.LARGE_FLOW - StreamSquare.LEAST_FLOW);
+
+		return share < 1.0
+				? 1.0 + (width(RiverReaches.LARGE_FLOW) - 1.0) * Math.pow(Math.max(0.0, share), BROOK_EXPONENT)
+				: width(flow);
+	}
+
 	/** Depth in the middle. */
 	static double depth(final double flow) {
 		return size(flow, SPRING_DEPTH, LEAST_DEPTH, DEPTH_EXPONENT);

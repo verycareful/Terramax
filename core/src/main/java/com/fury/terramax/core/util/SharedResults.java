@@ -41,6 +41,13 @@ public final class SharedResults<T> {
 		return results.size();
 	}
 
+	/** Whether the result for a square is there already. */
+	public boolean isDone(final long x, final long z) {
+		CompletableFuture<T> known = results.get(new Place(x, z));
+
+		return known != null && known.isDone() && !known.isCompletedExceptionally();
+	}
+
 	/**
 	 * The result for a square.
 	 *

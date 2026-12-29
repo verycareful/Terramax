@@ -7,7 +7,10 @@ import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.fluvial.Rivers.Piece;
+import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.FractalNoise2D;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** What the rivers beside a place make of it. */
@@ -19,7 +22,7 @@ public final class RiversBeside {
 	private static final double MOST_RAGGED_FALL = 14.0;
 
 	/** No river near. */
-	public static final RiversBeside NONE = new RiversBeside(List.of(), null);
+	public static final RiversBeside NONE = new RiversBeside(List.of(), List.of(), null);
 
 	/** Least depth at the bank, so that water fills a block there. */
 	private static final double LEAST_DEPTH = 1.0;
@@ -47,10 +50,77 @@ public final class RiversBeside {
 
 	private final FractalNoise2D ragged;
 
+	/** Steep stretches whose pieces are among them as planned. */
+	private final List<SteepReach> reaches;
+
 	/** @param ragged noise around zero that breaks up banks and the edges of falls */
-	RiversBeside(final List<Piece> pieces, final FractalNoise2D ragged) {
+	RiversBeside(
+			final List<Piece> pieces, final List<SteepReach> reaches, final FractalNoise2D ragged) {
 		this.ragged = ragged;
+		this.reaches = reaches;
 		this.pieces = pieces;
+	}
+
+	/** Those that hold the ground, without steep stretches. */
+	public RiversBeside holding() {
+		return pieces.stream().allMatch(piece -> piece.footing() == Footing.HOLDS) ? this
+				: new RiversBeside(pieces.stream()
+						.filter(piece -> piece.footing() == Footing.HOLDS).toList(), List.of(), ragged);
+	}
+
+	/** Planned level of a steep stretch whose water a place lies in or within so many blocks of the middle of, or {@link Double#NaN}. */
+	public double steepLevelAt(final double x, final double z, final double reach) {
+		double lowest = Double.NaN;
+
+		for (Piece piece : pieces) {
+			if (piece.footing() != Footing.CUTS) {
+				continue;
+			}
+
+			double t = piece.along(x, z);
+
+			if (piece.distance(x, z, t) < Math.max(reach, lerp(piece.half0(), piece.half1(), t))
+					&& !(piece.level() >= lowest)) {
+				lowest = piece.level();
+			}
+		}
+
+		return lowest;
+	}
+
+	/** Whether the steep stretches here are laid already, so that {@link #laidOn} answers at once. */
+	boolean areLaid() {
+		return reaches.stream().allMatch(SteepReach::isLaid);
+	}
+
+	/**
+	 * The same on finished ground. Waits for all the ground the steep stretches run over.
+	 *
+	 * @param streams small streams found on that ground, or null where there are none
+	 * @param uneven  as the {@code ragged} of the constructor, as there may be only streams here
+	 */
+	RiversBeside laidOn(
+			final HeightField ground, final double x, final double z, final Piece[] streams,
+			final FractalNoise2D uneven) {
+		if (reaches.isEmpty() && streams == null) {
+			return this;
+		}
+
+		List<Piece> laid = new ArrayList<>(holding().pieces);
+
+		for (SteepReach reach : reaches) {
+			Piece[] near = reach.near(ground, x, z);
+
+			if (near != null) {
+				Collections.addAll(laid, near);
+			}
+		}
+
+		if (streams != null) {
+			Collections.addAll(laid, streams);
+		}
+
+		return new RiversBeside(laid, List.of(), uneven);
 	}
 
 	/**
@@ -111,7 +181,7 @@ public final class RiversBeside {
 			}
 
 			// Nothing holds the water in beside a fall: where the ground is low, it runs over.
-			if (!piece.atSea() && !piece.inLake() && !runsFree) {
+			if (piece.footing() == Footing.HOLDS && !piece.atSea() && !piece.inLake() && !runsFree) {
 				double beyond = Math.max(0.0, distance - half - BANK_WIDTH)
 						* Math.max(LEAST_WAY, 1.0 + BANK_UNEVEN * uneven);
 				bank = Math.max(bank,

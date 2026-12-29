@@ -8,8 +8,12 @@ import static com.fury.terramax.core.util.Interpolation.lerp;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.LongConsumer;
 
 /**
  * The finished rivers of one tree within a square of the world, sorted so that a column finds
@@ -52,6 +56,15 @@ final class Rivers {
 
 	private final Map<Long, Piece[]> squares;
 
+	/** Steep stretches by square, whose water is laid into the ground once it is finished. */
+	private final Map<Long, SteepReach[]> reaches;
+
+	/** The part of the world that pieces are sorted for. */
+	record Bounds(double west, double north, double east, double south) {
+		static final Bounds NONE = new Bounds(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY,
+				Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+	}
+
 	/**
 	 * A straight piece of a river, from its upstream end to its downstream one.
 	 *
@@ -65,11 +78,12 @@ final class Rivers {
 	 * @param lip     the tall fall this piece runs up to, or null. Nothing of it reaches past
 	 * @param turn0   how sharply the river bends there, from 0 to 1, positive if its inside lies
 	 *                where positive offsets do
+	 * @param footing how it goes together with the ground
 	 */
 	record Piece(
 			double x0, double z0, double x1, double z1, double half0, double half1,
 			double depth0, double depth1, double level, double drowned0, double drowned1,
-			boolean atSea, boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink, Brink lip) {
+			boolean atSea, boolean inLake, double fall0, double fall1, double turn0, double turn1, Brink brink, Brink lip, Footing footing) {
 		boolean isDrowned() {
 			return drowned0 < 0.0 || drowned1 < 0.0;
 		}
@@ -110,52 +124,121 @@ final class Rivers {
 		}
 	}
 
-	private Rivers(final Map<Long, Piece[]> squares) {
+	private Rivers(final Map<Long, Piece[]> squares, final Map<Long, SteepReach[]> reaches) {
 		this.squares = squares;
+		this.reaches = reaches;
 	}
 
 	static double valley(final double half) {
 		return Math.max(LEAST_VALLEY, VALLEY_WIDTHS * 2.0 * half);
 	}
 
-	/** Sorts the shaped rivers that a point of a square can lie beside. */
+	/** Sorts the shaped rivers that a point of a square can lie beside. Small streams are left out. */
 	static Rivers of(
 			final RiverTree tree, final double originX, final double originZ,
 			final double side) {
-		Map<Long, List<Piece>> sorted = new HashMap<>();
+		Bounds bounds = new Bounds(originX, originZ, originX + side, originZ + side);
+		List<List<Piece>> all = new ArrayList<>();
+		Map<Long, List<SteepReach>> steep = new HashMap<>();
+		Map<RiverStem, List<SteepReach>> reachesOf = new IdentityHashMap<>();
 
 		for (RiverStem stem : tree.stems()) {
-			for (Piece piece : pieces(stem)) {
-				double reach = piece.reach() + Math.max(piece.half0, piece.half1);
-				double west = Math.max(originX, Math.min(piece.x0, piece.x1) - reach);
-				double east = Math.min(originX + side, Math.max(piece.x0, piece.x1) + reach);
-				double north = Math.max(originZ, Math.min(piece.z0, piece.z1) - reach);
-				double south = Math.min(originZ + side, Math.max(piece.z0, piece.z1) + reach);
+			Footing[] footing = RiverReaches.of(stem);
+			all.add(pieces(stem, footing));
 
-				if (west > east || north > south) {
-					continue;
+			for (int i = 0; i < footing.length - 1; i++) {
+				int from = i;
+
+				while (i < footing.length - 1 && footing[i] == Footing.CUTS) {
+					i++;
 				}
 
-				for (long z = square(north); z <= square(south); z++) {
-					for (long x = square(west); x <= square(east); x++) {
-						sorted.computeIfAbsent(FlowLattice.worldCell(x, z), k -> new ArrayList<>())
-								.add(piece);
+				if (i > from) {
+					SteepReach reach = new SteepReach(stem, from, i);
+					reachesOf.computeIfAbsent(stem, key -> new ArrayList<>()).add(reach);
+					Set<Long> beside = new HashSet<>();
+
+					for (int k = from; k < i; k++) {
+						forEachSquare(Math.min(stem.x[k], stem.x[k + 1]), Math.min(stem.z[k], stem.z[k + 1]),
+								Math.max(stem.x[k], stem.x[k + 1]), Math.max(stem.z[k], stem.z[k + 1]),
+								REACH + Math.max(stem.half[k], stem.half[k + 1]), bounds, beside::add);
 					}
+
+					beside.forEach(square ->
+							steep.computeIfAbsent(square, key -> new ArrayList<>()).add(reach));
 				}
+			}
+		}
+
+		joinSteep(reachesOf);
+		Map<Long, SteepReach[]> reaches = HashMap.newHashMap(steep.size());
+		steep.forEach((key, found) -> reaches.put(key, found.toArray(SteepReach[]::new)));
+
+		return new Rivers(sorted(all, bounds), reaches);
+	}
+
+	private static void joinSteep(final Map<RiverStem, List<SteepReach>> reachesOf) {
+		reachesOf.forEach((stem, reaches) -> {
+			SteepReach last = reaches.getLast();
+
+			if (stem.into != null && last.covers(stem.points() - 2)) {
+				reachesOf.getOrDefault(stem.into, List.of()).stream()
+						.filter(other -> other.covers(stem.joinAt)).findFirst()
+						.ifPresent(last::endIn);
+			}
+		});
+	}
+
+	/** Pieces by each square of the bounds that a place beside them can lie in. */
+	static Map<Long, Piece[]> sorted(final List<List<Piece>> rivers, final Bounds bounds) {
+		Map<Long, List<Piece>> sorted = new HashMap<>();
+
+		for (List<Piece> river : rivers) {
+			for (Piece piece : river) {
+				forEachSquare(Math.min(piece.x0, piece.x1), Math.min(piece.z0, piece.z1),
+						Math.max(piece.x0, piece.x1), Math.max(piece.z0, piece.z1),
+						piece.reach() + Math.max(piece.half0, piece.half1), bounds,
+						square -> sorted.computeIfAbsent(square, key -> new ArrayList<>()).add(piece));
 			}
 		}
 
 		Map<Long, Piece[]> squares = HashMap.newHashMap(sorted.size());
 		sorted.forEach((key, pieces) -> squares.put(key, pieces.toArray(Piece[]::new)));
 
-		return new Rivers(squares);
+		return squares;
+	}
+
+	private static void forEachSquare(
+			final double west, final double north, final double east, final double south,
+			final double reach, final Bounds bounds, final LongConsumer action) {
+		long lastX = square(Math.min(bounds.east, east + reach));
+		long lastZ = square(Math.min(bounds.south, south + reach));
+
+		for (long z = square(Math.max(bounds.north, north - reach)); z <= lastZ; z++) {
+			for (long x = square(Math.max(bounds.west, west - reach)); x <= lastX; x++) {
+				action.accept(FlowLattice.worldCell(x, z));
+			}
+		}
 	}
 
 	private static long square(final double at) {
 		return (long) Math.floor(at / SQUARE);
 	}
 
-	static List<Piece> pieces(final RiverStem stem) {
+	static long squareAt(final double x, final double z) {
+		return FlowLattice.worldCell(square(x), square(z));
+	}
+
+	/** The pieces of a river that all have one footing. */
+	static List<Piece> pieces(final RiverStem stem, final Footing footing) {
+		Footing[] same = new Footing[stem.points()];
+		Arrays.fill(same, footing);
+
+		return pieces(stem, same);
+	}
+
+	/** @param footing of the piece that starts at each point, null for those to leave out */
+	private static List<Piece> pieces(final RiverStem stem, final Footing[] footing) {
 		List<Piece> pieces = new ArrayList<>(stem.points() - 1);
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 		double[] fall = falls(stem, along);
@@ -177,7 +260,7 @@ final class Rivers {
 			}
 
 			// Past the place where their floors meet there is only the lake.
-			if (lost[i] && lost[i + 1]) {
+			if (footing[i] == null || lost[i] && lost[i + 1]) {
 				continue;
 			}
 
@@ -186,7 +269,7 @@ final class Rivers {
 					RiverSize.depth(stem.flow[i]), RiverSize.depth(stem.flow[i + 1]),
 					level, drowned(stem, i, level), drowned(stem, i + 1, level),
 					isAtSea(stem, level), isOpenWater(stem, i) && isOpenWater(stem, i + 1),
-					fall[i], fall[i + 1], turn[i], turn[i + 1], brink, lips[i]));
+					fall[i], fall[i + 1], turn[i], turn[i + 1], brink, lips[i], footing[i]));
 		}
 
 		return pieces;
@@ -310,7 +393,7 @@ final class Rivers {
 	}
 
 	private static double turn(final RiverStem stem, final double[] along, final int i) {
-		double reach = BEND_WIDTHS * RiverSize.width(stem.flow[i]);
+		double reach = BEND_WIDTHS * stem.widthAt(i);
 		int from = i;
 		int to = i;
 
@@ -333,6 +416,11 @@ final class Rivers {
 
 	/** The pieces that may lie beside a place, or null where there are none. */
 	Piece[] near(final double x, final double z) {
-		return squares.get(FlowLattice.worldCell(square(x), square(z)));
+		return squares.get(squareAt(x, z));
+	}
+
+	/** The steep stretches that may lie beside a place, or null where there are none. */
+	SteepReach[] reachesNear(final double x, final double z) {
+		return reaches.get(squareAt(x, z));
 	}
 }

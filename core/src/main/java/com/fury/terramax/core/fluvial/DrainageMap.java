@@ -3,6 +3,8 @@
 
 package com.fury.terramax.core.fluvial;
 
+import static com.fury.terramax.core.util.Interpolation.lerp;
+
 import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.terrain.HeightField;
@@ -28,6 +30,7 @@ public final class DrainageMap {
 	private static final double FLOOR_WAVELENGTH = 160.0;
 
 	private final HeightField uplift;
+	private final AirNodes air;
 	private final LandNodes land;
 	private final LandNodes coarseLand;
 	private final RiverShaper shaper;
@@ -47,7 +50,7 @@ public final class DrainageMap {
 			final TemperatureField temperature, final DrainageSettings settings) {
 		this.uplift = uplift;
 		DrainageSettings coarse = settings.coarse();
-		AirNodes air = new AirNodes(uplift, moisture, temperature, coarse.latticeBlocks());
+		this.air = new AirNodes(uplift, moisture, temperature, coarse.latticeBlocks());
 		this.land = new LandNodes(uplift, air, settings.latticeBlocks(), settings.climateCells());
 		this.coarseLand = new LandNodes(uplift, air, coarse.latticeBlocks(), coarse.climateCells());
 		this.shaper = new RiverShaper(seed, uplift);
@@ -126,10 +129,48 @@ public final class DrainageMap {
 	 * The rivers beside one column.
 	 *
 	 * <p>Unlike {@link #sample}, which knows channels as straight lines for views too wide to
-	 * show more, these are the rivers as they lie in the finished ground, bends and all.
+	 * show more, these are the rivers with all their bends. They are as
+	 * planned before the ground wears: {@link StreamMap} knows them as they lie in it.
 	 */
 	public RiversBeside riversBeside(final double worldX, final double worldZ) {
 		return areaAt(worldX, worldZ).riversBeside(worldX, worldZ, shaper);
+	}
+
+	/** Noise that breaks up banks and the edges of falls. */
+	FractalNoise2D ragged() {
+		return shaper.ragged();
+	}
+
+	/** Rain that runs off each node of a square grid, in the unit of a river's flow. */
+	double[] runoff(final double west, final double north, final int size, final double cell) {
+		double block = settings.coarse().latticeBlocks();
+		// The climate of a block belongs to its middle.
+		long firstX = (long) Math.floor(west / block - 0.5);
+		long firstZ = (long) Math.floor(north / block - 0.5);
+		int across = (int) Math.ceil(size * cell / block) + 2;
+		Air over = new Air(across, across, 1);
+		air.read(firstX, firstZ, across, across, over);
+		double[] each = new double[across * across];
+		double share = Math.pow(cell / settings.flowSquareBlocks(), 2.0);
+
+		for (int c = 0; c < each.length; c++) {
+			each[c] = share * WholeBasins.runoff(
+					over.rain()[c], settings.evaporationFactor() * over.dryness()[c]);
+		}
+
+		double[] runoff = new double[size * size];
+
+		for (int c = 0; c < runoff.length; c++) {
+			double a = (west + c % size * cell) / block - 0.5 - firstX;
+			double b = (north + c / size * cell) / block - 0.5 - firstZ;
+			int i = (int) a;
+			int j = (int) b;
+			int from = j * across + i;
+			runoff[c] = lerp(lerp(each[from], each[from + 1], a - i),
+					lerp(each[from + across], each[from + across + 1], a - i), b - j);
+		}
+
+		return runoff;
 	}
 
 	/**

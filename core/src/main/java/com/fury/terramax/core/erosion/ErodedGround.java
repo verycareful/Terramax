@@ -9,8 +9,11 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.fluvial.RiverSample;
 import com.fury.terramax.core.fluvial.RiversBeside;
+import com.fury.terramax.core.fluvial.StreamMap;
+import com.fury.terramax.core.fluvial.WornGround;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.SolvedStore;
+import com.fury.terramax.core.util.Waiting;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -20,6 +23,8 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
 
 /**
  * The eroded surface of the whole world, solved in overlapping windows.
@@ -50,6 +55,9 @@ public final class ErodedGround implements HeightField {
 
 	private final Solve solve;
 	private final DrainageMap drainage;
+
+	/** Null on rough ground, whose rivers stay as planned. */
+	private StreamMap streams;
 	private final double spacing;
 	private final int earlyLimit;
 
@@ -69,8 +77,51 @@ public final class ErodedGround implements HeightField {
 		ErodedWindow window(double centreX, double centreZ);
 	}
 
+	/** The ground as it has worn, which small streams and steep rivers are laid into. */
+	private final class Worn implements WornGround {
+		@Override
+		public double heightAt(final double worldX, final double worldZ) {
+			Fade fade = fadeAt(worldX, worldZ);
+
+			return fade.blend(windowsOf(fade), window -> window.heightAt(worldX, worldZ));
+		}
+
+		@Override
+		public void await(final double west, final double north, final double east, final double south) {
+			// All are asked for before any is waited for, so they are solved side by side.
+			windowsWithin(west, north, east, south).map(place -> window(place[0], place[1])).toList()
+					.forEach(Waiting::on);
+		}
+	}
+
+	/** Numbers of the windows that the columns of a rectangle need. */
+	private Stream<long[]> windowsWithin(
+			final double west, final double north, final double east, final double south) {
+		long lastX = (long) Math.floor(east / spacing) + 1;
+		long lastZ = (long) Math.floor(south / spacing) + 1;
+
+		return LongStream.rangeClosed((long) Math.floor(north / spacing), lastZ).boxed()
+				.flatMap(z -> LongStream.rangeClosed((long) Math.floor(west / spacing), lastX)
+						.mapToObj(x -> new long[] {x, z}));
+	}
+
+	/** Ground with its rivers as planned, too coarse to look for streams on. */
+	public static ErodedGround rough(
+			final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings) {
+		return new ErodedGround(solve, drainage, settings);
+	}
+
+	/** Ground with its rivers and streams laid into it. */
+	public static ErodedGround fine(
+			final long seed, final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings) {
+		ErodedGround ground = new ErodedGround(solve, drainage, settings);
+		ground.streams = new StreamMap(seed, drainage, ground.new Worn());
+
+		return ground;
+	}
+
 	/** @param drainage the rivers that cut their beds into the solved ground */
-	public ErodedGround(
+	private ErodedGround(
 			final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings) {
 		this.solve = solve;
 		this.drainage = drainage;
@@ -85,6 +136,11 @@ public final class ErodedGround implements HeightField {
 				return size() > settings.cacheLimit();
 			}
 		};
+	}
+
+	/** The rivers and streams that lie in this ground beside a column. Solves what it needs. */
+	public RiversBeside riversBeside(final double worldX, final double worldZ) {
+		return streams == null ? drainage.riversBeside(worldX, worldZ) : streams.riversBeside(worldX, worldZ);
 	}
 
 	@Override
@@ -117,7 +173,7 @@ public final class ErodedGround implements HeightField {
 			final Fade fade, final List<CompletableFuture<ErodedWindow>> solved,
 			final double worldX, final double worldZ) {
 		double height = fade.blend(solved, window -> window.heightAt(worldX, worldZ));
-		RiversBeside rivers = drainage.riversBeside(worldX, worldZ);
+		RiversBeside rivers = riversBeside(worldX, worldZ);
 
 		if (rivers == RiversBeside.NONE) {
 			return holdingLake(worldX, worldZ, height);
@@ -258,8 +314,18 @@ public final class ErodedGround implements HeightField {
 		return asked;
 	}
 
-	/** Whether the ground here is solved, in memory or in the store, so that reading it takes no solve. */
+	/**
+	 * Whether the ground here is solved, in memory or in the store, with all that streams are looked
+	 * for on. Reading it then takes no solve, unless a steep river comes from further away.
+	 */
 	public boolean isKept(final double worldX, final double worldZ) {
+		if (streams != null) {
+			double reach = StreamMap.reach();
+
+			return windowsWithin(worldX - reach, worldZ - reach, worldX + reach, worldZ + reach)
+					.allMatch(place -> isKept(place[0], place[1]));
+		}
+
 		Fade fade = fadeAt(worldX, worldZ);
 
 		for (int i = 0; i < Fade.WINDOWS; i++) {
@@ -301,6 +367,10 @@ public final class ErodedGround implements HeightField {
 			}
 		}
 
+		if (streams != null && !streams.isReady(worldX, worldZ)) {
+			return OptionalDouble.empty();
+		}
+
 		return OptionalDouble.of(finished(fade, solved, worldX, worldZ));
 	}
 
@@ -323,7 +393,7 @@ public final class ErodedGround implements HeightField {
 
 			for (int i = 0; i < WINDOWS; i++) {
 				if (shares[i] > 0.0) {
-					blended += shares[i] * read.applyAsDouble(windows.get(i).join());
+					blended += shares[i] * read.applyAsDouble(Waiting.on(windows.get(i)));
 				}
 			}
 

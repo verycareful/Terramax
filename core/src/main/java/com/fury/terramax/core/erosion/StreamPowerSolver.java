@@ -92,7 +92,8 @@ final class StreamPowerSolver {
 			double cut = (raised + pull * below) / (1.0 + pull);
 			double slope = Math.min(STEEPEST, ground.steepest(c, below));
 
-			heights[c] = Math.max(ground.floor[c], Math.min(cut, below + slope * run));
+			heights[c] = Math.max(ground.floor[c],
+					Math.min(ground.ceiling[c], Math.min(cut, below + slope * run)));
 		}
 	}
 

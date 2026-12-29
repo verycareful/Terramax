@@ -280,7 +280,7 @@ record WholeBasins(
 	 *
 	 * @param potential what would evaporate from open water
 	 */
-	private static double runoff(final double rain, final double potential) {
+	static double runoff(final double rain, final double potential) {
 		double evaporated = potential <= 0.0
 				? 0.0
 				: rain / Math.sqrt(1.0 + (rain / potential) * (rain / potential));

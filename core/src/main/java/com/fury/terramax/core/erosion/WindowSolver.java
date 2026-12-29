@@ -239,6 +239,7 @@ public final class WindowSolver {
 		double base = Math.min(budget, Math.max(shore, floor));
 		double rough = noise.rough().sample(x, z);
 		double river = around.rivers().heldAt(RIVER_CELLS * grid.cell, budget, x, z);
+		double cut = around.rivers().cutAt(RIVER_CELLS * grid.cell, x, z);
 		int i = c % grid.size;
 		int j = c / grid.size;
 		double lakeFloor = around.rivers().lakeFloorAt(x, z);
@@ -271,8 +272,9 @@ public final class WindowSolver {
 
 		GroundStyle style = around.styles().at(x, z);
 		// A river leaves a lake through a gap in its rim.
-		ground.floor[c] = Double.isNaN(river) ? Math.max(lakeFloor, base)
+		ground.floor[c] = Double.isNaN(river) ? Math.max(lakeFloor, Math.min(base, cut))
 				: grid.heights[c];
+		ground.ceiling[c] = cut;
 		describe(ground, c, x, z, budget, base, rough, style);
 	}
 

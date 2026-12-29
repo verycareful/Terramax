@@ -22,6 +22,7 @@ import com.fury.terramax.core.region.RegionSample;
 import com.fury.terramax.core.terrain.Landform;
 import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainColumn;
+import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.world.DimensionBounds;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.worldgen.TerrainColumns;
@@ -52,7 +53,7 @@ final class PlaceReport {
 		addBiome(lines, columns.biomeAt(feet.getX(), feet.getZ()));
 		addLandform(lines, columns.world(), column, feet);
 		addGround(lines, columns, column, feet);
-		addWater(lines, columns.world().drainage(), column, feet);
+		addWater(lines, columns.world(), column, feet);
 
 		return List.copyOf(lines);
 	}
@@ -118,15 +119,15 @@ final class PlaceReport {
 	}
 
 	private static void addWater(
-			final List<String> lines, final DrainageMap map, final TerrainColumn column,
+			final List<String> lines, final TerramaxWorld world, final TerrainColumn column,
 			final BlockPos feet) {
 		lines.add(column.isDry() ? "Water here: none"
 				: line("Water here: up to y %.1f", gameY(column.waterLevel())));
-		lines.add("River: " + river(map, column.river(), feet));
-		lines.add("Drains " + drainage(map, column.drainage(), feet));
+		lines.add("River: " + river(world.terrain(), column.river(), feet));
+		lines.add("Drains " + drainage(world.drainage(), column.drainage(), feet));
 	}
 
-	private static String river(final DrainageMap map, final RiverSample river, final BlockPos feet) {
+	private static String river(final TerrainHeight ground, final RiverSample river, final BlockPos feet) {
 		if (river.distance() == RiverSample.NONE.distance()) {
 			return "none near";
 		}
@@ -135,7 +136,7 @@ final class PlaceReport {
 			return line("here, y %.1f", gameY(river.level()));
 		}
 
-		RiversBeside rivers = map.riversBeside(feet.getX(), feet.getZ());
+		RiversBeside rivers = ground.riversBeside(feet.getX(), feet.getZ());
 
 		return line("bank %.0f blocks %s, y %.1f", river.edge(),
 				Heading.toward((x, z) -> rivers.at(x, z).edge(), feet.getX(), feet.getZ()),

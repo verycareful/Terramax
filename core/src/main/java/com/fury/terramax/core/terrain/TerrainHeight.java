@@ -15,6 +15,7 @@ import com.fury.terramax.core.erosion.Traveller;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.DrainageSample;
 import com.fury.terramax.core.fluvial.RiverSample;
+import com.fury.terramax.core.fluvial.RiversBeside;
 import com.fury.terramax.core.geology.Rock;
 import com.fury.terramax.core.geology.SandstoneKind;
 import com.fury.terramax.core.util.SolvedStore;
@@ -73,6 +74,11 @@ public final class TerrainHeight implements HeightField {
 	/** Keeps solved ground here. See {@link ErodedGround#keepIn}. */
 	public void keepIn(final SolvedStore<ErodedWindow> store) {
 		ground.keepIn(store);
+	}
+
+	/** The rivers and streams that lie in this ground beside a place. */
+	public RiversBeside riversBeside(final double worldX, final double worldZ) {
+		return ground.riversBeside(worldX, worldZ);
 	}
 
 	/** The soil and rubble lying on the rock here. */
@@ -134,7 +140,7 @@ public final class TerrainHeight implements HeightField {
 		MarginWeights margins = new MarginWeights();
 		UpliftHeight.Sample built = uplift.sample(worldX, worldZ, margins);
 		DrainageSample drain = drainage.sample(worldX, worldZ);
-		RiverSample river = drainage.riversBeside(worldX, worldZ).at(worldX, worldZ);
+		RiverSample river = ground.riversBeside(worldX, worldZ).at(worldX, worldZ);
 		double surface = heightAt(worldX, worldZ);
 
 		return new TerrainColumn(

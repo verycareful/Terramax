@@ -145,7 +145,7 @@ final class RiverGrid {
 	private static double heldAt(
 			final DrainageMap drainage, final double reach, final double uplift,
 			final double x, final double z) {
-		RiverSample river = drainage.riversBeside(x, z).at(x, z);
+		RiverSample river = drainage.riversBeside(x, z).holding().at(x, z);
 
 		if (!river.onWater() && river.distance() >= reach) {
 			return Double.NaN;
@@ -173,6 +173,16 @@ final class RiverGrid {
 	/** The height a river holds the ground at, on it and within {@code reach} of its middle. NaN elsewhere. */
 	double heldAt(final double reach, final double uplift, final double x, final double z) {
 		return heldAt(drainage, reach, uplift, x, z);
+	}
+
+	/**
+	 * The height that a steep river cuts the ground down to, on it and within {@code reach} of its
+	 * middle. {@link Double#POSITIVE_INFINITY} elsewhere.
+	 */
+	double cutAt(final double reach, final double x, final double z) {
+		double level = drainage.riversBeside(x, z).steepLevelAt(x, z, reach);
+
+		return Double.isNaN(level) ? Double.POSITIVE_INFINITY : SummitEasing.undo(level);
 	}
 
 	/**

@@ -376,7 +376,7 @@ public final class RiverArea {
 	}
 
 	/**
-	 * The rivers beside a point, with their bends and water. The first to ask for a tree waits
+	 * The large rivers beside a point as planned, with their bends and water. The first to ask for a tree waits
 	 * while it is shaped.
 	 */
 	RiversBeside riversBeside(
@@ -388,16 +388,24 @@ public final class RiverArea {
 		}
 
 		List<Piece> pieces = new ArrayList<>();
+		List<SteepReach> reaches = new ArrayList<>();
 
 		for (int tree : near) {
-			Piece[] found = rivers(tree, shaper).near(worldX, worldZ);
+			Rivers rivers = rivers(tree, shaper);
+			Piece[] found = rivers.near(worldX, worldZ);
+			SteepReach[] steep = rivers.reachesNear(worldX, worldZ);
 
 			if (found != null) {
 				Collections.addAll(pieces, found);
 			}
+
+			if (steep != null) {
+				Collections.addAll(reaches, steep);
+			}
 		}
 
-		return pieces.isEmpty() ? RiversBeside.NONE : new RiversBeside(pieces, shaper.ragged());
+		return pieces.isEmpty() && reaches.isEmpty() ? RiversBeside.NONE
+				: new RiversBeside(pieces, reaches, shaper.ragged());
 	}
 
 	private Rivers rivers(final int tree, final RiverShaper shaper) {

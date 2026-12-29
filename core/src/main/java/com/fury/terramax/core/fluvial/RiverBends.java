@@ -38,6 +38,9 @@ final class RiverBends {
 	private static final double POINT_WIDTHS = 0.6;
 	private static final double LEAST_SPACING = 4.0;
 
+	/** The same for a small stream, whose bends are too short for that. */
+	private static final double STREAM_SPACING = 2.0;
+
 	/** Shares of that spacing at which a point is dropped, and at which one is added. */
 	private static final double TOO_CLOSE = 0.55;
 	private static final double TOO_FAR = 1.6;
@@ -45,6 +48,10 @@ final class RiverBends {
 	/** Fall of the river up to which it bends freely, and from which it does not bend. */
 	private static final double FREE_FALL = 0.005;
 	private static final double STRAIGHT_FALL = 0.045;
+
+	/** The same for a small stream, which winds on slopes too. */
+	private static final double STREAM_FREE_FALL = 0.02;
+	private static final double STREAM_STRAIGHT_FALL = 0.2;
 
 	/** Points of the unbent path to each side that the fall is measured over. */
 	private static final int FALL_POINTS = 12;
@@ -87,6 +94,9 @@ final class RiverBends {
 	private static final double SOFT_ABOVE = 0.75;
 	private static final double FIRMEST = 0.05;
 	private static final double SOFTEST = 1.6;
+
+	/** The same for a small stream. A patch of firm banks would keep all of it straight. */
+	private static final double STREAM_FIRMEST = 0.6;
 
 	/** Rivers this much wider, so that the belt has patches of its own. */
 	private static final double BELT_PATCH_WIDTHS = 1.7;
@@ -155,8 +165,9 @@ final class RiverBends {
 			water[i] = Math.max(lowest, stem.bed[i]);
 			double fall = Math.max(0.0, Math.max(lowest, stem.bed[above]) - Math.max(lowest, stem.bed[below]))
 					/ Math.max(1.0, along[below] - along[above]);
-			width[i] = RiverSize.width(stem.flow[i]);
-			ease[i] = 1.0 - ramp(FREE_FALL, STRAIGHT_FALL, fall);
+			width[i] = stem.widthAt(i);
+			ease[i] = 1.0 - (stem.isStream() ? ramp(STREAM_FREE_FALL, STREAM_STRAIGHT_FALL, fall)
+					: ramp(FREE_FALL, STRAIGHT_FALL, fall));
 			belt[i] = Math.min(stem.baseRoom[i], BELT_BLOCKS + width[i] * (FIRM_BELT + SOFT_BELT
 					* softness(stem.baseX[i], stem.baseZ[i], width[i] * BELT_PATCH_WIDTHS)));
 		}
@@ -173,7 +184,7 @@ final class RiverBends {
 				+ BEND_SAY * bends.sample(
 						atX / (widthThere * BEND_WIDTHS), atZ / (widthThere * BEND_WIDTHS));
 
-		return lerp(FIRMEST, SOFTEST, ramp(FIRM_BELOW, SOFT_ABOVE, value));
+		return lerp(stem.isStream() ? STREAM_FIRMEST : FIRMEST, SOFTEST, ramp(FIRM_BELOW, SOFT_ABOVE, value));
 	}
 
 	/** Bends the river and ends it where it first meets the larger one. */
@@ -211,7 +222,7 @@ final class RiverBends {
 	private void space() {
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 		int last = stem.points() - 1;
-		int room = (int) (along[last] / LEAST_SPACING) + 2;
+		int room = (int) (along[last] / leastSpacing()) + 2;
 		allocate(2 * room);
 		int k = 0;
 
@@ -243,7 +254,11 @@ final class RiverBends {
 	}
 
 	private double spacing(final int base) {
-		return Math.max(LEAST_SPACING, width[base] * POINT_WIDTHS);
+		return Math.max(leastSpacing(), width[base] * POINT_WIDTHS);
+	}
+
+	private double leastSpacing() {
+		return stem.isStream() ? STREAM_SPACING : LEAST_SPACING;
 	}
 
 	/** How freely a point moves: not on a steep fall, nor beside a spring or a junction. */
@@ -397,12 +412,18 @@ final class RiverBends {
 		z[count - 1] = nextZ[count - 1];
 
 		for (int i = 1; i < count - 1; i++) {
-			x[i] = nextX[i] * (1.0 - 2.0 * STIFFNESS) + (nextX[i - 1] + nextX[i + 1]) * STIFFNESS;
-			z[i] = nextZ[i] * (1.0 - 2.0 * STIFFNESS) + (nextZ[i - 1] + nextZ[i + 1]) * STIFFNESS;
+			double stiffness = stiffness(i);
+			x[i] = nextX[i] * (1.0 - 2.0 * stiffness) + (nextX[i - 1] + nextX[i + 1]) * stiffness;
+			z[i] = nextZ[i] * (1.0 - 2.0 * stiffness) + (nextZ[i - 1] + nextZ[i + 1]) * stiffness;
 		}
 
 		System.arraycopy(nextPlace, 0, place, 0, count);
 		System.arraycopy(nextSoft, 0, soft, 0, count);
+	}
+
+	/** Where a small stream is too steep to bend, it keeps every turn that the ground gives it. */
+	private double stiffness(final int i) {
+		return stem.isStream() ? STIFFNESS * ease[(int) nextPlace[i]] : STIFFNESS;
 	}
 
 	private void grow(final int room) {

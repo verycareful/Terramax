@@ -33,6 +33,9 @@ final class Ground {
 	/** Lowest height the ground may wear to. */
 	final double[] floor;
 
+	/** Highest that a steep river leaves it, infinite away from one. */
+	final double[] ceiling;
+
 	Ground(final int nodes, final RockHistory history) {
 		outlet = new boolean[nodes];
 		raise = new double[nodes];
@@ -43,6 +46,7 @@ final class Ground {
 		headArea = new double[nodes];
 		creep = new double[nodes];
 		floor = new double[nodes];
+		ceiling = new double[nodes];
 	}
 
 	/** Steepest slope a node holds where its surface stands at a height. */

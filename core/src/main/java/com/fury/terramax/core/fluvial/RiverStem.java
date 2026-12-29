@@ -22,6 +22,9 @@ final class RiverStem {
 	/** Blocks over which a river that ends on dry ground seeps away. */
 	private static final double SEEPING = 2_500.0;
 
+	/** Stands for the basin of a stream, which no lattice has a cell for. */
+	private static final int NO_BASIN = -1;
+
 	/** Points that a river shortened at its spring keeps at least. */
 	private static final int LEAST_POINTS = 3;
 
@@ -48,6 +51,9 @@ final class RiverStem {
 
 	/** The level its water comes to rest at. See {@link StandingWater#restLevel}. */
 	final double restLevel;
+
+	/** Whether it is a small stream found on finished ground. */
+	private boolean isStream;
 
 	/** The river this one runs into, or null. */
 	RiverStem into;
@@ -103,6 +109,61 @@ final class RiverStem {
 		this.reachesSea = reachesSea;
 		this.restLevel = restLevel;
 		this.into = into;
+	}
+
+	/**
+	 * A small stream found on finished ground.
+	 *
+	 * @param room furthest that bends may carry it
+	 */
+	static RiverStem traced(
+			final long spring, final double[] x, final double[] z, final double[] flow,
+			final double[] bed, final double room) {
+		int last = x.length - 1;
+		RiverStem stem = new RiverStem(spring, NO_BASIN, new double[0], new double[0], new double[0],
+				new double[] {flow[last]}, new double[0], false, false, Math.min(0.0, bed[last]), null);
+		stem.isStream = true;
+		stem.x = x;
+		stem.z = z;
+		stem.flow = flow;
+		stem.bed = bed;
+		stem.baseX = x.clone();
+		stem.baseZ = z.clone();
+		stem.baseRoom = new double[x.length];
+		Arrays.fill(stem.baseRoom, room);
+
+		return stem;
+	}
+
+	boolean isStream() {
+		return isStream;
+	}
+
+	/** Width at a point, from its flow alone. */
+	double widthAt(final int point) {
+		return isStream ? RiverSize.streamWidth(flow[point]) : RiverSize.width(flow[point]);
+	}
+
+	/** Moves the end onto the nearest point of the river it runs into, near where the two met before that one bent. */
+	void endAtNearest(final RiverStem other) {
+		int last = points() - 1;
+		int nearest = 0;
+		double least = Double.MAX_VALUE;
+
+		for (int i = 0; i < other.points(); i++) {
+			double away = Math.hypot(other.x[i] - x[last], other.z[i] - z[last]);
+
+			if (away < least) {
+				least = away;
+				nearest = i;
+			}
+		}
+
+		x[last] = other.x[nearest];
+		z[last] = other.z[nearest];
+		baseX[last] = x[last];
+		baseZ[last] = z[last];
+		joinAt = nearest;
 	}
 
 	/**
