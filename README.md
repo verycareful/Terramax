@@ -51,7 +51,7 @@ Minecraft 26.x uses calendar versioning (1.21.11 was the last release of the old
 
 ## Lineage
 
-Terramax succeeds [`realworld`](https://github.com/verycareful/realworld) (Minecraft 1.21.8), which enlarged vanilla's Large Biomes preset to 16x by overriding its noise parameters. That approach is not carried forward: overriding vanilla's generator can only rescale what vanilla already produces, and Terramax replaces it outright.
+Terramax succeeds [`realworld`](https://github.com/verycareful/realworld), which enlarged vanilla's Large Biomes preset to 16x by overriding its noise parameters. That approach is not carried forward: overriding vanilla's generator can only rescale what vanilla already produces, and Terramax replaces it outright.
 
 ## License
 
