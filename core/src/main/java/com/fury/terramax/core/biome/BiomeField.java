@@ -266,10 +266,8 @@ public final class BiomeField {
 
 	private static boolean isRiverPlain(
 			final RiverSample river, final double reached, final double clumps) {
-		double width = 2.0 * (river.distance() - river.edge());
-
 		return river.level() > reached
-				&& river.edge() < Math.min(PLAIN_MOST, PLAIN_LEAST + PLAIN_WIDTHS * width)
+				&& river.edge() < Math.min(PLAIN_MOST, PLAIN_LEAST + PLAIN_WIDTHS * river.width())
 						* (1.0 + WET_RAGGED * clumps);
 	}
 

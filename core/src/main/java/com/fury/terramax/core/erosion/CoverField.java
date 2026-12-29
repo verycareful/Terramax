@@ -196,7 +196,7 @@ public final class CoverField {
 
 		if (TerrainColumn.holdsWater(surface, waterLevel)) {
 			return (river.onWater() ? riverBed(site, river) : underWater(site))
-					.under(snow.onWater(site, river.onWater()));
+					.under(snow.onWater(site, river));
 		}
 
 		return onDryGround(site, river, ground).under(snow.onLand(site));

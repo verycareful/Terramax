@@ -3,9 +3,11 @@
 
 package com.fury.terramax.core.erosion;
 
+import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
 import com.fury.terramax.core.climate.TemperatureField;
+import com.fury.terramax.core.fluvial.RiverSample;
 import com.fury.terramax.core.util.FractalNoise2D;
 
 /**
@@ -18,6 +20,9 @@ import com.fury.terramax.core.util.FractalNoise2D;
  *
  * <p>Its edges break up in clumps drawn out along the wind. Mixing single blocks instead would
  * speckle gentle ground, where a hundred blocks can lie within half a degree.
+ *
+ * <p>Level ground under the snow line keeps a thin cover however little snow falls, as next to none
+ * of it melts.
  */
 final class SnowField {
 	/** Warmth no snow or ice lasts in, whatever else helps it. */
@@ -30,6 +35,15 @@ final class SnowField {
 	private static final double WIDE_SAY = 1.5;
 	private static final double PATCH_SAY = 1.2;
 	private static final double CLUMP_SAY = 0.9;
+
+	/**
+	 * The thin cover of level ground: degrees past the snow line it counts as at most, half the
+	 * degrees its ragged edge reaches into warmer ground, and the slopes over which it thins out.
+	 */
+	private static final double THIN_COVER = 0.6;
+	private static final double THIN_EDGE = 0.4;
+	private static final double LEVEL_SLOPE = 0.5;
+	private static final double LEVEL_RANGE = 0.5;
 
 	/** Rain from which more snowfall makes no difference. */
 	private static final double HEAVY_SNOWFALL = 0.03;
@@ -70,11 +84,15 @@ final class SnowField {
 	private static final double DRIFT_PATCH = 1.6;
 	private static final double POWDER_DEPTH = 3.0;
 
-	/** Warmth at which lakes, large rivers and sheltered sea freeze, and the open sea after. */
+	/** Warmth at which lakes and small streams, sheltered sea and large rivers freeze, and the open sea after. */
 	private static final double LAKE_FREEZES = -2.0;
 	private static final double SEA_FREEZES = -4.0;
 	private static final double RIVER_FREEZES = -6.0;
 	private static final double WAVES_SAY = 3.0;
+
+	/** Width up to which a stream freezes as a lake does, and from which it is a large river. */
+	private static final double STREAM_WIDTH = 12.0;
+	private static final double LARGE_WIDTH = 40.0;
 
 	private final TemperatureField temperature;
 	private final FractalNoise2D wide;
@@ -102,12 +120,20 @@ final class SnowField {
 		double colder = DRY_LINE + SNOWFALL_SAY * snowfall + LEE_SAY * lee
 				+ WIDE_SAY * wide.sample(site.x(), site.z()) + PATCH_SAY * site.patch()
 				+ CLUMP_SAY * clumped - site.warmth();
+		double thin = Math.min(THIN_COVER, TemperatureField.SNOWLINE_CELSIUS - site.warmth()
+				+ THIN_EDGE * (1.0 + clumped));
+
+		if (Math.max(colder, thin) <= 0.0) {
+			return Frost.NONE;
+		}
+
+		double slope = site.slope();
+		colder = Math.max(colder, thin * (1.0 - smoothstep((slope - LEVEL_SLOPE) / LEVEL_RANGE)));
 
 		if (colder <= 0.0) {
 			return Frost.NONE;
 		}
 
-		double slope = site.slope();
 		double hold = (DRY_HOLD
 				+ MOIST_HOLD * snowfall * smoothstep(1.0 + site.warmth() / DRY_SNOW)
 				+ LEE_HOLD * lee + PATCH_HOLD * site.patch() + CLUMP_HOLD * clumped)
@@ -136,9 +162,9 @@ final class SnowField {
 	/**
 	 * The ice on standing water.
 	 *
-	 * @param river whether the current of a large river keeps the water moving
+	 * @param river the river the water may belong to. The stronger its current, the longer it stays open
 	 */
-	Frost onWater(final Site site, final boolean river) {
+	Frost onWater(final Site site, final RiverSample river) {
 		double warmth = site.warmth() + temperature.cooling(site.surface())
 				- temperature.cooling(site.surface() + site.depth());
 
@@ -146,7 +172,9 @@ final class SnowField {
 			return Frost.NONE;
 		}
 
-		double freezes = river ? RIVER_FREEZES
+		double freezes = river.onWater()
+				? lerp(LAKE_FREEZES, RIVER_FREEZES,
+						smoothstep((river.width() - STREAM_WIDTH) / (LARGE_WIDTH - STREAM_WIDTH)))
 				: site.lake() ? LAKE_FREEZES : SEA_FREEZES - WAVES_SAY * site.exposure().waves();
 		double uneven = WIDE_SAY * wide.sample(site.x(), site.z()) + PATCH_SAY * site.patch()
 				+ CLUMP_SAY * clump.sample(site.x(), site.z());

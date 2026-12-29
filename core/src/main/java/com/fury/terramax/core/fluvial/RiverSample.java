@@ -48,6 +48,11 @@ public record RiverSample(
 		return edge < 0.0;
 	}
 
+	/** Blocks from bank to bank. */
+	public double width() {
+		return 2.0 * (distance - edge);
+	}
+
 	/**
 	 * The river's level over ground of this height. Beside a fall the river ends where the cliff
 	 * does, and what lies lower belongs to the pool at its foot.
