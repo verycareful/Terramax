@@ -570,15 +570,14 @@ public final class SimulatorMain {
 	 */
 	private static void printClimateTransect(final TerrainModel.Snapshot world) {
 		var moisture = world.moisture().canonical();
-		double step = world.temperature().latitude(0.0) >= 0.0
-				? TRANSECT_SPAN_BLOCKS / TRANSECT_STEPS
-				: 0.0;
+		double step = TRANSECT_SPAN_BLOCKS / TRANSECT_STEPS;
+		double equator = world.latitude().equatorZ();
 
 		System.out.printf("%12s %6s %8s %8s %8s %8s %8s %8s%n",
 				"z", "lat", "wind", "conv", "y", "rain", "rh", "foehn");
 
 		for (int i = 0; i <= TRANSECT_STEPS; i++) {
-			double worldZ = i * step;
+			double worldZ = equator + i * step;
 			double latitude = world.temperature().latitude(worldZ);
 			var flow = world.wind().at(TRANSECT_X, worldZ, latitude);
 			var air = moisture.solve(TRANSECT_X, worldZ);

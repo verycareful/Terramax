@@ -4,6 +4,7 @@
 package com.fury.terramax.core.world;
 
 import com.fury.terramax.core.biome.BiomeField;
+import com.fury.terramax.core.climate.Latitude;
 import com.fury.terramax.core.climate.MoistureField;
 import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
@@ -41,7 +42,7 @@ import java.util.function.BiConsumer;
  * @param biomes         the biome of each column of either terrain
  */
 public record TerramaxWorld(
-		long seed, WorldSettings settings,
+		long seed, WorldSettings settings, Latitude latitude,
 		PlateMap plates, TectonicHeight tectonic,
 		TemperatureField temperature, WindField wind, MoistureField gatingMoisture,
 		RegionMap regions, UpliftHeight uplift,
@@ -79,8 +80,9 @@ public record TerramaxWorld(
 		PlateMap plates = new PlateMap(seed, settings.plates());
 		TectonicHeight tectonic = new TectonicHeight(seed, plates, settings.terrain());
 
-		TemperatureField temperature = new TemperatureField(seed, settings.climate());
-		WindField wind = new WindField(settings.climate(), tectonic);
+		Latitude latitude = new Latitude(seed, settings.climate().bandHeightBlocks());
+		TemperatureField temperature = new TemperatureField(seed, settings.climate(), latitude);
+		WindField wind = new WindField(latitude, tectonic);
 
 		// Regions are gated on how much rain reaches them, read from one fixed coarse
 		// lattice: what the ground is made of must not depend on who is asking.
@@ -101,7 +103,7 @@ public record TerramaxWorld(
 		// a grid gives it that. The air's own climbs stay exact: smoothed ones wring out less rain.
 		MoistureField riverAir = new MoistureField(
 				settings.climate(), moisture, temperature,
-				new WindField(settings.climate(), new GriddedHeight(tectonic, WIND_GRID_BLOCKS)),
+				new WindField(latitude, new GriddedHeight(tectonic, WIND_GRID_BLOCKS)),
 				tectonic, settings.plates().seaLevel());
 
 		// Routes the full uplift surface, where a plateau does redirect a river.
@@ -118,7 +120,7 @@ public record TerramaxWorld(
 				seed, uplift, drainage, rain, temperature, wind, erosion);
 
 		return new TerramaxWorld(
-				seed, settings, plates, tectonic, temperature, wind, gating, regions,
+				seed, settings, latitude, plates, tectonic, temperature, wind, gating, regions,
 				uplift, drainage,
 				new TerrainHeight(seed, uplift, drainage,
 						ErodedGround.fine(seed, solver::solve, drainage, erosion.window()),

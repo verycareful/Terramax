@@ -4,6 +4,7 @@
 package com.fury.terramax.sim;
 
 import com.fury.terramax.core.climate.ClimateSettings;
+import com.fury.terramax.core.climate.Latitude;
 import com.fury.terramax.core.climate.MoistureSettings;
 import com.fury.terramax.core.climate.TemperatureField;
 import com.fury.terramax.core.climate.WindField;
@@ -74,7 +75,7 @@ public final class TerrainModel {
 	 */
 	public record Snapshot(
 			PlateMap plates, RegionMap regions, TerrainHeight terrain,
-			TemperatureField temperature, WindField wind, MoistureScale moisture,
+			Latitude latitude, TemperatureField temperature, WindField wind, MoistureScale moisture,
 			UpliftHeight uplift, DrainageMap drainage,
 			CarvedHeight coarseTerrain, double erosionCell) {
 
@@ -209,7 +210,7 @@ public final class TerrainModel {
 
 		this.snapshot = new Snapshot(
 				world.plates(), world.regions(), world.terrain(),
-				world.temperature(), world.wind(), moisture,
+				world.latitude(), world.temperature(), world.wind(), moisture,
 				world.uplift(), world.drainage(),
 				new CarvedHeight(seed, world.uplift(), world.drainage(), terrainSettings),
 				erosionSettings.fine().cell());

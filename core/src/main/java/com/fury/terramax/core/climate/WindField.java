@@ -71,7 +71,7 @@ public final class WindField {
 	/** Uplift rise over {@link #GRADIENT_STEP_BLOCKS} that fully deflects the flow. */
 	private static final double FULL_DEFLECTION_RISE = 400.0;
 
-	private final ClimateSettings settings;
+	private final Latitude latitude;
 	private final HeightField uplift;
 
 	/**
@@ -79,22 +79,9 @@ public final class WindField {
 	 *               surface: see the class note on why that distinction is
 	 *               load-bearing
 	 */
-	public WindField(final ClimateSettings settings, final HeightField uplift) {
-		this.settings = settings;
+	public WindField(final Latitude latitude, final HeightField uplift) {
+		this.latitude = latitude;
 		this.uplift = uplift;
-	}
-
-	/**
-	 * Direction of increasing latitude at a world Z, as +1 or -1 in world Z.
-	 *
-	 * <p>Latitude is a triangle wave so the world repeats without a seam, which means
-	 * the pole is toward +Z in some bands and toward -Z in others. Meridional flow has
-	 * to follow that or the trade winds would blow the wrong way in every other band.
-	 */
-	public double poleDirection(final double worldZ) {
-		double phase = (Math.abs(worldZ) / settings.bandHeightBlocks()) % 2.0;
-
-		return Math.signum(worldZ) * (phase <= 1.0 ? 1.0 : -1.0);
 	}
 
 	/** The zonal circulation alone, before terrain has any say. */
@@ -104,7 +91,7 @@ public final class WindField {
 		// Surface flow runs equatorward in the trades and the polar easterlies, and
 		// poleward in the westerlies. That is the same alternation as the zonal
 		// component, so it shares the sine rather than needing its own.
-		double meridional = zonal * MERIDIONAL_FRACTION * poleDirection(worldZ);
+		double meridional = zonal * MERIDIONAL_FRACTION * this.latitude.poleDirection(worldZ);
 
 		return new Wind(zonal, meridional);
 	}

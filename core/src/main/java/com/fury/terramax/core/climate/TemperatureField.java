@@ -20,11 +20,6 @@ import com.fury.terramax.core.util.FractalNoise2D;
  * every mountain with nothing tuned per range. Snowline is the same field at a colder
  * threshold, and the whole stack of montane forest, subalpine scrub, alpine meadow,
  * bare rock and permanent snow is bands of one number.
- *
- * <p><b>Latitude repeats rather than clamping.</b> The world is infinite; walking north
- * forever should bring you back through the tropics rather than into an endless ice
- * sheet. A triangle wave in Z gives that with no seam, because it is continuous at both
- * the pole and the equator where it turns around.
  */
 public final class TemperatureField {
 	/** Separates the temperature noise from every other field. */
@@ -40,25 +35,20 @@ public final class TemperatureField {
 	public static final double SNOWLINE_CELSIUS = -4.0;
 
 	private final ClimateSettings settings;
+	private final Latitude latitude;
 	private final FractalNoise2D noise;
 
-	public TemperatureField(final long seed, final ClimateSettings settings) {
+	public TemperatureField(
+			final long seed, final ClimateSettings settings, final Latitude latitude) {
 		this.settings = settings;
+		this.latitude = latitude;
 		this.noise = FractalNoise2D.standard(
 				seed ^ SALT_TEMPERATURE, NOISE_OCTAVES, settings.noiseWavelength());
 	}
 
-	/**
-	 * Latitude at a world Z, as 0 at the equator rising to 1 at the pole.
-	 *
-	 * <p>A triangle wave, so the pattern repeats north and south without a
-	 * discontinuity at either turning point.
-	 */
+	/** Latitude at a world Z, as 0 at the equator rising to 1 at the pole. */
 	public double latitude(final double worldZ) {
-		double cycle = Math.abs(worldZ) / settings.bandHeightBlocks();
-		double phase = cycle % 2.0;
-
-		return phase <= 1.0 ? phase : 2.0 - phase;
+		return latitude.at(worldZ);
 	}
 
 	/**
@@ -71,10 +61,10 @@ public final class TemperatureField {
 	 * sine. A straight line instead would give the polar cold as much land as the tropics.
 	 */
 	public double zonalTemperature(final double worldZ) {
-		double latitude = latitude(worldZ);
+		double toPole = latitude.at(worldZ);
 
 		return settings.equatorTemperature()
-				+ (settings.poleTemperature() - settings.equatorTemperature()) * latitude * latitude;
+				+ (settings.poleTemperature() - settings.equatorTemperature()) * toPole * toPole;
 	}
 
 	/** Temperature in degrees C at a position and altitude. */
