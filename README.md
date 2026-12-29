@@ -17,6 +17,8 @@ Terramax does not use Minecraft's default world generator. It ships its own worl
 
 > **Status: early development.** Terrain generation is being built now. Nothing here is playable yet.
 
+> **Worlds made with a version below 1.0.0.0 are not carried forward.** Any 0.x update may change the terrain, so new chunks may not line up with the ones you already have. Stay on the version a world was made with, or start a new world after updating.
+
 ## What it does
 
 Terrain begins with tectonic plates: centres scattered by Poisson disk sampling, cells resolved as a Voronoi diagram, and relief driven by what happens at the boundaries between them. Convergent boundaries raise mountains, divergent boundaries open rifts, transform boundaries shear flat. Domain warping is applied before every plate lookup so the result reads as coastline rather than as polygons.

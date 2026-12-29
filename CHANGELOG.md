@@ -25,11 +25,13 @@ Version `0.1.0` is in development. Nothing has been released yet, and the mod is
 - Ground is eroded in squares of 2,048 blocks the first time it is needed. The squares a player is heading for are eroded ahead of time, on a quarter of the processor, or half of it when they are needed soon, and then the ground around players. On a 12-core processor, flying at 33 blocks a second meets finished ground all the way. Much faster flight, or a teleport, can still arrive first and wait for several seconds to about a minute, depending on the processor. A player who flies into chunks that do not exist yet holds up the whole server until they do.
 - Eroded ground is kept in the world, in `terramax/windows` inside the folder of its dimension, so a restart does not erode it again: new chunks on ground eroded before a restart took 4 seconds for 289 of them in place of 18. A square takes about 3 MB, some 3% of the chunks that fill it, and the folder grows with the world. It can be deleted at any time. Files that are damaged, or written by a build with other terrain code, are ignored and their ground is eroded again.
 - Chunk generation skips the empty air above the ground, which makes a chunk about a tenth faster. The blocks are identical with and without it.
-- Each world stores the version of the terrain it was created with, so a later release can change the terrain without cutting through existing worlds.
+- Each world stores the version of the terrain it was created with, so that from 1.0.0.0 on a release can change the terrain without cutting through existing worlds.
 - `/terramax probe [column]`, which compares the generated ground, its cover, its snow and ice and its rocks with the terrain model while the server keeps running, and `/terramax time <column>`, which times a square of new chunks in any world.
 - GitHub Actions workflow building on Ubuntu with JDK 25.
 
 ### Notes
+
+**Worlds made with a version below 1.0.0.0 are not carried forward.** Any 0.x update may change the terrain, so new chunks may not line up with the ones already there. Stay on the version a world was made with, or start a new world after updating.
 
 Terramax does not use Minecraft's default world settings: it is a world type of its own, with terrain built and tuned in a standalone simulator. Vanilla worlds generate exactly as they do without the mod.
 
