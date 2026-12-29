@@ -9,6 +9,7 @@ import com.fury.terramax.block.TerramaxBlocks;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
@@ -24,13 +25,15 @@ import net.minecraft.world.level.levelgen.feature.BlockReplacement;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.OreFeature;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockMatchTest;
+import net.minecraft.world.level.levelgen.structure.templatesystem.RuleTest;
 
 /**
  * Vanilla's ore veins with Terramax's rocks added, so that every biome that has an ore, vanilla's
  * included, puts it into the right rocks.
  *
- * <p>A rock that never holds an ore is replaced by itself. All rocks are in vanilla's tag for ground
- * that takes ores, so vanilla's own rule would otherwise put a block of plain stone there.
+ * <p>All rocks are in vanilla's tag for ground that takes ores, so vanilla's own rules have to pass
+ * them over. Otherwise they put ore in plain stone into a rock that never holds it, and wherever a
+ * vein leaves out a block beside open air, as the game then goes on to the next rule.
  */
 public class OreFeatureProvider extends FabricDynamicRegistryProvider {
 	private static final Map<Ore, List<ResourceKey<Feature>>> VEINS = Map.of(
@@ -54,15 +57,22 @@ public class OreFeatureProvider extends FabricDynamicRegistryProvider {
 		VEINS.forEach((ore, veins) -> veins.forEach(key -> {
 			OreFeature vanilla = (OreFeature) registries.lookupOrThrow(Registries.FEATURE).getOrThrow(key).value();
 			List<BlockReplacement> targets = Stream.concat(
-					TerramaxBlocks.ROCKS.stream().map(rock -> inRock(ore, rock)),
-					vanilla.targetStates().stream()).toList();
+					TerramaxBlocks.ROCKS.stream().flatMap(rock -> inRock(ore, rock).stream()),
+					vanilla.targetStates().stream().map(OreFeatureProvider::outsideRocks)).toList();
 			entries.add(key, new OreFeature(targets, vanilla.size(), vanilla.discardChanceOnAirExposure()));
 		}));
 	}
 
-	private static BlockReplacement inRock(final Ore ore, final Block rock) {
+	private static Optional<BlockReplacement> inRock(final Ore ore, final Block rock) {
+		return OreBlocks.of(ore, rock).map(block ->
+				BlockReplacement.replace(new BlockMatchTest(rock), block.defaultBlockState()));
+	}
+
+	private static BlockReplacement outsideRocks(final BlockReplacement vanilla) {
+		List<RuleTest> rocks = TerramaxBlocks.ROCKS.stream().<RuleTest>map(BlockMatchTest::new).toList();
+
 		return BlockReplacement.replace(
-				new BlockMatchTest(rock), OreBlocks.of(ore, rock).orElse(rock).defaultBlockState());
+				RuleTest.allOf(vanilla.target(), RuleTest.not(RuleTest.anyOf(rocks))), vanilla.state());
 	}
 
 	@Override

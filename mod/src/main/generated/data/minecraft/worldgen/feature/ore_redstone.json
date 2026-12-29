@@ -11,20 +11,6 @@
       }
     },
     {
-      "state": "terramax:sandstone",
-      "target": {
-        "block": "terramax:sandstone",
-        "predicate_type": "minecraft:block_match"
-      }
-    },
-    {
-      "state": "terramax:mountain_sandstone",
-      "target": {
-        "block": "terramax:mountain_sandstone",
-        "predicate_type": "minecraft:block_match"
-      }
-    },
-    {
       "state": "terramax:rift_sandstone_redstone_ore",
       "target": {
         "block": "terramax:rift_sandstone",
@@ -32,23 +18,9 @@
       }
     },
     {
-      "state": "terramax:shale",
-      "target": {
-        "block": "terramax:shale",
-        "predicate_type": "minecraft:block_match"
-      }
-    },
-    {
       "state": "terramax:gneiss_redstone_ore",
       "target": {
         "block": "terramax:gneiss",
-        "predicate_type": "minecraft:block_match"
-      }
-    },
-    {
-      "state": "terramax:schist",
-      "target": {
-        "block": "terramax:schist",
         "predicate_type": "minecraft:block_match"
       }
     },
@@ -76,37 +48,90 @@
     {
       "state": "minecraft:redstone_ore",
       "target": {
-        "predicate_type": "minecraft:any_of",
+        "predicate_type": "minecraft:all_of",
         "rules": [
           {
-            "predicate_type": "minecraft:all_of",
+            "predicate_type": "minecraft:any_of",
             "rules": [
               {
-                "predicate_type": "minecraft:tag_match",
-                "tag": "minecraft:height_specific_ore_replaceables"
+                "predicate_type": "minecraft:all_of",
+                "rules": [
+                  {
+                    "predicate_type": "minecraft:tag_match",
+                    "tag": "minecraft:height_specific_ore_replaceables"
+                  },
+                  {
+                    "max_inclusive": 2031,
+                    "min_inclusive": 0,
+                    "predicate_type": "minecraft:height_match"
+                  }
+                ]
               },
               {
-                "max_inclusive": 2031,
-                "min_inclusive": 0,
-                "predicate_type": "minecraft:height_match"
+                "predicate_type": "minecraft:all_of",
+                "rules": [
+                  {
+                    "predicate_type": "minecraft:not",
+                    "rule": {
+                      "predicate_type": "minecraft:tag_match",
+                      "tag": "minecraft:height_specific_ore_replaceables"
+                    }
+                  },
+                  {
+                    "predicate_type": "minecraft:tag_match",
+                    "tag": "minecraft:stone_ore_replaceables"
+                  }
+                ]
               }
             ]
           },
           {
-            "predicate_type": "minecraft:all_of",
-            "rules": [
-              {
-                "predicate_type": "minecraft:not",
-                "rule": {
-                  "predicate_type": "minecraft:tag_match",
-                  "tag": "minecraft:height_specific_ore_replaceables"
+            "predicate_type": "minecraft:not",
+            "rule": {
+              "predicate_type": "minecraft:any_of",
+              "rules": [
+                {
+                  "block": "terramax:limestone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:sandstone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:mountain_sandstone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:rift_sandstone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:shale",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:gneiss",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:schist",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:granite",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:flow_basalt",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:ash_stone",
+                  "predicate_type": "minecraft:block_match"
                 }
-              },
-              {
-                "predicate_type": "minecraft:tag_match",
-                "tag": "minecraft:stone_ore_replaceables"
-              }
-            ]
+              ]
+            }
           }
         ]
       }
@@ -114,37 +139,90 @@
     {
       "state": "minecraft:deepslate_redstone_ore",
       "target": {
-        "predicate_type": "minecraft:any_of",
+        "predicate_type": "minecraft:all_of",
         "rules": [
           {
-            "predicate_type": "minecraft:all_of",
+            "predicate_type": "minecraft:any_of",
             "rules": [
               {
-                "predicate_type": "minecraft:tag_match",
-                "tag": "minecraft:height_specific_ore_replaceables"
+                "predicate_type": "minecraft:all_of",
+                "rules": [
+                  {
+                    "predicate_type": "minecraft:tag_match",
+                    "tag": "minecraft:height_specific_ore_replaceables"
+                  },
+                  {
+                    "max_inclusive": 8,
+                    "min_inclusive": -2032,
+                    "predicate_type": "minecraft:height_match"
+                  }
+                ]
               },
               {
-                "max_inclusive": 8,
-                "min_inclusive": -2032,
-                "predicate_type": "minecraft:height_match"
+                "predicate_type": "minecraft:all_of",
+                "rules": [
+                  {
+                    "predicate_type": "minecraft:not",
+                    "rule": {
+                      "predicate_type": "minecraft:tag_match",
+                      "tag": "minecraft:height_specific_ore_replaceables"
+                    }
+                  },
+                  {
+                    "predicate_type": "minecraft:tag_match",
+                    "tag": "minecraft:deepslate_ore_replaceables"
+                  }
+                ]
               }
             ]
           },
           {
-            "predicate_type": "minecraft:all_of",
-            "rules": [
-              {
-                "predicate_type": "minecraft:not",
-                "rule": {
-                  "predicate_type": "minecraft:tag_match",
-                  "tag": "minecraft:height_specific_ore_replaceables"
+            "predicate_type": "minecraft:not",
+            "rule": {
+              "predicate_type": "minecraft:any_of",
+              "rules": [
+                {
+                  "block": "terramax:limestone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:sandstone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:mountain_sandstone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:rift_sandstone",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:shale",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:gneiss",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:schist",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:granite",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:flow_basalt",
+                  "predicate_type": "minecraft:block_match"
+                },
+                {
+                  "block": "terramax:ash_stone",
+                  "predicate_type": "minecraft:block_match"
                 }
-              },
-              {
-                "predicate_type": "minecraft:tag_match",
-                "tag": "minecraft:deepslate_ore_replaceables"
-              }
-            ]
+              ]
+            }
           }
         ]
       }
