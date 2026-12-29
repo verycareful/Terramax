@@ -37,8 +37,13 @@ final class LakeGrid {
 	 */
 	private static final double SHORE_HOLD = 0.25;
 
-	/** Fall per block of the banks. */
+	/**
+	 * Fall per block of the ground a lake holds up, right beside it, and how that steepens with each
+	 * block. It soon falls faster than any mountainside. At an even fall, a lake high on a mountain
+	 * would hold up the land for a kilometre around, and bury what lies below.
+	 */
 	private static final double BANK_FALL = 0.5;
+	private static final double BANK_STEEPENING = 0.03;
 
 	/**
 	 * Fall per block of the sediment where a level floor runs out over lower land, how much steeper or
@@ -96,9 +101,8 @@ final class LakeGrid {
 
 		int size = levels.size();
 
-		// The rim each node is nearest to in height, and the bank falling away from it.
+		// The rim whose bank stands highest at each node.
 		double[] rim = new double[level.length];
-		double[] bank = new double[level.length];
 		Arrays.fill(rim, NO_LIMIT);
 
 		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
@@ -113,13 +117,7 @@ final class LakeGrid {
 				rim[c] = water + RIM;
 			}
 		});
-		System.arraycopy(rim, 0, bank, 0, bank.length);
-		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
-			if (bank[from] - BANK_FALL * blocks > bank[c]) {
-				bank[c] = bank[from] - BANK_FALL * blocks;
-				rim[c] = rim[from];
-			}
-		});
+		double[] bank = slopedAway(rim, size, levels.cell());
 
 		double[] raised = new double[level.length];
 		double[] ground = new double[level.length];
@@ -137,11 +135,7 @@ final class LakeGrid {
 
 		// Around a lake the limit falls away as a bank does. Dropped at once, it would be smoothed
 		// into the shore and leave a chasm there.
-		GridSweep.run(size, levels.cell(), (c, from, blocks) -> {
-			if (level[c] == DrainageSample.NO_LAKE) {
-				low[c] = Math.max(low[c], low[from] - BANK_FALL * blocks);
-			}
-		});
+		double[] held = slopedAway(low.clone(), size, levels.cell());
 
 		// Where a gap lets it out over lower land, sediment runs down in a fan. It passes no ridge.
 		double[] sediment = spreadSediment(levels, flat, ground, wander);
@@ -152,12 +146,37 @@ final class LakeGrid {
 		}
 
 		for (int c = 0; c < low.length; c++) {
-			low[c] = Math.max(Math.max(raised[c], Math.min(low[c], ground[c])),
-					filled[c]);
+			double shore = level[c] == DrainageSample.NO_LAKE ? Math.min(held[c], ground[c]) : low[c];
+			low[c] = Math.max(Math.max(raised[c], shore), filled[c]);
 		}
 
 		return new LakeGrid(levels,
 				new Lattice(levels.originX(), levels.originZ(), levels.cell(), size, low));
+	}
+
+	/**
+	 * Lets the ground fall away on all sides of the nodes that have a height.
+	 *
+	 * @param tops height of each node, or {@link #NO_LIMIT}. Becomes that of the node each one's slope
+	 *             comes down from
+	 * @return the height of the slope at each node
+	 */
+	private static double[] slopedAway(final double[] tops, final int size, final double cell) {
+		double[] height = tops.clone();
+		double[] away = new double[tops.length];
+
+		GridSweep.run(size, cell, (c, from, blocks) -> {
+			double further = away[from] + blocks;
+			double sloped = tops[from] - further * (BANK_FALL + BANK_STEEPENING * further);
+
+			if (sloped > height[c]) {
+				height[c] = sloped;
+				away[c] = further;
+				tops[c] = tops[from];
+			}
+		});
+
+		return height;
 	}
 
 	private static double[] spreadSediment(
