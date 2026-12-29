@@ -4,9 +4,13 @@
 package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.terrain.HeightField;
+import java.util.Arrays;
 
 /** Finds how high water can stand in finished ground without any ground having to hold it. */
 final class SunkLevels {
+	/** Blocks between the points of a river that is laid into the ground. Its water steps down at points only. */
+	static final double SPACING = 1.0;
+
 	/** How much wider than planned noise makes a river at most, and the blocks beside it that are looked at too. */
 	private static final double RAGGED = 1.35;
 	private static final double BESIDE = 1.5;
@@ -15,13 +19,13 @@ final class SunkLevels {
 	private static final double STEP = 1.0;
 
 	/** Blocks past the end of a piece whose banks its last blocks of water still touch. */
-	private static final double PAST_END = 1.5;
+	private static final double PAST_END = 1.0;
 
 	private SunkLevels() {
 	}
 
 	/**
-	 * Water levels in whole blocks at the points of a river, never rising downstream. As elsewhere,
+	 * Water levels in whole blocks at the points of a refined river, never rising downstream. As elsewhere,
 	 * the level at a point is that of the piece which ends there.
 	 *
 	 * @param highest level at the first point at most
@@ -29,19 +33,20 @@ final class SunkLevels {
 	 */
 	static double[] of(
 			final RiverStem stem, final HeightField ground, final double highest, final double rest) {
-		double[] level = new double[stem.points()];
-		double before = Math.min(highest, Math.floor(lowestAcross(stem, ground, 0, 0.0)));
-		level[0] = Math.max(rest, before);
+		double[] along = RiverStem.lengths(stem.x, stem.z);
+		double[] low = new double[along.length];
+		Arrays.setAll(low, i -> lowestAcross(stem, ground, i));
+		double[] level = new double[along.length];
+		level[0] = Math.max(rest, Math.min(highest, Math.floor(low[0])));
 
 		for (int i = 0; i < level.length - 1; i++) {
-			double length = Math.max(PAST_END, Math.hypot(stem.x[i + 1] - stem.x[i], stem.z[i + 1] - stem.z[i]));
-			double low = Double.POSITIVE_INFINITY;
+			double lowest = Math.min(low[i], low[i + 1]);
 
-			for (double share : new double[] {0.0, 0.5, 1.0, 1.0 + PAST_END / length}) {
-				low = Math.min(low, lowestAcross(stem, ground, i, share));
+			for (int past = i + 2; past < low.length && along[past - 1] - along[i + 1] < PAST_END; past++) {
+				lowest = Math.min(lowest, low[past]);
 			}
 
-			level[i + 1] = Math.max(rest, Math.min(level[i], Math.floor(low)));
+			level[i + 1] = Math.max(rest, Math.min(level[i], Math.floor(lowest)));
 		}
 
 		return level;
@@ -75,10 +80,50 @@ final class SunkLevels {
 				break;
 			}
 
-			level[i] = Math.max(level[i], levelFrom(other, nearest));
+			// Its water reaches as far up the other as it is wide, and the lower of the two would show there.
+			int above = nearest;
+
+			while (above > 0 && Math.hypot(other.x[above] - other.x[nearest],
+					other.z[above] - other.z[nearest]) < stem.half[i]) {
+				above--;
+			}
+
+			// Part of it may still lie outside the other's banks, where only its own ground holds it.
+			double held = Math.floor(Math.min(lowestAcross(stem, ground, i - 1),
+					Math.min(lowestAcross(stem, ground, i), lowestAcross(stem, ground, Math.min(last, i + 1)))));
+			level[i] = Math.max(level[i], Math.max(levelFrom(other, nearest),
+					Math.min(held, levelFrom(other, above))));
 		}
 
 		return level;
+	}
+
+	/**
+	 * Footing of the pieces of a river laid by this class. Those that lie in the water of the one it runs
+	 * into are left out, or they would cut through its falls.
+	 *
+	 * @param other the river it runs into, laid before it, or null
+	 */
+	static Footing[] footing(final RiverStem stem, final RiverStem other) {
+		Footing[] footing = new Footing[stem.points()];
+		Arrays.fill(footing, Footing.SUNK);
+
+		if (other == null) {
+			return footing;
+		}
+
+		for (int i = footing.length - 1; i > 0; i--) {
+			int nearest = nearest(other, stem.x[i], stem.z[i]);
+
+			if (Math.hypot(other.x[nearest] - stem.x[i], other.z[nearest] - stem.z[i]) + stem.half[i]
+					>= other.half[nearest]) {
+				break;
+			}
+
+			footing[i] = null;
+		}
+
+		return footing;
 	}
 
 	private static int nearest(final RiverStem stem, final double x, final double z) {
@@ -99,17 +144,16 @@ final class SunkLevels {
 		return stem.level[Math.min(point + 1, stem.points() - 1)];
 	}
 
-	/** Lowest ground on a line across the piece that starts at a point, at a share of its length. */
-	private static double lowestAcross(
-			final RiverStem stem, final HeightField ground, final int piece, final double share) {
-		int next = Math.min(piece + 1, stem.points() - 1);
-		int from = Math.min(piece, next - 1);
-		double alongX = stem.x[next] - stem.x[from];
-		double alongZ = stem.z[next] - stem.z[from];
+	/** Lowest ground on a line across the river at a point. */
+	private static double lowestAcross(final RiverStem stem, final HeightField ground, final int point) {
+		int before = Math.max(0, point - 1);
+		int after = Math.min(stem.points() - 1, point + 1);
+		double alongX = stem.x[after] - stem.x[before];
+		double alongZ = stem.z[after] - stem.z[before];
 		double length = Math.max(1e-9, Math.hypot(alongX, alongZ));
-		double x = stem.x[from] + alongX * share;
-		double z = stem.z[from] + alongZ * share;
-		double reach = Math.max(stem.half[from], stem.half[next]) * RAGGED + BESIDE;
+		double x = stem.x[point];
+		double z = stem.z[point];
+		double reach = stem.half[point] * RAGGED + BESIDE;
 		double lowest = ground.heightAt(x, z);
 
 		for (double out = STEP; out < reach + STEP; out += STEP) {

@@ -42,6 +42,24 @@ public final class RiversBeside {
 	/** Least of that way that is left, so that the face never folds back. */
 	private static final double LEAST_WAY = 0.5;
 
+	/**
+	 * Height over water laid into the ground that the ground right beside it may have, how much more with
+	 * each block further out, and how that steepens: by so much over half the width, within limits. Far
+	 * out it is steeper than any slope, and cuts nothing.
+	 */
+	private static final double SIDE_LIP = 1.0;
+	private static final double SIDE_RISE = 0.4;
+	private static final double SIDE_STEEPENING = 1.2;
+	private static final double LEAST_STEEPENING = 0.1;
+	private static final double MOST_STEEPENING = 0.4;
+
+	/** Blocks added to how far each piece lies away, before that is weighed, and the power it counts by. */
+	private static final double SIDE_BLUR = 1.5;
+	private static final int SIDE_POWER = 4;
+
+	/** Blocks from the bank within which water may lie in the next column. Noise makes this more than one. */
+	private static final double TOUCHING = 2.5;
+
 	/** Widths above a tall fall in which nothing holds the water in. */
 	private static final double FREE_WIDTHS = 1.0;
 
@@ -130,6 +148,26 @@ public final class RiversBeside {
 	 * banks hold the highest.
 	 */
 	public RiverSample at(final double x, final double z) {
+		RiverSample river = sample(x, z);
+
+		if (river.side() == RiverSample.NO_SIDE || river.onWater() || river.edge() >= TOUCHING) {
+			return river;
+		}
+
+		// However low the ground beside water is cut, it still holds what lies in the next column.
+		return river.withSideOver(Math.max(
+				Math.max(waterAt(x - 1.0, z), waterAt(x + 1.0, z)),
+				Math.max(waterAt(x, z - 1.0), waterAt(x, z + 1.0))));
+	}
+
+	private double waterAt(final double x, final double z) {
+		RiverSample river = sample(x, z);
+
+		return river.onWater() ? river.level() : Double.NEGATIVE_INFINITY;
+	}
+
+	/** The river at a place, whose sides may still be cut below the water beside them. */
+	private RiverSample sample(final double x, final double z) {
 		Piece nearest = null;
 		double edge = Rivers.REACH;
 		double nearestAlong = 0.0;
@@ -137,6 +175,11 @@ public final class RiversBeside {
 		double bed = Double.POSITIVE_INFINITY;
 		double bank = RiverSample.NO_BANK;
 		double foot = RiverSample.NO_FALL;
+
+		double sideWeights = 0.0;
+		double sideLevels = 0.0;
+		double sideOut = Double.POSITIVE_INFINITY;
+		double sideHalf = 0.0;
 
 		double uneven = pieces.isEmpty() ? 0.0 : ragged.sample(x, z);
 
@@ -146,7 +189,22 @@ public final class RiversBeside {
 			double plain = lerp(piece.half0(), piece.half1(), t);
 			double half = plain + Math.min(MOST_RAGGED, plain * BANK_RAGGED) * uneven;
 
-			double edgeOfFall = Math.min(MOST_RAGGED_FALL, plain * FALL_RAGGED) * uneven;
+			boolean sunk = piece.footing() == Footing.SUNK;
+
+			// Water laid into a slope steps down with it, and would stand over the ground past such an edge.
+			double edgeOfFall = sunk ? 0.0 : Math.min(MOST_RAGGED_FALL, plain * FALL_RAGGED) * uneven;
+
+			if (sunk && distance - half < Rivers.REACH) {
+				double out = Math.max(0.0, distance - half);
+				double weight = 1.0 / Math.pow(out + SIDE_BLUR, SIDE_POWER);
+				sideWeights += weight;
+				sideLevels += weight * piece.level();
+
+				if (distance - half < sideOut) {
+					sideOut = distance - half;
+					sideHalf = plain;
+				}
+			}
 
 			// The river above a fall ends at its edge, banks and all.
 			double pastFall = piece.lip() != null ? piece.lip().past(x, z) : Double.NEGATIVE_INFINITY;
@@ -194,10 +252,14 @@ public final class RiversBeside {
 			return RiverSample.NONE;
 		}
 
+		double out = Math.max(0.0, sideOut);
+		double side = sideWeights == 0.0 ? RiverSample.NO_SIDE
+				: sideLevels / sideWeights + SIDE_LIP + out * (SIDE_RISE + out
+						* Math.clamp(SIDE_STEEPENING / sideHalf, LEAST_STEEPENING, MOST_STEEPENING));
 		double half = lerp(nearest.half0(), nearest.half1(), nearestAlong);
 		double inside = lerp(nearest.turn0(), nearest.turn1(), nearestAlong) * nearest.side(x, z) * Math.min(1.0, (edge + half) / half);
 
-		return new RiverSample(edge, edge + half, edge < 0.0 ? level : nearest.level(), bed, bank,
+		return new RiverSample(edge, edge + half, edge < 0.0 ? level : nearest.level(), bed, bank, side,
 				lerp(nearest.fall0(), nearest.fall1(), nearestAlong), inside, foot);
 	}
 

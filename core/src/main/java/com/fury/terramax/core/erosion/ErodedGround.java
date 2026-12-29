@@ -193,6 +193,9 @@ public final class ErodedGround implements HeightField {
 			return Math.min(lowered, river.bed());
 		}
 
+		// The shore of a lake stays as high as its water.
+		lowered = Math.min(lowered, Math.max(river.side(), drainage.lakeSurfaceAt(worldX, worldZ)));
+
 		// The banks of a river that meets a lake at its level would shut it off from the water.
 		if (lowered < river.level() && river.level() == drainage.lakeSurfaceAt(worldX, worldZ)) {
 			return lowered;

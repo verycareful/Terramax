@@ -229,16 +229,8 @@ final class Rivers {
 		return FlowLattice.worldCell(square(x), square(z));
 	}
 
-	/** The pieces of a river that all have one footing. */
-	static List<Piece> pieces(final RiverStem stem, final Footing footing) {
-		Footing[] same = new Footing[stem.points()];
-		Arrays.fill(same, footing);
-
-		return pieces(stem, same);
-	}
-
 	/** @param footing of the piece that starts at each point, null for those to leave out */
-	private static List<Piece> pieces(final RiverStem stem, final Footing[] footing) {
+	static List<Piece> pieces(final RiverStem stem, final Footing[] footing) {
 		List<Piece> pieces = new ArrayList<>(stem.points() - 1);
 		double[] along = RiverStem.lengths(stem.x, stem.z);
 		double[] fall = falls(stem, along);

@@ -42,6 +42,7 @@ final class SteepReach {
 		this.stem = whole.startingAt(from);
 		double top = whole.level[from];
 		stem.endAt(to - from);
+		stem.refine(SunkLevels.SPACING);
 		stem.level = new double[stem.points()];
 		Arrays.fill(stem.level, top);
 	}
@@ -93,7 +94,8 @@ final class SteepReach {
 
 		try {
 			stem.level = levelsOn(ground);
-			mine.complete(Rivers.sorted(List.of(Rivers.pieces(stem, Footing.SUNK)), Rivers.Bounds.NONE));
+			Footing[] footing = SunkLevels.footing(stem, into == null ? null : into.stem);
+			mine.complete(Rivers.sorted(List.of(Rivers.pieces(stem, footing)), Rivers.Bounds.NONE));
 		} catch (RuntimeException | Error failure) {
 			// Later readers try again rather than wait for good.
 			laid.set(null);

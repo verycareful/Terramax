@@ -80,7 +80,7 @@ final class StreamSquare {
 		StreamSquare square = new StreamSquare(seed, map, ground, x, z);
 		List<RiverStem> streams = square.trace();
 
-		return Rivers.sorted(streams.stream().map(stem -> Rivers.pieces(stem, Footing.SUNK)).toList(),
+		return Rivers.sorted(streams.stream().map(stem -> Rivers.pieces(stem, SunkLevels.footing(stem, stem.into))).toList(),
 				new Rivers.Bounds(x * SIDE, z * SIDE, (x + 1) * SIDE, (z + 1) * SIDE));
 	}
 
@@ -239,6 +239,7 @@ final class StreamSquare {
 		stem.inLake = new boolean[points];
 		stem.strait = new boolean[points];
 		stem.floorsMeet = new boolean[points];
+		stem.refine(SunkLevels.SPACING);
 		stem.level = levels(stem);
 	}
 

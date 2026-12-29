@@ -3,6 +3,8 @@
 
 package com.fury.terramax.core.fluvial;
 
+import static com.fury.terramax.core.util.Interpolation.lerp;
+
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -237,6 +239,78 @@ final class RiverStem {
 		strait = Arrays.copyOf(strait, last + 1);
 		floorsMeet = Arrays.copyOf(floorsMeet, last + 1);
 		into = null;
+	}
+
+	/**
+	 * Puts points at most so far apart along the finished path, on a smooth curve through those it has.
+	 * For a river that is about to be laid into the ground: its levels have to be filled in after it.
+	 */
+	void refine(final double spacing) {
+		int pieces = points() - 1;
+		int[] parts = new int[pieces];
+		int count = 1;
+
+		for (int i = 0; i < pieces; i++) {
+			parts[i] = Math.max(1, (int) Math.ceil(Math.hypot(x[i + 1] - x[i], z[i + 1] - z[i]) / spacing));
+			count += parts[i];
+		}
+
+		int[] piece = new int[count];
+		double[] share = new double[count];
+		int at = 0;
+
+		for (int i = 0; i < pieces; i++) {
+			for (int part = 0; part < parts[i]; part++) {
+				piece[at] = i;
+				share[at++] = (double) part / parts[i];
+			}
+		}
+
+		piece[at] = pieces - 1;
+		share[at] = 1.0;
+		double[] fineX = curved(x, piece, share);
+		z = curved(z, piece, share);
+		x = fineX;
+		flow = between(flow, piece, share);
+		bed = between(bed, piece, share);
+		half = between(half, piece, share);
+		inLake = startOf(inLake, piece, share);
+		strait = startOf(strait, piece, share);
+		floorsMeet = startOf(floorsMeet, piece, share);
+	}
+
+	/** Values on a curve through all those given (Catmull and Rom). */
+	private static double[] curved(final double[] values, final int[] piece, final double[] share) {
+		double[] fine = new double[piece.length];
+		Arrays.setAll(fine, i -> {
+			double from = values[piece[i]];
+			double to = values[piece[i] + 1];
+			double before = values[Math.max(0, piece[i] - 1)];
+			double after = values[Math.min(values.length - 1, piece[i] + 2)];
+			double t = share[i];
+
+			return from + t / 2.0 * (to - before + t * (2.0 * before - 5.0 * from + 4.0 * to - after
+					+ t * (3.0 * (from - to) + after - before)));
+		});
+
+		return fine;
+	}
+
+	private static double[] between(final double[] values, final int[] piece, final double[] share) {
+		double[] fine = new double[piece.length];
+		Arrays.setAll(fine, i -> lerp(values[piece[i]], values[piece[i] + 1], share[i]));
+
+		return fine;
+	}
+
+	private static boolean[] startOf(final boolean[] values, final int[] piece, final double[] share) {
+		boolean[] fine = new boolean[piece.length];
+
+		for (int i = 0; i < fine.length; i++) {
+			fine[i] = values[share[i] < 1.0 ? piece[i] : piece[i] + 1];
+		}
+
+		return fine;
 	}
 
 	/** The river from one of its points on, as one of its own. Takes over what this one runs into. */
