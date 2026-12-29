@@ -22,8 +22,22 @@ import java.util.concurrent.TimeUnit;
  * solved.
  */
 final class SolveQueue {
-	/** Windows solved at once. Each needs about a gigabyte meanwhile. */
-	private static final int SOLVES_AT_ONCE = 2;
+	/** Windows solved at once where there is memory for it. */
+	private static final int MOST_SOLVES = 2;
+
+	private static final long MEGABYTE = 1L << 20;
+
+	/** Memory a window needs while it is solved. */
+	private static final long MEMORY_PER_SOLVE = 1_250 * MEGABYTE;
+
+	/** Memory left to the game, and to the rivers and the solved ground that are kept. */
+	private static final long MEMORY_FOR_THE_REST = 3_000 * MEGABYTE;
+
+	/**
+	 * Windows solved at once in this process, at least one. Decides how long the ground takes, never
+	 * how it turns out: a window depends on its place alone.
+	 */
+	private static final int SOLVES_AT_ONCE = solvesWithin(Runtime.getRuntime().maxMemory());
 
 	/** One core in this many works on an early window. The rest are left to the game. */
 	private static final int CORES_PER_EARLY_CORE = 4;
@@ -64,6 +78,10 @@ final class SolveQueue {
 	}
 
 	private SolveQueue() {
+	}
+
+	private static int solvesWithin(final long memory) {
+		return (int) Math.clamp((memory - MEMORY_FOR_THE_REST) / MEMORY_PER_SOLVE, 1, MOST_SOLVES);
 	}
 
 	private static ForkJoinPool oneCoreIn(final int cores) {

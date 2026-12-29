@@ -31,7 +31,7 @@ Biomes are then placed from plate type, elevation and erosion rather than from v
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 or newer for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 and the Terramax jar from the [releases page](https://github.com/verycareful/Terramax/releases) into the `mods` folder.
-3. Give Minecraft 8 GB of memory in the launcher (`-Xmx8G`). With 3 GB, creating a world runs out of memory and crashes.
+3. Give Minecraft 8 GB of memory in the launcher (`-Xmx8G`). With less than about 6 GB, new ground takes longer to make.
 4. Create a new world and pick the Terramax world type.
 
 Creating a world can take more than a minute, because the ground around the start is eroded first.
