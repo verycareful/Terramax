@@ -11,7 +11,10 @@ import com.mojang.datafixers.util.Pair;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -30,14 +33,19 @@ import org.jspecify.annotations.Nullable;
  * rest of the area would take minutes, so there coarser ground tells where to look, and only such
  * places are checked on the finished ground: close by, ground eroded on the coarsest grid, which
  * has the valleys, and farther out the ground before erosion.
+ *
+ * <p>The search runs on a thread of its own. Checking one place can take as long as solving new
+ * ground does, and the server must be able to go on without the answer.
  */
-final class BiomeSearch {
-	/**
-	 * Seconds after which the search is given up. It holds up the server, and a dedicated one ends
-	 * itself after 60. Solving the rivers of a new area can take most of that before it can begin.
-	 */
+public final class BiomeSearch {
+	/** Seconds after which no further place is looked at, counted from when the rivers around are solved. */
 	private static final long LONGEST_SECONDS = 15;
-	private static final long LONGEST_WITH_RIVERS_SECONDS = 45;
+
+	/**
+	 * Seconds that the server waits for an answer, whatever the search is in the middle of. A
+	 * dedicated server ends itself when it is held up for 60.
+	 */
+	private static final long LONGEST_WAIT_SECONDS = 45;
 
 	/** Least blocks between the places looked at. */
 	private static final int LEAST_STEP = 64;
@@ -53,6 +61,22 @@ final class BiomeSearch {
 	private final Predicate<Holder<Biome>> allowed;
 	private final List<ColumnPos> failed = new ArrayList<>();
 
+	/** Blocks out to which every place has been looked at. */
+	private volatile int reached;
+
+	/** Set once nobody waits for the answer any more. */
+	private volatile boolean abandoned;
+
+	/**
+	 * What a search came to.
+	 *
+	 * @param found    the biome and its place, or null if it was not found
+	 * @param complete whether the whole radius was searched, so that nothing found means there is none
+	 * @param reached  blocks out to which every place has been looked at
+	 */
+	public record Result(@Nullable Pair<BlockPos, Holder<Biome>> found, boolean complete, int reached) {
+	}
+
 	BiomeSearch(
 			final TerrainColumns columns, final Map<String, Holder<Biome>> biomes,
 			final Predicate<Holder<Biome>> allowed) {
@@ -62,16 +86,53 @@ final class BiomeSearch {
 	}
 
 	/** Not always the very nearest: erosion can bring the biome to a place that did not look like it. */
-	@Nullable Pair<BlockPos, Holder<Biome>> nearest(
-			final BlockPos origin, final int radius, final int wantedStep) {
+	Result nearest(final BlockPos origin, final int radius, final int wantedStep) {
 		if (biomes.values().stream().noneMatch(allowed)) {
-			return null;
+			return new Result(null, true, radius);
 		}
 
-		int step = Math.max(wantedStep, LEAST_STEP);
-		long latest = System.nanoTime() + TimeUnit.SECONDS.toNanos(LONGEST_WITH_RIVERS_SECONDS);
+		CompletableFuture<Result> answer = new CompletableFuture<>();
+		Thread searcher = new Thread(() -> {
+			try {
+				answer.complete(search(origin, radius, Math.max(wantedStep, LEAST_STEP)));
+			} catch (Throwable failure) {
+				answer.completeExceptionally(failure);
+			}
+		}, "terramax-biome-search");
+		searcher.setDaemon(true);
+		searcher.start();
+
+		return await(answer);
+	}
+
+	private Result await(final CompletableFuture<Result> answer) {
+		try {
+			return answer.get(LONGEST_WAIT_SECONDS, TimeUnit.SECONDS);
+		} catch (TimeoutException late) {
+			return givenUp();
+		} catch (InterruptedException stopped) {
+			Thread.currentThread().interrupt();
+
+			return givenUp();
+		} catch (ExecutionException failure) {
+			throw new IllegalStateException("The search for a biome failed", failure.getCause());
+		} finally {
+			abandoned = true;
+		}
+	}
+
+	private Result givenUp() {
+		// A search nobody waits for any more has been reported already.
+		if (!abandoned) {
+			Terramax.LOGGER.warn("Gave up looking for a biome {} blocks out", reached);
+		}
+
+		return new Result(null, false, reached);
+	}
+
+	private Result search(final BlockPos origin, final int radius, final int step) {
 		columns.world().drainage().sample(origin.getX(), origin.getZ());
-		long deadline = Math.min(latest, System.nanoTime() + TimeUnit.SECONDS.toNanos(LONGEST_SECONDS));
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(LONGEST_SECONDS);
 
 		for (int ring = 0; ring * step <= radius; ring++) {
 			boolean close = ring * step <= CLOSE;
@@ -79,25 +140,31 @@ final class BiomeSearch {
 					.filter(place -> allowed.test(biomes.get(expectedAt(place, close)))).toList();
 
 			for (ColumnPos place : likely) {
-				if (System.nanoTime() > deadline) {
-					break;
+				if (isOver(deadline)) {
+					return givenUp();
 				}
 
 				Holder<Biome> found = isNearFailed(place) ? null : check(place);
 
 				if (found != null) {
 					int top = TerrainColumns.topBlockOf(columns.at(place.x(), place.z()).surface());
-					return Pair.of(new BlockPos(place.x(), top, place.z()), found);
+
+					return new Result(Pair.of(new BlockPos(place.x(), top, place.z()), found), true, reached);
 				}
 			}
 
-			if (System.nanoTime() > deadline) {
-				Terramax.LOGGER.warn("Gave up looking for a biome {} blocks out", ring * step);
-				return null;
+			reached = ring * step;
+
+			if (isOver(deadline)) {
+				return givenUp();
 			}
 		}
 
-		return null;
+		return new Result(null, true, radius);
+	}
+
+	private boolean isOver(final long deadline) {
+		return abandoned || System.nanoTime() - deadline > 0L;
 	}
 
 	/** The biome of the finished ground if it is one looked for, else null. */

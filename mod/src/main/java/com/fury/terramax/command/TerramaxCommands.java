@@ -3,6 +3,9 @@
 
 package com.fury.terramax.command;
 
+import com.fury.terramax.worldgen.BiomeSearch;
+import com.fury.terramax.worldgen.TerramaxBiomeSource;
+
 import com.google.common.base.Stopwatch;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -20,6 +23,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ColumnPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.biome.Biome;
 
@@ -120,14 +124,16 @@ public final class TerramaxCommands {
 				"Searching for " + target.asPrintable() + " within " + radius + " blocks (step " + step + ")..."));
 
 		Stopwatch stopwatch = Stopwatch.createStarted(Util.TICKER);
-		Pair<BlockPos, Holder<Biome>> nearest =
-				source.getLevel().findClosestBiome3d(target, origin, radius, step, VERTICAL_STEP);
+		BiomeSearch.Result result = search(source.getLevel(), target, origin, radius, step);
 		stopwatch.stop();
+		Pair<BlockPos, Holder<Biome>> nearest = result.found();
 
 		if (nearest == null) {
-			source.sendFailure(Component.literal(
-					"No " + target.asPrintable() + " within " + radius + " blocks. Searched in "
-							+ stopwatch.elapsed().toSeconds() + "s."));
+			source.sendFailure(Component.literal(result.complete()
+					? "No " + target.asPrintable() + " within " + radius + " blocks. Searched in "
+							+ stopwatch.elapsed().toSeconds() + "s."
+					: "Gave up after " + stopwatch.elapsed().toSeconds() + "s: no " + target.asPrintable()
+							+ " within " + result.reached() + " blocks, and there was no time to look further."));
 			return 0;
 		}
 
@@ -140,5 +146,17 @@ public final class TerramaxCommands {
 						+ " (" + distance + " blocks away, " + stopwatch.elapsed().toSeconds() + "s)"), false);
 
 		return 1;
+	}
+
+	private static BiomeSearch.Result search(
+			final ServerLevel level, final ResourceOrTagArgument.Result<Biome> target,
+			final BlockPos origin, final int radius, final int step) {
+		if (level.getChunkSource().getGenerator().getBiomeSource() instanceof TerramaxBiomeSource terramax) {
+			return terramax.search(origin, radius, step, target, level.getChunkSource().randomState());
+		}
+
+		// Any other world is searched to the end.
+		return new BiomeSearch.Result(
+				level.findClosestBiome3d(target, origin, radius, step, VERTICAL_STEP), true, radius);
 	}
 }

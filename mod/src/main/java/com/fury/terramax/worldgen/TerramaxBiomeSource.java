@@ -113,8 +113,15 @@ public final class TerramaxBiomeSource extends BiomeSource {
 			final BlockPos origin, final int searchRadius, final int sampleResolutionHorizontal,
 			final int sampleResolutionVertical, final Predicate<Holder<Biome>> allowed,
 			final RandomState randomState, final LevelReader level) {
+		return search(origin, searchRadius, sampleResolutionHorizontal, allowed, randomState).found();
+	}
+
+	/** The same search, which also tells whether it was given up before its end. */
+	public BiomeSearch.Result search(
+			final BlockPos origin, final int radius, final int step,
+			final Predicate<Holder<Biome>> allowed, final RandomState randomState) {
 		return new BiomeSearch(
 				((TerrainSource) (Object) randomState).terramax$columns(generationVersion), biomes, allowed)
-				.nearest(origin, searchRadius, sampleResolutionHorizontal);
+				.nearest(origin, radius, step);
 	}
 }
