@@ -86,6 +86,11 @@ public final class TerrainHeight implements HeightField {
 		ground.prepareFor(travellers);
 	}
 
+	/** The world is being closed. See {@link ErodedGround#leave}. */
+	public void leave() {
+		ground.leave();
+	}
+
 	/** Keeps solved ground here. See {@link ErodedGround#keepIn}. */
 	public void keepIn(final SolvedStore<ErodedWindow> store) {
 		ground.keepIn(store);

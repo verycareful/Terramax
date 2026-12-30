@@ -76,6 +76,9 @@ public final class ErodedGround implements HeightField {
 
 	private volatile SolvedStore<ErodedWindow> store = SolvedStore.none();
 
+	/** Whether the world has been closed. */
+	private volatile boolean left;
+
 	/** Solves the window around a centre. */
 	@FunctionalInterface
 	public interface Solve {
@@ -299,6 +302,12 @@ public final class ErodedGround implements HeightField {
 		SolveQueue.SHARED.offerEarly(earlySource);
 	}
 
+	/** The world is being closed. What is still to be solved of it waits for every world that is open. */
+	public void leave() {
+		prepareFor(List.of());
+		left = true;
+	}
+
 	private Optional<SolveQueue.EarlySolve> nextEarly() {
 		synchronized (windows) {
 			for (WindowForecast.Wanted window : early) {
@@ -505,7 +514,7 @@ public final class ErodedGround implements HeightField {
 		// solves that take seconds. The queue asks for early windows while it holds its own lock,
 		// so it is never called from inside the lock above.
 		if (!load(fresh, indexX, indexZ)) {
-			SolveQueue.SHARED.submit(() -> solve(fresh, indexX, indexZ));
+			SolveQueue.SHARED.submit(() -> solve(fresh, indexX, indexZ), () -> left);
 		}
 
 		return fresh;

@@ -6,7 +6,6 @@ package com.fury.terramax.worldgen;
 import com.fury.terramax.core.erosion.Traveller;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -98,8 +97,10 @@ public final class GroundAhead {
 
 	private void stop(final MinecraftServer server) {
 		for (ServerLevel level : server.getAllLevels()) {
-			TerrainColumns.of(level).ifPresent(columns ->
-					columns.world().terrain().prepareFor(List.of()));
+			TerrainColumns.of(level).ifPresent(columns -> {
+				columns.world().terrain().leave();
+				columns.world().roughTerrain().leave();
+			});
 		}
 
 		lastSeen = Map.of();
