@@ -3,6 +3,7 @@
 
 package com.fury.terramax.pause;
 
+import com.fury.terramax.Terramax;
 import com.fury.terramax.worldgen.GroundAhead;
 import com.fury.terramax.worldgen.TerrainColumns;
 
@@ -72,14 +73,25 @@ public final class SafePause {
 	private static void tellAll() {
 		for (LandRequest request : REQUESTS) {
 			if (request.isDone()) {
-				request.release().forEach(player -> letGo(player, request.hasFailed()));
+				request.release().forEach(player -> tell(player, () -> letGo(player, request.hasFailed())));
 			} else {
 				LandWaitPayload state = request.state();
-				request.held().forEach(player -> ServerPlayNetworking.send(player.player, state));
+				request.held().forEach(player ->
+						tell(player, () -> ServerPlayNetworking.send(player.player, state)));
 			}
 		}
 
 		REQUESTS.removeIf(LandRequest::isForgotten);
+	}
+
+	/** Goes on whatever happens: a failure that got out would end the news for every player, for good. */
+	private static void tell(final ServerGamePacketListenerImpl player, final Runnable news) {
+		try {
+			news.run();
+		} catch (RuntimeException failure) {
+			Terramax.LOGGER.error("Could not tell {} about the land they wait for",
+					player.player.getScoreboardName(), failure);
+		}
 	}
 
 	private static void letGo(final ServerGamePacketListenerImpl player, final boolean failed) {
