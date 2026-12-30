@@ -3,7 +3,7 @@
 	"id": "terramax",
 	"version": "${version}",
 	"name": "Terramax",
-	"description": "Adds grounded, earthlike biomes alongside vanilla ones, and edits vanilla biomes.",
+	"description": "Adds a world type with continents and mountains from tectonic plates, simulated erosion, rivers and lakes. Vanilla worlds stay as they are.",
 	"authors": [
 		"Fury"
 	],
