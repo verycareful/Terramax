@@ -2,37 +2,125 @@
 
 All notable changes to Terramax are documented here.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses plain [semantic versioning](https://semver.org/spec/v2.0.0.html). Fabric resolves mod dependencies with semver, so version strings stay in `MAJOR.MINOR.PATCH` form.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions have four parts, `MAJOR.MAJOR.MINOR.PATCH`, and everything below 1.0.0.0 is a pre-release.
 
 ## [Unreleased]
 
-Version `0.1.0` is in development. Nothing has been released yet, and the mod is not playable.
+## [0.1.0.0] - 2026-12-30 07:37 IST
 
-### Added
+The first release. Terramax adds a world type for Minecraft 26.3 whose land comes from simulated plate tectonics, climate and erosion.
 
-- Fabric mod scaffold targeting Minecraft 26.3, Fabric Loader 0.20.1, Fabric API 0.170.0+26.3, on Java 25.
-- `terramax:steppe` biome: cold, dry, open grassland. Tall grass only, with no trees, flowers, or extra vegetation. Precipitation disabled so it reads as arid rather than merely cold. Horses and rabbits are the only passive spawns.
-- Datagen pipeline emitting biome definitions to `src/main/generated`.
-- `/terramax locate <biome> [radius] [step]`, a biome search that reaches far beyond vanilla's `/locate biome`. Vanilla hardcodes `MAX_BIOME_SEARCH_RADIUS = 6400` with no way to raise it, which is unusable at the scales Terramax targets. Defaults to 64000 blocks at step 64, and takes a radius up to 10,000,000.
-- `terramax:tectonic` world type: tectonic plates, mountain ranges, collision plateaus, volcanic hotspots and rivers, from y=-256 to y=2032 with the sea at 63. The ground is rock under soil, sand and gravel, over a bedrock floor, with the steppe as its only biome.
-- Mountains shaped by simulated erosion: rivers cut the ground while it rises, which leaves branching ridges and valleys that join. Each kind of range wears in its own way, and old ranges are lower and rounder than young ones. The ranges where continents collide are the steepest and the highest, up to about 1,800 blocks above the sea. High lakes sit in basins with raised rims.
-- Rock with a history: beds of limestone, sandstone and shale lie on old gneiss and schist, are raised and folded where plates meet, and are pierced by granite from below. Volcanoes are built of lava and ash. Each rock has its own strength, so hard ones stand as cliffs and soft ones wear into gentle slopes, and what shows at the surface is what the erosion has uncovered. Mountains rise only as far as the crust under them can carry. The blocks show the rock from the surface down to the bedrock. Until the rocks have blocks of their own, coloured concrete stands in for them: light gray for limestone, gray for shale, yellow for sandstone, cyan for gneiss, green for schist, pink for granite, brown for lava and black for ash. The sandstone of rifts is Minecraft's own. Vanilla's scattered blobs of stone, dirt and gravel are left out, and ores stay, except inside sandstone.
-- Loose ground: rock breaks up, slides downhill and settles. Rubble gathers under cliffs, soil fills hollows and gentle ground, and hard rock and the steepest faces stay bare. How much stays follows from slope, temperature and rain, so wet hillsides hold soil where desert ones are stripped. It shapes the ground, and soil and rubble lie on it as blocks.
-- Ground cover that follows from what brought it there. Grass closes over soil where there is rain, and thins to coarse dirt in dry and cold country. About a fifth of the land or less is true desert, with sand in hollows and behind hills, sandstone under it, and a pale desert gravel, white terracotta for now, in clumps and streaks where the wind sweeps the ground. Waves shape the coasts: wide sand on open shores, gravel on steep ones, bare rock where cliffs meet the water, and mud in sheltered bays. The sea floor goes from sand to mud to clay with depth. Rivers that have cut into the ground show gravel beds. Worlds created before this keep their bare rock.
-- Snow and ice that follow from temperature, snowfall, shelter and slope. High peaks are white, with bare rock on the faces too steep to hold snow and ice in the gullies between them. Snow lasts where it is colder than about -4 C, lower down where much falls, and thins out to single layers at its edge. Deep, sheltered hollows hold powder snow, which gives way underfoot. The polar sea is frozen, and water in warm country stays open at any height, where the game would freeze it from about y=160 up.
-- Rivers and lakes that hold water at their own height above the sea. Rivers wind in wide loops on flat land and run straight where it is steep, from about 6 blocks wide to about 100 as they gather water, over gravel, sand or mud. They stand in level pools that step down one or a few blocks at a time, with waterfalls where the ground drops: the tallest found is about 110 blocks. Lakes and rivers freeze where it is cold enough.
-- New worlds start on dry land beside mountains, with ground at least 400 blocks above the sea within 3,000 blocks. Creating a world takes well under a minute on a 12-core processor, most of it eroding the ground around the start. Loading one takes seconds.
-- Ground is eroded in squares of 2,048 blocks the first time it is needed. The squares a player is heading for are eroded ahead of time, on a quarter of the processor, or half of it when they are needed soon, and then the ground around players. On a 12-core processor, flying at 33 blocks a second meets finished ground all the way. Much faster flight, or a teleport, can still arrive first and wait for several seconds to about a minute, depending on the processor. A player who flies into chunks that do not exist yet holds up the whole server until they do.
-- Eroded ground is kept in the world, in `terramax/windows` inside the folder of its dimension, so a restart does not erode it again: new chunks on ground eroded before a restart took 4 seconds for 289 of them in place of 18. A square takes about 3 MB, some 3% of the chunks that fill it, and the folder grows with the world. It can be deleted at any time. Files that are damaged, or written by a build with other terrain code, are ignored and their ground is eroded again.
-- Chunk generation skips the empty air above the ground, which makes a chunk about a tenth faster. The blocks are identical with and without it.
-- Each world stores the version of the terrain it was created with, so that from 1.0.0.0 on a release can change the terrain without cutting through existing worlds.
-- `/terramax probe [column]`, which compares the generated ground, its cover, its snow and ice and its rocks with the terrain model while the server keeps running, and `/terramax time <column>`, which times a square of new chunks in any world.
-- GitHub Actions workflow building on Ubuntu with JDK 25.
-
-### Notes
+Status: early development, playable.
 
 **Worlds made with a version below 1.0.0.0 are not carried forward.** Any 0.x update may change the terrain, so new chunks may not line up with the ones already there. Stay on the version a world was made with, or start a new world after updating.
 
-Terramax does not use Minecraft's default world settings: it is a world type of its own, with terrain built and tuned in a standalone simulator. Vanilla worlds generate exactly as they do without the mod.
+Know before you start:
 
-An earlier approach that layered custom biomes onto vanilla's generator was abandoned before release. It could not deliver most of the intended biome set: a biome cannot control its own terrain shape in Minecraft, so landforms such as fjords, highlands and foothills are not expressible as climate niches. None of that work reached a released version.
+- Structures do not generate in the overworld of a Terramax world: no villages, no strongholds. Without a stronghold there is no way to the End in survival. The Nether is Minecraft's own.
+- Making new land is heavy work. Creating a world takes about one to two minutes on a 12-core processor, and longer on a smaller one. Give Minecraft 8 GB of memory.
+- Mods that improve performance without touching world generation generally work. Mods that change how chunks are generated may clash with Terramax, and mods that draw distant land from the seed may not show Terramax's land.
+
+### Added
+
+#### World type
+
+- The Terramax world type (`terramax:tectonic`), chosen when creating a world. The overworld reaches from y=-256 to y=2032, with the sea at 63. The Nether and the End are Minecraft's own, and worlds of other types generate exactly as they do without the mod.
+- The seed decides where the equator lies, so one world starts in the cold and another in the tropics. Pole and equator are 1,200,000 blocks apart, and past the pole it gets warmer again.
+- New worlds start on dry land beside mountains, with ground at least 400 blocks above the sea within about 3,000 blocks.
+- Each world stores the version of the terrain it was created with, so that from 1.0.0.0 on a release can change the terrain without cutting through existing worlds.
+
+#### Mountains and landforms
+
+- Tectonic plates of very different sizes, up to about 100,000 blocks across, each with its own direction of movement. A plate can carry both continent and ocean, so many coasts are quiet ones far from any plate edge.
+- Ranges and valleys that follow from what plates do to each other:
+  - Great ranges where continents collide, with a shallow basin and foothills in front of the main wall and a high plateau behind it where the collision is hard.
+  - Volcanic ranges along coasts where ocean floor dives under a continent, with a trench offshore, and volcanic island chains where it dives under other ocean floor.
+  - Rift valleys between raised shoulders, and basin and range country, where stretched land has broken into rows of tilted blocks.
+  - Old worn ranges, the remains of collisions long over, winding through the middle of continents.
+  - Ridges along faults where plates slide past each other, and ridges in the middle of oceans.
+  - Volcanoes over hotspots, away from plate edges: chains of islands that get older and lower along the movement of the plate, and broad swells with a caldera on land.
+- Plains, rolling hills, hills, plateaus, mesas and plains with rock domes in between. Dry climates keep the sharp shapes, and wet ones wear them into hills.
+- Mountains shaped by simulated erosion. Rivers cut the ground while it rises, which leaves branching ridges and valleys that join. Each kind of range wears in its own way, and old ranges are lower and rounder than young ones. The highest peaks stand about 1,800 blocks above the sea.
+- Loose ground: rock breaks up, slides downhill and settles. Rubble gathers under cliffs, soil fills hollows and gentle ground, and hard rock and the steepest faces stay bare.
+
+#### Climate
+
+- Temperature from latitude and height. Winds blow as they do on Earth, with trade winds, westerlies and polar easterlies, and bend around mountains. Air takes up water over the sea and rains it out where it climbs, so the side of a range that faces the wind is green and the side behind it is dry and warmer.
+- Snow and ice that follow from temperature, snowfall, shelter and slope. Snow lasts where it is colder than about -4 C and thins out to single layers at its edge. Faces too steep for snow show bare rock, with ice in sheltered gullies. Deep, sheltered hollows hold powder snow, which gives way underfoot.
+- Seas, lakes and rivers freeze by how cold their place is, small streams sooner than large rivers. Water in warm country stays open at any height.
+
+#### Rivers and lakes
+
+- Rivers fed by the rain that falls on their land. Small streams rise from springs one block wide, follow the valleys and grow as they gather water. The largest rivers are about 100 blocks wide.
+- Rivers wind in wide loops on flat land and run straighter where it is steep. They stand in level pools that step down one or a few blocks at a time, with waterfalls where the ground drops, some of them very tall. Large rivers can saw canyons through ridges.
+- Lakes at their own heights, which end at the natural rim of their basin and overflow at its lowest point.
+- Basins with no way out to the sea. By climate they are dry, hold a lake that never overflows, or fill up and spill. Some lie below the level of the sea and are still dry land.
+
+#### Biomes
+
+- All of vanilla's surface biomes, chosen for each place by its landform, warmth and rain instead of by climate noise. About a fifth of the land has a rarer variant, such as a pale garden in a dark forest. Mushroom fields are much rarer.
+- Shores, foothills, steep faces, river plains, lake shores, foggy coasts and dry lake floors can have biomes of their own. Swamps lie only on wet, level ground in warm and hot country.
+- `terramax:steppe`, a new biome: cold, dry, open grassland without trees or flowers, with horses and rabbits.
+- Ground cover that follows from what brought it there. Grass thins to coarse dirt in dry and cold country. Deserts have sand in hollows and behind hills, sandstone under it, and gravel where the wind sweeps the ground. Waves shape the coasts: wide sand on open shores, gravel on steep ones, bare rock at cliffs and mud in sheltered bays. The sea floor goes from sand to mud to clay with depth.
+
+#### Rocks and ores
+
+- Ten rocks, each with a block of its own: limestone, shale, lowland, mountain and rift sandstone, gneiss, schist, mountain granite, flow basalt and ash stone. There is also desert gravel, which falls as gravel does.
+- Rock with a history. Beds of limestone, sandstone and shale lie on old gneiss and schist, are raised and folded where plates meet, and are pierced by granite from below. Volcanoes are built of lava and ash. Hard rock stands as cliffs, soft rock wears into gentle slopes, and what shows at the surface is what erosion has uncovered. Digging down passes through several rocks.
+- Ores in the rocks they belong to, 40 blocks in all, with the drops and tools of vanilla's ores. Coal, for example, lies in limestone, sandstone and shale, and emerald in schist and granite. Coal, iron, copper, gold, lapis and emerald reach up into high mountains, while redstone and diamond stay deep.
+- Quartz ore in the overworld, in gneiss, schist and granite above the level of the sea.
+- Deepslate in the shale of great ranges, their foothills and old worn ranges, always under the surface.
+- 192 building blocks made from the rocks. Every rock has stairs, a slab and a wall, smooth, polished and brick forms, and four chiseled blocks with carvings of its own, such as an ammonite in limestone or rope lava in basalt. Granite, gneiss and flow basalt also come cobbled. All of them can be made at the crafting table or the stonecutter, apart from smooth rock, which can be smelted or cut, and three of the four carvings, which need the stonecutter.
+- Recipes that take these rocks where vanilla asks for its own stone, from stone tools and furnaces to pistons, repeaters, diorite and andesite. Vanilla's recipes stay as they are.
+- A creative tab with every block of the mod.
+- New pictures for vanilla's ores in stone and deepslate, to match the ones in Terramax's rocks. These show in every world, not only Terramax ones.
+
+#### Caves
+
+- Vanilla's caverns, tunnels and noodle caves under Terramax's ground. They are dry, also under the sea, with lava below y=-236. They open to the surface only on gentle ground away from water. Ravines and cave biomes such as lush caves are not in yet.
+
+#### Making the land
+
+- A loading screen that shows the land being made: a map from above on which mountains rise, rivers appear and biomes spread, with a line for each step and 70 tips.
+- A safe pause. When a player flies, teleports, respawns or steps through a portal into land that is not made yet, the same screen comes up and says that they are safe. Nothing can hurt them until the land is there. A world played alone pauses as a whole. On a server the others play on, and the screen has no map.
+- Land is made ahead of players where they are heading, and around where a player in the Nether would come out, so that most travel never meets the pause.
+- Finished ground and rivers are kept in the world, in the `terramax` folder of its dimension, so a restart does not make them again. A square of 2,048 blocks takes about 3 MB, and the folder grows with the world. It can be deleted at any time while the world is closed. Damaged files, and files from a build with other terrain code, are made again.
+- With less than about 6 GB of memory, land is made one square at a time, which is slower but does not run out of memory as easily.
+
+#### Commands and debugging
+
+- `/terramax locate <biome> [radius] [step]` looks for a biome much farther out than `/locate biome`, which stops at 6,400 blocks: 64,000 by default and up to 10,000,000. In a Terramax world it gives up after at most 45 seconds and says how far it got. The server waits for it meanwhile.
+- `/terramax probe [column]` compares generated chunks with the terrain model, and `/terramax time <column>` times a square of new chunks. Both are for development. All three commands need the permission that `/locate` needs.
+- A section for the F3 screen, `terramax:place`, with the climate, landform, rock, ground cover, water and nearest river at the player's place. It can be switched on in the debug options, in worlds the game runs itself.
+
+#### Project
+
+- Three modules: `core` holds all the terrain maths and does not depend on Minecraft, `mod` is the Fabric mod, and `sim` is a desktop simulator that draws the same terrain as maps, cross sections and measurements (`./gradlew :sim:viewer`).
+- Builds against Fabric Loader 0.20.1 and Fabric API 0.170.0+26.3, on Java 25.
+- A contributing guide, and issue forms for bugs and features.
+- GitHub Actions workflows that build every push and publish a release for each version tag.
+
+### Known issues
+
+- In rare places the water of a river stands a few blocks above lower ground beside it, mostly at falls and where a side river joins.
+- Two small streams can cross without joining. The checks below found this twice.
+- Small lakes can have straight sides and square corners.
+- Badlands lie on plain sand and rock, without their layers of terracotta.
+- Snow can fall on cool meadows without settling.
+- `/locate biome` and `/terramax locate` find beaches and other coasts only on land that has been made already.
+- Minecraft warns that a new Terramax world uses experimental settings.
+
+### Results
+
+The project has no automated tests. The build passes on Linux with Java 25.
+
+The terrain was checked in three worlds, seeds 1, 3 and 5:
+
+- 160,000 columns came out the same whatever order they were asked for in.
+- 12,032 rivers that two neighbouring areas both work out were identical in each pair.
+- No river rises on its way down, and 2 pairs of rivers cross without joining, both in seed 5.
+- No water stood above dry ground beside it at the three places looked at, one in each world, with about 109,000 columns of river between them.
+- The first land at a new place took 42 seconds on a 12-core processor, and the next two squares 11 seconds.
+
+[Unreleased]: https://github.com/verycareful/Terramax/compare/0.1.0.0...HEAD
+[0.1.0.0]: https://github.com/verycareful/Terramax/releases/tag/0.1.0.0

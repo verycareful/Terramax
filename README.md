@@ -5,7 +5,7 @@
 [![Fabric API](https://img.shields.io/badge/Fabric%20API-0.170.0%2B26.3-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric)
 [![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.20.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
-[![Version](https://img.shields.io/badge/version-0.1.0-blue?style=flat-square)](gradle.properties)
+[![Version](https://img.shields.io/badge/version-0.1.0.0-blue?style=flat-square)](gradle.properties)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square)](LICENSE.txt)
 [![Status: Early Development](https://img.shields.io/badge/Status-Early%20Development-orange?style=flat-square)](.)
 
@@ -15,7 +15,7 @@ A Fabric mod for Minecraft **26.3** that generates worlds from a simulated tecto
 
 Terramax does not use Minecraft's default world generator. It ships its own world type, selectable at world creation. Vanilla worlds are untouched.
 
-> **Status: early development, playable.** Terrain, rivers and lakes, biomes, rocks and ores are in. Structures such as villages and strongholds do not generate in Terramax worlds yet.
+> **Status: early development, playable.** Terrain, rivers and lakes, biomes, rocks and ores are in. Structures such as villages and strongholds do not generate in Terramax worlds yet, so the End cannot be reached in survival.
 
 > **Worlds made with a version below 1.0.0.0 are not carried forward.** Any 0.x update may change the terrain, so new chunks may not line up with the ones you already have. Stay on the version a world was made with, or start a new world after updating.
 
@@ -23,9 +23,9 @@ Terramax does not use Minecraft's default world generator. It ships its own worl
 
 Terrain begins with tectonic plates: centres scattered by Poisson disk sampling, cells resolved as a Voronoi diagram, and relief driven by what happens at the boundaries between them. Convergent boundaries raise mountains, divergent boundaries open rifts, transform boundaries shear flat. Domain warping is applied before every plate lookup so the result reads as coastline rather than as polygons.
 
-Plate centres sit roughly 100,000 blocks apart, and the dimension runs from y=-256 to y=2032. Together those give continental proportions and real alpine relief, at the cost of a chunk generator that has to be careful about what it evaluates.
+Plate centres sit roughly 40,000 blocks apart, the largest plates are about 100,000 blocks across, and the dimension runs from y=-256 to y=2032. Together those give continental proportions and real alpine relief, at the cost of a chunk generator that has to be careful about what it evaluates.
 
-Biomes are then placed from plate type, elevation and erosion rather than from vanilla's climate noise. This matters because a biome cannot control its own terrain shape in Minecraft: landforms like fjords, highlands and foothills are terrain features, not climate niches, and no amount of temperature and humidity tuning will produce them.
+Biomes are then placed by landform, warmth and rain on the finished ground rather than from vanilla's climate noise. This matters because a biome cannot control its own terrain shape in Minecraft: landforms like fjords, highlands and foothills are terrain features, not climate niches, and no amount of temperature and humidity tuning will produce them.
 
 ## Installing
 
@@ -35,6 +35,12 @@ Biomes are then placed from plate type, elevation and erosion rather than from v
 4. Create a new world and pick the Terramax world type.
 
 Creating a world can take more than a minute, because the ground around the start is eroded first.
+
+## Compatibility
+
+- Mods that improve performance without touching world generation generally work.
+- Mods that change how chunks are generated may clash with Terramax.
+- Mods that draw distant land from the seed may not show Terramax's land.
 
 ## Building
 
