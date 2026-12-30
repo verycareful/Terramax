@@ -23,7 +23,11 @@
 		]
 	},
 	"mixins": [
-		"terramax.mixins.json"
+		"terramax.mixins.json",
+		{
+			"config": "terramax.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

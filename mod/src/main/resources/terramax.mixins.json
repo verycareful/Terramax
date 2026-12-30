@@ -8,11 +8,14 @@
 		"ChunkGeneratorStructureStateMixin",
 		"ClimateSamplerMixin",
 		"CompileContextMixin",
+		"EntityMixin",
 		"MaterialRuleContextMixin",
 		"NoiseBasedChunkGeneratorMixin",
 		"NoiseRouterDataAccessor",
 		"RandomStateMixin",
-		"ServerLevelMixin"
+		"ServerGamePacketListenerImplMixin",
+		"ServerLevelMixin",
+		"ServerPlayerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

@@ -3,7 +3,6 @@
 
 package com.fury.terramax.core.erosion;
 
-import com.fury.terramax.core.util.SharedTiles;
 import static com.fury.terramax.core.util.Interpolation.lerp;
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
@@ -13,6 +12,13 @@ import com.fury.terramax.core.climate.WindField;
 import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.geology.RockHistory;
 import com.fury.terramax.core.terrain.UpliftHeight;
+import com.fury.terramax.core.util.SharedTiles;
+import com.fury.terramax.core.watch.LandStep;
+import com.fury.terramax.core.watch.LandWatch;
+import com.fury.terramax.core.watch.Making;
+import com.fury.terramax.core.watch.Relief;
+import java.util.Optional;
+import java.util.function.DoubleConsumer;
 import java.util.stream.IntStream;
 
 /**
@@ -28,6 +34,14 @@ import java.util.stream.IntStream;
 public final class WindowSolver {
 	/** Height of the sea, where cutting stops but in closed basins below it. */
 	static final double SHORE = 0.0;
+
+	/** Shares of the time for a window's surroundings after which each of their parts is there. */
+	private static final double RIVERS_SHAPED = 0.1;
+	private static final double UPLIFT_READ = 0.13;
+	private static final double STYLES_READ = 0.18;
+
+	/** Blocks between the heights shown to a watcher. */
+	static final double SHOWN_CELL = 8.0;
 
 	/** Blocks between the nodes rivers are looked up at for the finished ground. */
 	private static final double RIVER_CELL = 16.0;
@@ -58,6 +72,7 @@ public final class WindowSolver {
 	private final TemperatureField temperature;
 	private final ErosionSettings settings;
 	private final ErosionNoise noise;
+	private final LandWatch watch;
 	private final RockHistory history;
 	private final RockField rocks;
 	private final PrevailingWind wind;
@@ -65,11 +80,15 @@ public final class WindowSolver {
 	private final Lookups forWindows;
 	private final Lookups forRough;
 
-	/** @param rain on a lattice fine enough to tell the two sides of a range apart */
+	/**
+	 * @param rain  on a lattice fine enough to tell the two sides of a range apart
+	 * @param watch told how far each window is
+	 */
 	public WindowSolver(
 			final long seed, final UpliftHeight uplift, final DrainageMap drainage,
 			final MoistureField rain, final TemperatureField temperature,
-			final WindField wind, final ErosionSettings settings) {
+			final WindField wind, final ErosionSettings settings, final LandWatch watch) {
+		this.watch = watch;
 		this.seed = seed;
 		this.uplift = uplift;
 		this.drainage = drainage;
@@ -132,25 +151,67 @@ public final class WindowSolver {
 		ErosionSettings.Window window = settings.window();
 		double usable = window.spacing();
 		double fineHalf = usable + window.fineMargin();
+		Optional<Making> making = watch.of(centreX, centreZ);
+		making.ifPresent(notes -> notes.reach(LandStep.RIVERS, 0.0));
 		Surroundings around = surroundings(
-				forWindows, centreX, centreZ, fineHalf + window.wideMargin());
+				forWindows, centreX, centreZ, fineHalf + window.wideMargin(),
+				done -> making.ifPresent(notes -> notes.reach(LandStep.RIVERS, done)));
 		ErosionSettings.Stage fine = settings.fine();
-		Eroded eroded = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin());
+		Eroded eroded = erodeCoarsely(around, centreX, centreZ, fineHalf + window.wideMargin(),
+				telling(making, LandStep.VALLEYS, 0.0, 1.0));
+		double worn = 0.0;
 
 		for (double cell = settings.coarse().cell() / 2.0; cell >= fine.cell(); cell /= 2.0) {
+			double share = shareOfWear(cell, fine.cell());
 			eroded = erode(around, eroded.grid(),
-					new ErosionGrid(seed, cell, centreX, centreZ, fineHalf), fine);
+					new ErosionGrid(seed, cell, centreX, centreZ, fineHalf), fine,
+					telling(making, LandStep.WEAR, worn, share));
+			worn += share;
 		}
 
 		ErosionGrid grid = eroded.grid();
 		DebrisStage debris = new DebrisStage(grid, eroded.ground(), settings.debris());
-		debris.run(climate(around, grid));
+		Telling settling = telling(making, LandStep.LOOSE_ROCK, 0.0, 1.0);
+		debris.run(climate(around, grid),
+				step -> settling.stands(grid, (double) step / settings.debris().steps()));
 
 		return new ErodedWindow(
 				KeptHeights.of(grid, seed, centreX, centreZ, usable),
 				KeptDebris.of(grid, debris, seed, centreX, centreZ, usable),
 				ExposureGrid.of(grid, around.rivers()::isKeptFromSea, wind, centreX, centreZ, fineHalf, usable),
 				around.rivers().lakes().crop(centreX, centreZ, usable));
+	}
+
+	/** Tells a watcher how a grid stands, and what share of its steps are done. */
+	@FunctionalInterface
+	private interface Telling {
+		Telling NOBODY = (grid, done) -> { };
+
+		void stands(ErosionGrid grid, double done);
+	}
+
+	/**
+	 * @param from  share of the step done before this grid
+	 * @param share what this grid adds to it
+	 */
+	private Telling telling(
+			final Optional<Making> making, final LandStep step, final double from, final double share) {
+		return making.<Telling>map(notes -> (grid, done) -> {
+			notes.reach(step, from + share * done);
+			notes.show(() -> Relief.of((x, z) -> SummitEasing.ease(grid.heightAt(x, z)),
+					notes.centre().x(), notes.centre().z(), settings.window().spacing(), SHOWN_CELL));
+		}).orElse(Telling.NOBODY);
+	}
+
+	/** Share of the time for all finer grids that the one of this cell takes: each has four times the nodes. */
+	private double shareOfWear(final double cell, final double finest) {
+		double all = 0.0;
+
+		for (double each = settings.coarse().cell() / 2.0; each >= finest; each /= 2.0) {
+			all += 1.0 / (each * each);
+		}
+
+		return 1.0 / (cell * cell * all);
 	}
 
 	/**
@@ -163,26 +224,28 @@ public final class WindowSolver {
 		ErosionSettings.Window window = settings.rough();
 		double wideHalf = window.spacing() + window.fineMargin() + window.wideMargin();
 		Surroundings around = surroundings(
-				forRough, centreX, centreZ, wideHalf);
+				forRough, centreX, centreZ, wideHalf, done -> { });
 
 		return new ErodedWindow(
-				KeptHeights.of(erodeCoarsely(around, centreX, centreZ, wideHalf).grid(),
+				KeptHeights.of(erodeCoarsely(around, centreX, centreZ, wideHalf, Telling.NOBODY).grid(),
 						seed, centreX, centreZ, window.spacing()),
 				null, null,
 				around.rivers().lakes().crop(centreX, centreZ, window.spacing()));
 	}
 
+	/** @param progress told what share is done, now and then */
 	private Surroundings surroundings(
 			final Lookups shared,
-			final double centreX, final double centreZ, final double half) {
+			final double centreX, final double centreZ, final double half, final DoubleConsumer progress) {
 		drainage.prepare(centreX, centreZ, half);
+		progress.accept(RIVERS_SHAPED);
 		ErosionGrid raised = upliftGrid(shared, centreX, centreZ, half + UPLIFT_BORDER);
+		progress.accept(UPLIFT_READ);
+		StyleGrid styles = new StyleGrid(shared.styles(), shared.upliftCell(), centreX, centreZ, half);
+		progress.accept(STYLES_READ);
 
-		return new Surroundings(
-				raised,
-				new StyleGrid(shared.styles(), shared.upliftCell(), centreX, centreZ, half),
-				new RiverGrid(drainage, shared.rivers(), raised, noise.rough(),
-						shared.riverCell(), centreX, centreZ, half));
+		return new Surroundings(raised, styles, new RiverGrid(drainage, shared.rivers(), raised, noise.rough(),
+				shared.riverCell(), centreX, centreZ, half));
 	}
 
 	private DebrisStage.Climate climate(final Surroundings around, final ErosionGrid grid) {
@@ -200,11 +263,11 @@ public final class WindowSolver {
 
 	private Eroded erodeCoarsely(
 			final Surroundings around,
-			final double centreX, final double centreZ, final double half) {
+			final double centreX, final double centreZ, final double half, final Telling telling) {
 		ErosionSettings.Stage coarse = settings.coarse();
 
 		return erode(around, null,
-				new ErosionGrid(seed, coarse.cell(), centreX, centreZ, half), coarse);
+				new ErosionGrid(seed, coarse.cell(), centreX, centreZ, half), coarse, telling);
 	}
 
 	private ErosionGrid upliftGrid(
@@ -219,11 +282,12 @@ public final class WindowSolver {
 	/** @param before the grid to start from, or null for the first */
 	private Eroded erode(
 			final Surroundings around, final ErosionGrid before,
-			final ErosionGrid grid, final ErosionSettings.Stage stage) {
+			final ErosionGrid grid, final ErosionSettings.Stage stage, final Telling telling) {
 		Ground ground = new Ground(grid.nodes(), history);
 		IntStream.range(0, grid.nodes()).parallel().forEach(c ->
 				setUp(around, before, grid, ground, c));
-		new StreamPowerSolver(grid, ground).run(stage.steps(), stage.dt());
+		new StreamPowerSolver(grid, ground).run(stage.steps(), stage.dt(),
+				step -> telling.stands(grid, (double) step / stage.steps()));
 
 		return new Eroded(grid, ground);
 	}

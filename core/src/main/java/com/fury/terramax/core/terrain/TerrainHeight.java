@@ -66,6 +66,21 @@ public final class TerrainHeight implements HeightField {
 		return ground.isKept(worldX, worldZ);
 	}
 
+	/** Whether chunks of a square can be made without a solve. See {@link ErodedGround#isReady}. */
+	public boolean isReady(final double worldX, final double worldZ, final double reach) {
+		return ground.isReady(worldX, worldZ, reach);
+	}
+
+	/** Has the ground of a square solved and waits for it. See {@link ErodedGround#solveAround}. */
+	public void solveAround(final double worldX, final double worldZ, final double reach) {
+		ground.solveAround(worldX, worldZ, reach);
+	}
+
+	/** How many pieces of land a square needs. See {@link ErodedGround#windowsAround}. */
+	public int windowsAround(final double worldX, final double worldZ, final double reach) {
+		return ground.windowsAround(worldX, worldZ, reach);
+	}
+
 	/** Gets the ground ready where these travellers are heading. See {@link ErodedGround#prepareFor}. */
 	public void prepareFor(final Collection<Traveller> travellers) {
 		ground.prepareFor(travellers);

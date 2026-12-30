@@ -73,11 +73,12 @@ record WholeBasins(
 	 * @param around how far past the area its basins must be whole, in blocks
 	 * @param first  margins to begin with. They change the time this takes, not the outcome
 	 * @param uplift the land itself, to find gaps between the nodes. Null to go by the nodes alone
+	 * @param routed called once water runs over the whole lattice, before gaps are looked for
 	 */
 	static WholeBasins of(
 			final long areaX, final long areaZ, final LandNodes land,
 			final DrainageSettings settings, final double around, final Margins first,
-			final HeightField uplift) {
+			final HeightField uplift, final Runnable routed) {
 		int limit = (int) (settings.areaMarginLimitBlocks() / settings.areaMarginBlocks());
 		Margins margins = first;
 		boolean findGaps = uplift != null;
@@ -88,8 +89,12 @@ record WholeBasins(
 			int missing = attempt.sidesMissing(cells);
 
 			// Gaps take long to look for, and water that finds one may run to another basin.
-			if (findGaps && margins.wider(missing, limit).equals(margins) && attempt.openGaps()) {
-				missing |= attempt.sidesMissing(cells);
+			if (findGaps && margins.wider(missing, limit).equals(margins)) {
+				routed.run();
+
+				if (attempt.openGaps()) {
+					missing |= attempt.sidesMissing(cells);
+				}
 			}
 
 			Margins wider = margins.wider(missing, limit);

@@ -56,11 +56,13 @@ final class StreamPowerSolver {
 		this.routing = new WaterRouting(grid, ground.outlet, scratch);
 	}
 
-	void run(final int steps, final double dt) {
+	/** @param afterStep told how many steps are done, while the heights stand still */
+	void run(final int steps, final double dt, final IntConsumer afterStep) {
 		for (int step = 0; step < steps; step++) {
 			routing.update();
 			wear(dt);
 			creep(dt);
+			afterStep.accept(step + 1);
 		}
 	}
 

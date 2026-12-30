@@ -163,7 +163,17 @@ public final class BiomeField {
 	 * @param column what {@link TerrainHeight#unerodedColumnAt} gave for this place
 	 */
 	public BiomeSpot unerodedAt(final double x, final double z, final TerrainColumn column) {
-		return at(x, z, column, uplift, Seaside.UNKNOWN);
+		return expectedAt(x, z, column, uplift);
+	}
+
+	/**
+	 * The biome to expect on ground of these heights. Knows no seashores.
+	 *
+	 * @param column what stands at the place, with its height taken from the same ground
+	 */
+	public BiomeSpot expectedAt(
+			final double x, final double z, final TerrainColumn column, final HeightField ground) {
+		return at(x, z, column, ground, Seaside.UNKNOWN);
 	}
 
 	private BiomeSpot at(

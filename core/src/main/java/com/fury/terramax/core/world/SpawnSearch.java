@@ -3,6 +3,7 @@
 
 package com.fury.terramax.core.world;
 
+import com.fury.terramax.core.erosion.ErosionSettings;
 import com.fury.terramax.core.terrain.MarginWeights;
 import com.fury.terramax.core.terrain.RangeType;
 import com.fury.terramax.core.terrain.TectonicHeight;
@@ -54,6 +55,9 @@ public final class SpawnSearch {
 	/** Blocks the ground must stand above the sea, so the spawn is not a beach at the waterline. */
 	private static final double MIN_ABOVE_SEA = 2.0;
 
+	/** Blocks around the start whose ground is needed before the game begins. */
+	private static final double START_BLOCKS = 128.0;
+
 	private SpawnSearch() {
 	}
 
@@ -63,6 +67,16 @@ public final class SpawnSearch {
 
 	/** The nearest suitable column to the origin, or empty if none lies within the limit. */
 	public static Optional<Spawn> find(final TerramaxWorld world) {
+		world.watch().searching(true);
+
+		try {
+			return search(world);
+		} finally {
+			world.watch().searching(false);
+		}
+	}
+
+	private static Optional<Spawn> search(final TerramaxWorld world) {
 		int rings = (int) (MAX_RADIUS_BLOCKS / STEP_BLOCKS);
 
 		for (int ring = 0; ring <= rings; ring++) {
@@ -80,6 +94,9 @@ public final class SpawnSearch {
 						|| world.uplift().heightAt(x, z) <= world.tectonic().seaLevel()) {
 					continue;
 				}
+
+				world.watch().lookAt(x, z);
+				world.watch().expect(riverAreasAround(world, x, z), world.terrain().windowsAround(x, z, START_BLOCKS));
 
 				// The rough ground settles most candidates. The finished ground, which is far
 				// slower to solve, is asked only about a place that already looks right.
@@ -120,6 +137,18 @@ public final class SpawnSearch {
 		}
 
 		return false;
+	}
+
+	/** River areas that judging a candidate by its rough ground takes. */
+	private static int riverAreasAround(final TerramaxWorld world, final double x, final double z) {
+		ErosionSettings.Window rough = world.settings().erosion().rough();
+		double spacing = rough.spacing();
+		double reach = spacing + rough.fineMargin() + rough.wideMargin();
+		double west = Math.floor(x / spacing) * spacing;
+		double north = Math.floor(z / spacing) * spacing;
+
+		return world.drainage().areasWithin(
+				west - reach, north - reach, west + spacing + reach, north + spacing + reach);
 	}
 
 	private static boolean isDryLand(final TerramaxWorld world, final TerrainColumn column) {

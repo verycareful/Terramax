@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.function.DoubleConsumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -36,6 +37,10 @@ import java.util.stream.IntStream;
  * and comes out the same to the last bit.
  */
 public final class RiverArea {
+	/** Share of the time for an area after which the coarse solve is done, and after which its water is routed. */
+	private static final double COARSE_SHARE = 0.33;
+	private static final double ROUTED_SHARE = 0.5;
+
 	/** Cells past the area whose channels a search from inside it can reach. */
 	private static final int SEARCH_CELLS = 32;
 
@@ -246,18 +251,22 @@ public final class RiverArea {
 	 *
 	 * @param uplift     the land itself, for the shores of lakes
 	 * @param coarseLand the same land at the nodes of {@link DrainageSettings#coarse}
+	 * @param progress   told what share is done, now and then
 	 */
 	static RiverArea solve(
 			final long areaX, final long areaZ, final HeightField uplift,
-			final LandNodes land, final LandNodes coarseLand, final DrainageSettings settings) {
+			final LandNodes land, final LandNodes coarseLand, final DrainageSettings settings,
+			final DoubleConsumer progress) {
 		double around = (SEARCH_CELLS + ChannelCourses.SMOOTHING_PASSES + 1) * settings.latticeBlocks();
 
 		// A coarse solve takes next to no time and mostly finds the margins the fine one needs.
 		WholeBasins.Margins margins = WholeBasins.of(areaX, areaZ, coarseLand, settings.coarse(),
-				around, WholeBasins.LEAST_MARGINS, null).margins();
+				around, WholeBasins.LEAST_MARGINS, null, () -> { }).margins();
+		progress.accept(COARSE_SHARE);
 
 		return new RiverArea(
-				WholeBasins.of(areaX, areaZ, land, settings, around, margins, uplift), uplift, settings);
+				WholeBasins.of(areaX, areaZ, land, settings, around, margins, uplift,
+						() -> progress.accept(ROUTED_SHARE)), uplift, settings);
 	}
 
 	/** How far past the area had to be solved, on the side that needed most. */

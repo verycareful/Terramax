@@ -5,6 +5,7 @@ package com.fury.terramax;
 
 import com.fury.terramax.block.TerramaxBlocks;
 import com.fury.terramax.command.TerramaxCommands;
+import com.fury.terramax.pause.SafePause;
 import com.fury.terramax.worldgen.GroundAhead;
 import com.fury.terramax.worldgen.GroundOnDisk;
 import com.fury.terramax.worldgen.TerramaxWorldgen;
@@ -30,6 +31,7 @@ public class Terramax implements ModInitializer {
 		TerramaxWorldgen.register();
 		GroundAhead.register();
 		GroundOnDisk.register();
+		SafePause.register();
 		TerramaxCommands.register();
 
 		LOGGER.info("Terramax initialised");

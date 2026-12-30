@@ -170,8 +170,12 @@ final class DebrisStage {
 		this.streams = new float[nodes];
 	}
 
-	/** Changes the grid's heights to the top of the loose ground. */
-	void run(final Climate climate) {
+	/**
+	 * Changes the grid's heights to the top of the loose ground.
+	 *
+	 * @param afterStep told how many steps are done, while the heights stand still
+	 */
+	void run(final Climate climate, final IntConsumer afterStep) {
 		forEachFreeNode(c -> describe(c, climate.at(c)));
 
 		for (int step = 0; step < settings.steps(); step++) {
@@ -186,6 +190,8 @@ final class DebrisStage {
 			for (int pass = 0; pass < settings.spreads(); pass++) {
 				spread();
 			}
+
+			afterStep.accept(step + 1);
 		}
 	}
 

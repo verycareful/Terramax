@@ -14,6 +14,7 @@ import com.fury.terramax.core.erosion.ErodedWindow;
 import com.fury.terramax.core.erosion.ErosionSettings;
 import com.fury.terramax.core.erosion.WindowSolver;
 import com.fury.terramax.core.fluvial.DrainageMap;
+import com.fury.terramax.core.fluvial.StreamMap;
 import com.fury.terramax.core.plate.PlateMap;
 import com.fury.terramax.core.region.RegionClimate;
 import com.fury.terramax.core.region.RegionMap;
@@ -22,6 +23,7 @@ import com.fury.terramax.core.terrain.TectonicHeight;
 import com.fury.terramax.core.terrain.TerrainHeight;
 import com.fury.terramax.core.terrain.UpliftHeight;
 import com.fury.terramax.core.util.SolvedFiles;
+import com.fury.terramax.core.watch.LandWatch;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
@@ -40,6 +42,7 @@ import java.util.function.BiConsumer;
  * @param roughTerrain   the same ground eroded on the coarsest grid alone. For searches over
  *                       wide areas: it can be tens of blocks off, so check what it finds
  * @param biomes         the biome of each column of either terrain
+ * @param watch          what is being made of the terrain at the moment
  */
 public record TerramaxWorld(
 		long seed, WorldSettings settings, Latitude latitude,
@@ -47,7 +50,7 @@ public record TerramaxWorld(
 		TemperatureField temperature, WindField wind, MoistureField gatingMoisture,
 		RegionMap regions, UpliftHeight uplift,
 		DrainageMap drainage,
-		TerrainHeight terrain, TerrainHeight roughTerrain, BiomeField biomes) {
+		TerrainHeight terrain, TerrainHeight roughTerrain, BiomeField biomes, LandWatch watch) {
 
 	private static final String GROUND_FOLDER = "windows";
 	private static final String RIVERS_FOLDER = "rivers";
@@ -107,8 +110,9 @@ public record TerramaxWorld(
 				tectonic, settings.plates().seaLevel());
 
 		// Routes the full uplift surface, where a plateau does redirect a river.
+		LandWatch watch = new LandWatch();
 		DrainageMap drainage = new DrainageMap(
-				seed, uplift, riverAir, temperature, settings.drainage());
+				seed, uplift, riverAir, temperature, settings.drainage(), watch);
 
 		// Erosion wears the two sides of a range differently, so it reads rain on the ordinary
 		// lattice: the gating one is too coarse to tell them apart.
@@ -117,18 +121,32 @@ public record TerramaxWorld(
 				settings.plates().seaLevel());
 		ErosionSettings erosion = settings.erosion();
 		WindowSolver solver = new WindowSolver(
-				seed, uplift, drainage, rain, temperature, wind, erosion);
+				seed, uplift, drainage, rain, temperature, wind, erosion, watch);
 
 		return new TerramaxWorld(
 				seed, settings, latitude, plates, tectonic, temperature, wind, gating, regions,
 				uplift, drainage,
 				new TerrainHeight(seed, uplift, drainage,
-						ErodedGround.fine(seed, solver::solve, drainage, erosion.window()),
+						ErodedGround.fine(seed, solver::solve, drainage, erosion.window(), watch),
 						solver.rocks(), solver.covers()),
 				new TerrainHeight(seed, uplift, drainage,
 						ErodedGround.rough(solver::solveRoughly, drainage, erosion.rough()),
 						solver.rocks(), solver.covers()),
-				new BiomeField(seed, uplift, drainage, solver.rocks(), temperature, gating, rain));
+				new BiomeField(seed, uplift, drainage, solver.rocks(), temperature, gating, rain), watch);
+	}
+
+	/**
+	 * Has all ground of a square solved, with its rivers and streams, and waits for it.
+	 *
+	 * @param reach blocks from the middle of the square to its sides
+	 */
+	public void solveAround(final double x, final double z, final double reach) {
+		ErosionSettings.Window window = settings.erosion().window();
+		// The ground of a square asks for windows further out, and each window for the rivers around it.
+		double rivers = reach + StreamMap.reach() + 2.0 * window.spacing() + window.fineMargin() + window.wideMargin();
+		watch.expect(drainage.unsolvedWithin(x - rivers, z - rivers, x + rivers, z + rivers),
+				terrain.windowsAround(x, z, reach));
+		terrain.solveAround(x, z, reach);
 	}
 
 	/**

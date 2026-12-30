@@ -12,6 +12,7 @@ import com.fury.terramax.core.util.FractalNoise2D;
 import com.fury.terramax.core.util.SharedResults;
 import com.fury.terramax.core.util.SolvedFiles;
 import com.fury.terramax.core.util.SolvedStore;
+import com.fury.terramax.core.watch.LandWatch;
 
 /**
  * The whole drainage subsystem behind one lookup.
@@ -36,6 +37,7 @@ public final class DrainageMap {
 	private final RiverShaper shaper;
 	private final FractalNoise2D floorEdge;
 	private final DrainageSettings settings;
+	private final LandWatch watch;
 
 	private final SharedResults<RiverArea> areas;
 	private volatile SolvedStore<RiverArea> store = SolvedStore.none();
@@ -44,10 +46,14 @@ public final class DrainageMap {
 	private final ThreadLocal<NearestChannel> scratch =
 			ThreadLocal.withInitial(NearestChannel::new);
 
-	/** @param moisture followed to every place asked about, so its own lattice does not matter */
+	/**
+	 * @param moisture followed to every place asked about, so its own lattice does not matter
+	 * @param watch    told how far each area is
+	 */
 	public DrainageMap(
 			final long seed, final HeightField uplift, final MoistureField moisture,
-			final TemperatureField temperature, final DrainageSettings settings) {
+			final TemperatureField temperature, final DrainageSettings settings, final LandWatch watch) {
+		this.watch = watch;
 		this.uplift = uplift;
 		DrainageSettings coarse = settings.coarse();
 		this.air = new AirNodes(uplift, moisture, temperature, coarse.latticeBlocks());
@@ -83,10 +89,17 @@ public final class DrainageMap {
 
 	/** Stores the area before anybody has it, since the rivers it hands out are shaped on the way. */
 	private RiverArea solve(final long x, final long z) {
-		RiverArea solved = RiverArea.solve(x, z, uplift, land, coarseLand, settings);
-		store.save(x, z, solved);
+		watch.traceRivers(x, z, 0.0);
 
-		return solved;
+		try {
+			RiverArea solved = RiverArea.solve(x, z, uplift, land, coarseLand, settings,
+					done -> watch.traceRivers(x, z, done));
+			store.save(x, z, solved);
+
+			return solved;
+		} finally {
+			watch.riversTraced(x, z);
+		}
 	}
 
 	/** Looks for areas here before solving them, and leaves every solved one here. */
@@ -186,6 +199,34 @@ public final class DrainageMap {
 						.shapeRivers(centreX - half, centreZ - half, centreX + half, centreZ + half, shaper);
 			}
 		}
+	}
+
+	/** Whether the rivers here are known. Asking about them then takes no solve. */
+	public boolean isSolved(final double worldX, final double worldZ) {
+		return areas.isDone((long) Math.floor(worldX / settings.areaBlocks()),
+				(long) Math.floor(worldZ / settings.areaBlocks()));
+	}
+
+	/** How many areas a rectangle lies in. */
+	public int areasWithin(final double west, final double north, final double east, final double south) {
+		double area = settings.areaBlocks();
+
+		return (int) ((Math.floor(east / area) - Math.floor(west / area) + 1.0)
+				* (Math.floor(south / area) - Math.floor(north / area) + 1.0));
+	}
+
+	/** How many areas of a rectangle are yet to be solved. */
+	public int unsolvedWithin(final double west, final double north, final double east, final double south) {
+		double area = settings.areaBlocks();
+		int unsolved = 0;
+
+		for (long z = (long) Math.floor(north / area); z <= (long) Math.floor(south / area); z++) {
+			for (long x = (long) Math.floor(west / area); x <= (long) Math.floor(east / area); x++) {
+				unsolved += areas.isDone(x, z) ? 0 : 1;
+			}
+		}
+
+		return unsolved;
 	}
 
 	/** Water level of a lake this point can lie in, or {@link DrainageSample#NO_LAKE}. */

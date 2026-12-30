@@ -68,13 +68,13 @@ final class WindowForecast {
 			double seconds = looks == 0 ? 0.0 : SECONDS_AHEAD * look / looks;
 			addSquare(traveller.x() + traveller.velocityX() * seconds,
 					traveller.z() + traveller.velocityZ() * seconds,
-					traveller.view(), place -> seconds);
+					traveller.view(), place -> traveller.later() + seconds);
 		}
 	}
 
 	private void addSurroundings(final Traveller traveller) {
 		addSquare(traveller.x(), traveller.z(), traveller.view() + SURROUNDINGS,
-				place -> SECONDS_AHEAD + Math.hypot(
+				place -> traveller.later() + SECONDS_AHEAD + Math.hypot(
 						place.indexX() - traveller.x() / spacing,
 						place.indexZ() - traveller.z() / spacing));
 	}

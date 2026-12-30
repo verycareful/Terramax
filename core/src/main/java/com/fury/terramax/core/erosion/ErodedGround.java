@@ -14,6 +14,8 @@ import com.fury.terramax.core.fluvial.WornGround;
 import com.fury.terramax.core.terrain.HeightField;
 import com.fury.terramax.core.util.SolvedStore;
 import com.fury.terramax.core.util.Waiting;
+import com.fury.terramax.core.watch.LandWatch;
+import com.fury.terramax.core.watch.Relief;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -23,6 +25,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
@@ -55,6 +58,8 @@ public final class ErodedGround implements HeightField {
 
 	private final Solve solve;
 	private final DrainageMap drainage;
+
+	private final LandWatch watch;
 
 	/** Null on rough ground, whose rivers stay as planned. */
 	private StreamMap streams;
@@ -108,21 +113,29 @@ public final class ErodedGround implements HeightField {
 	/** Ground with its rivers as planned, too coarse to look for streams on. */
 	public static ErodedGround rough(
 			final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings) {
-		return new ErodedGround(solve, drainage, settings);
+		// Nobody opens this watch: rough ground only serves searches.
+		return new ErodedGround(solve, drainage, settings, new LandWatch());
 	}
 
-	/** Ground with its rivers and streams laid into it. */
+	/**
+	 * Ground with its rivers and streams laid into it.
+	 *
+	 * @param watch told which windows somebody waits for, and when they are there
+	 */
 	public static ErodedGround fine(
-			final long seed, final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings) {
-		ErodedGround ground = new ErodedGround(solve, drainage, settings);
-		ground.streams = new StreamMap(seed, drainage, ground.new Worn());
+			final long seed, final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings,
+			final LandWatch watch) {
+		ErodedGround ground = new ErodedGround(solve, drainage, settings, watch);
+		ground.streams = new StreamMap(seed, drainage, ground.new Worn(), watch);
 
 		return ground;
 	}
 
 	/** @param drainage the rivers that cut their beds into the solved ground */
 	private ErodedGround(
-			final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings) {
+			final Solve solve, final DrainageMap drainage, final ErosionSettings.Window settings,
+			final LandWatch watch) {
+		this.watch = watch;
 		this.solve = solve;
 		this.drainage = drainage;
 		this.spacing = settings.spacing();
@@ -329,6 +342,11 @@ public final class ErodedGround implements HeightField {
 					.allMatch(place -> isKept(place[0], place[1]));
 		}
 
+		return isGroundKept(worldX, worldZ);
+	}
+
+	/** Whether the windows of a column are solved, in memory or in the store. */
+	private boolean isGroundKept(final double worldX, final double worldZ) {
 		Fade fade = fadeAt(worldX, worldZ);
 
 		for (int i = 0; i < Fade.WINDOWS; i++) {
@@ -415,6 +433,53 @@ public final class ErodedGround implements HeightField {
 				(1.0 - east) * south, east * south});
 	}
 
+	/**
+	 * Whether all ground of a square is solved, with the streams in it. Reading a column there then
+	 * takes milliseconds at most. Never starts a solve.
+	 *
+	 * @param reach blocks from the middle of the square to its sides
+	 */
+	public boolean isReady(final double worldX, final double worldZ, final double reach) {
+		return placesWithin(worldX, worldZ, reach).allMatch(place ->
+				(streams == null || streams.isReady(place[0], place[1])) && isGroundKept(place[0], place[1]));
+	}
+
+	/**
+	 * Has all ground of a square solved, with the streams in it, and waits for it. A watcher is told
+	 * of every window, also of those that are solved already.
+	 */
+	public void solveAround(final double worldX, final double worldZ, final double reach) {
+		double[] square = StreamMap.groundFor(worldX - reach, worldZ - reach, worldX + reach, worldZ + reach);
+		List<long[]> places = windowsWithin(square[0], square[1], square[2], square[3]).toList();
+		places.forEach(place -> watch.want(place[0] * spacing, place[1] * spacing));
+		List<CompletableFuture<ErodedWindow>> asked =
+				places.stream().map(place -> window(place[0], place[1])).toList();
+
+		for (int i = 0; i < asked.size(); i++) {
+			ErodedWindow window = Waiting.on(asked.get(i));
+			tellFinished(window, places.get(i)[0], places.get(i)[1]);
+		}
+
+		placesWithin(worldX, worldZ, reach).forEach(place -> heightAt(place[0], place[1]));
+	}
+
+	/** Places in a square, so close together that every stream in it is beside one of them. */
+	private static Stream<double[]> placesWithin(final double worldX, final double worldZ, final double reach) {
+		double step = StreamMap.fineness();
+		int steps = (int) Math.ceil(reach / step);
+
+		return IntStream.rangeClosed(-steps, steps).boxed()
+				.flatMap(south -> IntStream.rangeClosed(-steps, steps)
+						.mapToObj(east -> new double[] {worldX + east * step, worldZ + south * step}));
+	}
+
+	/** How many windows the ground and streams of a square need. */
+	public int windowsAround(final double worldX, final double worldZ, final double reach) {
+		double[] square = StreamMap.groundFor(worldX - reach, worldZ - reach, worldX + reach, worldZ + reach);
+
+		return (int) windowsWithin(square[0], square[1], square[2], square[3]).count();
+	}
+
 	private static long key(final long indexX, final long indexZ) {
 		return (indexX & 0xFFFFFFFFL) << 32 | (indexZ & 0xFFFFFFFFL);
 	}
@@ -433,6 +498,8 @@ public final class ErodedGround implements HeightField {
 
 			windows.put(key, fresh);
 		}
+
+		watch.want(indexX * spacing, indexZ * spacing);
 
 		// Read on this thread: a read takes milliseconds, and in the queue it would wait behind
 		// solves that take seconds. The queue asks for early windows while it holds its own lock,
@@ -455,12 +522,21 @@ public final class ErodedGround implements HeightField {
 	private boolean load(
 			final CompletableFuture<ErodedWindow> result, final long indexX, final long indexZ) {
 		try {
-			store.load(indexX, indexZ).ifPresent(result::complete);
+			store.load(indexX, indexZ).ifPresent(window -> {
+				result.complete(window);
+				tellFinished(window, indexX, indexZ);
+			});
 		} catch (Throwable failure) {
+			watch.giveUp(indexX * spacing, indexZ * spacing);
 			result.completeExceptionally(failure);
 		}
 
 		return result.isDone();
+	}
+
+	private void tellFinished(final ErodedWindow window, final long indexX, final long indexZ) {
+		watch.of(indexX * spacing, indexZ * spacing).ifPresent(making -> making.finish(() ->
+				Relief.of(window::heightAt, indexX * spacing, indexZ * spacing, spacing, WindowSolver.SHOWN_CELL)));
 	}
 
 	/** Solves a window and hands it, or whatever went wrong, to those who wait for it. */
@@ -471,6 +547,7 @@ public final class ErodedGround implements HeightField {
 		try {
 			window = solve.window(indexX * spacing, indexZ * spacing);
 		} catch (Throwable failure) {
+			watch.giveUp(indexX * spacing, indexZ * spacing);
 			result.completeExceptionally(failure);
 
 			return;
@@ -478,6 +555,7 @@ public final class ErodedGround implements HeightField {
 
 		// Whoever waits goes on before the window is stored.
 		result.complete(window);
+		tellFinished(window, indexX, indexZ);
 		store.save(indexX, indexZ, window);
 	}
 }

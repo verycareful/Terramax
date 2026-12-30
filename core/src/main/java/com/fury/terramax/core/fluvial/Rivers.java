@@ -24,7 +24,7 @@ final class Rivers {
 	static final double REACH = 64.0;
 
 	/** Blocks along the side of the squares that pieces are sorted into. */
-	private static final double SQUARE = 64.0;
+	static final double SQUARE = 64.0;
 
 	/** Width of the slope from a drowned river up to the ground beside it, in widths and at least. */
 	private static final double VALLEY_WIDTHS = 1.5;

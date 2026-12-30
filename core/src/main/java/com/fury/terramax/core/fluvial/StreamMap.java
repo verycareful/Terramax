@@ -5,6 +5,7 @@ package com.fury.terramax.core.fluvial;
 
 import com.fury.terramax.core.fluvial.Rivers.Piece;
 import com.fury.terramax.core.util.SharedResults;
+import com.fury.terramax.core.watch.LandWatch;
 import java.util.Map;
 
 /**
@@ -22,9 +23,13 @@ public final class StreamMap {
 	private final long seed;
 	private final DrainageMap drainage;
 	private final WornGround ground;
+	private final LandWatch watch;
 	private final SharedResults<Map<Long, Piece[]>> squares = new SharedResults<>(SQUARES_KEPT);
 
-	public StreamMap(final long seed, final DrainageMap drainage, final WornGround ground) {
+	/** @param watch told while streams are looked for */
+	public StreamMap(
+			final long seed, final DrainageMap drainage, final WornGround ground, final LandWatch watch) {
+		this.watch = watch;
 		this.seed = seed;
 		this.drainage = drainage;
 		this.ground = ground;
@@ -42,8 +47,18 @@ public final class StreamMap {
 		long x = square(worldX);
 		long z = square(worldZ);
 
-		return squares.at(x, z, () -> StreamSquare.solve(seed, this, ground, x, z))
+		return squares.at(x, z, () -> solve(x, z))
 				.get(Rivers.squareAt(worldX, worldZ));
+	}
+
+	private Map<Long, Piece[]> solve(final long x, final long z) {
+		watch.layStreams();
+
+		try {
+			return StreamSquare.solve(seed, this, ground, x, z);
+		} finally {
+			watch.streamsLaid();
+		}
 	}
 
 	/** Middle of the planned river whose water a place lies in, where that may turn out narrower, or null. */
@@ -60,6 +75,20 @@ public final class StreamMap {
 	/** Blocks around a column within which its streams ask for ground. */
 	public static double reach() {
 		return StreamSquare.SIDE + StreamSquare.MARGIN + RiverHead.GROWING + Rivers.REACH;
+	}
+
+	/** West, north, east and south ends of the ground that the streams of a rectangle are looked for on. */
+	public static double[] groundFor(final double west, final double north, final double east, final double south) {
+		return new double[] {
+				square(west) * StreamSquare.SIDE - StreamSquare.MARGIN,
+				square(north) * StreamSquare.SIDE - StreamSquare.MARGIN,
+				(square(east) + 1) * StreamSquare.SIDE + StreamSquare.MARGIN,
+				(square(south) + 1) * StreamSquare.SIDE + StreamSquare.MARGIN};
+	}
+
+	/** Blocks between places that are asked about one by one, so that no water between them is missed. */
+	public static double fineness() {
+		return Rivers.SQUARE;
 	}
 
 	private static long square(final double at) {
