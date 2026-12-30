@@ -17,12 +17,9 @@ import com.fury.terramax.sim.TerrainModel;
  * show why. This computes the multiplier the way the generator does, so tuning the
  * junction softness has a number to aim at.
  *
- * <p><b>Known divergence, carried over unchanged.</b> The falloff here uses the shared
- * range half-width, while the generator now asks each type for its own reach: sutures
- * and fault blocks use less. So this understates the envelope wherever one of those is
- * the margin in reach. Left alone for now because correcting it changes every recorded
- * number at once, and that deserves its own measurement rather than riding along with
- * a refactor.
+ * <p><b>Known divergence.</b> The falloff here uses the shared range half-width, while the
+ * generator asks each type for its own reach: sutures and fault blocks use less. So this
+ * understates the envelope wherever one of those is the margin in reach.
  */
 public final class RangeEnvelopeProbe implements Probe {
 	/** Samples per axis. Coarser than the census because each column walks every margin. */

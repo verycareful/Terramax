@@ -338,8 +338,7 @@ public final class PlateMap {
 				Hashing.hash(seed, lowCrust.cellX(), lowCrust.cellZ()),
 				highCrust.cellX(), highCrust.cellZ());
 
-		// A seam between two cells of the same plate. Not a boundary, and the
-		// fossil suture it will become is a later slice.
+		// A seam between two cells of the same plate is not a boundary.
 		if (lowPlate.cellX() == highPlate.cellX() && lowPlate.cellZ() == highPlate.cellZ()) {
 			return new PlateSample(
 					lowPlate, highPlate, lowCrust, highCrust,
@@ -696,10 +695,8 @@ public final class PlateMap {
 			}
 		}
 
-		// The nearest boundary is still found the old way, and deliberately. It feeds
-		// the crust base blend, which reaches further than any range and wants the
-		// nearest cell of a *different plate* rather than the nearest margin of any
-		// kind. Relief no longer uses it at all.
+		// The crust base blend reaches further than any range and wants the nearest cell of a
+		// *different plate* rather than the nearest margin of any kind. Relief does not use it.
 		Neighbour nearest = nearestDifferentPlate(queryX, queryZ, cell, plate);
 		double crustBase = window.blended(
 				index -> window.crustAt(this, index).baseElevation(), baseBlendWidth);

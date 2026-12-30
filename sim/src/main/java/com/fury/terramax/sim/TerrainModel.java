@@ -26,18 +26,14 @@ import com.fury.terramax.core.world.WorldSettings;
 /**
  * Owns the simulator's settings and the world built from them.
  *
- * <p><b>Why this exists.</b> The viewer previously took three independent suppliers
- * and called all three per render, and the terrain supplier internally built its own
- * plate map. So every frame constructed two {@link PlateMap} instances and ran
- * {@code calibrateContinentThreshold} twice, which is 4,096 noise evaluations each
- * time, including on every step of a drag.
+ * <p><b>One owner.</b> Building a {@link PlateMap} runs {@code
+ * calibrateContinentThreshold}, which is 4,096 noise evaluations, so it must not happen
+ * more than once for a change. Settings change, the world is rebuilt once, and readers take
+ * an immutable {@link Snapshot} that cannot change under them mid-render.
  *
- * <p>The fix is one owner. Settings change, the world is rebuilt once, and readers
- * take an immutable {@link Snapshot} that cannot change under them mid-render.
- *
- * <p>Rebuilding rather than mutating is deliberate and unchanged from before:
- * {@code PlateMap} calibrates its land threshold at construction, so a mutable
- * settings object would leave that calibration stale and silently wrong.
+ * <p>Rebuilding rather than mutating is deliberate: {@code PlateMap} calibrates its land
+ * threshold at construction, so a mutable settings object would leave that calibration
+ * stale and silently wrong.
  */
 public final class TerrainModel {
 	private long seed;

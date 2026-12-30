@@ -18,11 +18,9 @@ import com.fury.terramax.core.plate.PlateBoundaryType;
 /**
  * The right column: what the visible area actually measures.
  *
- * <p>These numbers previously printed to the console on the batch run only, which is
- * exactly backwards. The batch run is where you already have the images; the
- * interactive tool is where you are moving a slider and need to know whether the
- * number went the right way. Three bugs in this project were invisible on the maps
- * and obvious in the statistics.
+ * <p>The numbers belong in the interactive tool, where somebody moving a slider needs to know
+ * whether the number went the right way. Some faults do not show on a map and are obvious
+ * in the statistics.
  *
  * <p>Measured off the event thread after each render completes, on a coarse grid, so
  * it never delays a frame.

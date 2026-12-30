@@ -104,23 +104,20 @@ public final class UpliftHeight implements HeightField {
 	 * The region's contribution: its target height above the crust base, plus relief
 	 * within it.
 	 *
-	 * <p>This replaces the diffuse {@code interiorRelief} noise that used to sit
-	 * here. Without something in this position a plate is one flat plain from edge to
-	 * edge, since a crust cell's base is a single value and small-scale detail is
-	 * invisible across tens of thousands of blocks. Noise filled the gap but could
-	 * only make lumps; a region is a coherent area with a type and an identity, which
-	 * is what a biome can be placed on.
+	 * <p>Without something in this position a plate is one flat plain from edge to edge, since
+	 * a crust cell's base is a single value and small-scale detail is invisible across tens of
+	 * thousands of blocks. Noise could only make lumps; a region is a coherent area with a
+	 * type and an identity, which is what a biome can be placed on.
 	 *
 	 * <p>Blended toward the neighbouring region by boundary distance, so region edges
 	 * are grades rather than cliffs. That blend is a <b>placeholder</b> for
 	 * {@code RIM}, which will handle edges properly and can produce a genuine cliff
 	 * where one is wanted.
 	 *
-	 * <p>Faded by {@code interiority} for the same two reasons the old noise was.
-	 * Physically, boundary processes dominate near a margin and inherited interior
-	 * structure does not. Practically, stacking full-amplitude relief on a base
-	 * already blended toward an ocean neighbour drove terrain through the floor of
-	 * the world, and stacking it under a 1,680-block range drove it through the
+	 * <p>Faded by {@code interiority} for two reasons. Physically, boundary processes dominate
+	 * near a margin and inherited interior structure does not. Practically, full-amplitude
+	 * relief on a base already blended toward an ocean neighbour would drive terrain through
+	 * the floor of the world, and under a 1,680-block range it would drive it through the
 	 * ceiling.
 	 */
 	private double regionContribution(

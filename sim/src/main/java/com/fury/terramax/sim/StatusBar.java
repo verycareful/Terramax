@@ -15,8 +15,8 @@ import javax.swing.JPanel;
 /**
  * The bottom strip: where the cursor is and what is under it.
  *
- * <p>Answers the question the old viewer could not: "what am I looking at". Position,
- * height, crust, region type and the current scale, live under the pointer.
+ * <p>Answers the question "what am I looking at". Position, height, crust, region type and
+ * the current scale, live under the pointer.
  */
 public final class StatusBar extends JPanel {
 	private static final Color BACKGROUND = new Color(34, 38, 46);

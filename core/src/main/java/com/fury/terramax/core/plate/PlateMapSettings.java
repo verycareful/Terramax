@@ -93,20 +93,18 @@ public record PlateMapSettings(
 	/**
 	 * Defaults for a two-lattice world with sea level at 0.
 	 *
-	 * <p><b>Sea level is 0, not 64.</b> The 64 was inherited from vanilla rather
-	 * than chosen. Oceans are not worth vertical budget here, so the whole 1,969
-	 * blocks above zero go to land, and as a bonus y now reads directly as altitude
-	 * above sea level, which makes every number in the codebase self-explanatory.
+	 * <p><b>Sea level is 0, not 64.</b> Oceans are not worth vertical budget here, so the
+	 * whole 1,969 blocks above zero go to land, and y reads directly as altitude above sea
+	 * level.
 	 *
 	 * <p>{@code crustSpacingBlocks} is 6,000. This is the granularity of plate
 	 * outlines and of crust type, not the size of a plate: plates are groups of
 	 * these cells. Six thousand means even a small plate is several cells across
 	 * and therefore has a ragged outline rather than being one square.
 	 *
-	 * <p>{@code continentWavelengthFactor} is now expressed in crust spacings and
-	 * has to grow accordingly. At 40.0 the land/ocean field correlates over roughly
-	 * 240,000 blocks, which is the continent-sized scale the old value gave when
-	 * spacing was 100,000.
+	 * <p>{@code continentWavelengthFactor} is expressed in crust spacings. At 40.0 the
+	 * land/ocean field correlates over roughly 240,000 blocks, which is the size of a
+	 * continent.
 	 *
 	 * <p>{@code nucleiSpacingBlocks} 40,000 with {@code nucleiMaxWeightFactor} 1.5
 	 * targets plates 10,000 to 100,000 blocks wide. An unweighted diagram at this
@@ -119,18 +117,16 @@ public record PlateMapSettings(
 	 * radius to cover the weight range, so 1.5 means a 9x9 search instead of 5x5:
 	 * 81 sites per lookup rather than 25. Raising it further is quadratic.
 	 *
-	 * <p><b>The crust bases are a platform, not the finished elevation.</b>
-	 * {@code continentalBase} is 0 and {@code oceanicBase} is -115, with regions
-	 * supplying the height on top. They were 112 and -96 when nothing else set
-	 * interior elevation; leaving them there while regions also contributed put the
-	 * seafloor at y=-367, through the floor of the world. The base now does two jobs
-	 * only: it separates land from ocean, and it is what neighbouring crust blends
-	 * toward at a plate boundary.
+	 * <p><b>The crust bases are a platform, not the finished elevation.</b> {@code
+	 * continentalBase} is 0 and {@code oceanicBase} is -115, with regions supplying the height
+	 * on top. Bases that set the interior elevation themselves would add to that of the
+	 * regions and put the seafloor through the floor of the world. The base does two jobs
+	 * only: it separates land from ocean, and it is what neighbouring crust blends toward at a
+	 * plate boundary.
 	 *
-	 * <p>{@code oceanicBase} carries deliberate headroom. At -130 the deepest sample
-	 * measured y=-252 against a floor of y=-256, because a trench stacks on top of
-	 * the low end of the base variation. Four blocks of margin over 160,000 samples
-	 * is not margin, and a different seed would punch through the bottom of the
+	 * <p>{@code oceanicBase} carries deliberate headroom, because a trench stacks on top of
+	 * the low end of the base variation. At -130 the deepest of 160,000 samples lies at y=-252
+	 * against a floor of y=-256, and a different seed would punch through the bottom of the
 	 * world.
 	 */
 	/**

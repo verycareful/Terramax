@@ -6,10 +6,9 @@ package com.fury.terramax.core.plate;
 /**
  * A tectonic plate: an identity and a motion vector.
  *
- * <p>Deliberately thin. A plate no longer carries crust type or elevation,
- * because both are now properties of the crust cells it owns rather than of the
- * plate itself. What remains is what a plate actually is at this scale: something
- * that moves as a unit, and therefore something that can converge with, diverge
+ * <p>Deliberately thin. Crust type and elevation are properties of the crust cells a plate
+ * owns rather than of the plate itself. This is what a plate actually is at this scale:
+ * something that moves as a unit, and therefore something that can converge with, diverge
  * from, or slide past its neighbours.
  *
  * @param cellX   nucleus lattice column identifying this plate

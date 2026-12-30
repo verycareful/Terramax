@@ -21,14 +21,13 @@ import com.fury.terramax.core.util.VoronoiSample;
  * mantle, fixed while the plate above it slides past, and it puts relief where nothing
  * else can. That is the entire reason to have it.
  *
- * <p><b>A plume is a point, and everything about it is a property of that point.</b>
- * Which plate slides over it, and therefore which way its trail runs, is read once at
- * the plume's own position. So is the crust type, which decides whether it builds an
- * island chain or a continental swell. Neither is read at the column asking. Reading
- * either there would let one plume be oceanic on one side of a coastline and
- * continental on the other, with a step in the ground where the answer changed, which
- * is the same defect that once put walls through every range and the same fix: decide
- * per feature, not per query.
+ * <p><b>A plume is a point, and everything about it is a property of that point.</b> Which
+ * plate slides over it, and therefore which way its trail runs, is read once at the plume's
+ * own position. So is the crust type, which decides whether it builds an island chain or a
+ * continental swell. Neither is read at the column asking. Reading either there would let
+ * one plume be oceanic on one side of a coastline and continental on the other, with a step
+ * in the ground where the answer changed, which would stand as a wall. So it is decided per
+ * feature, not per query.
  *
  * <p>The trail runs in the direction the plate moves. A volcano built over the plume
  * is carried away with the plate, so the older a volcano the further along the motion

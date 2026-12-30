@@ -21,11 +21,9 @@ import javax.swing.SwingUtilities;
 /**
  * The map itself: pan, zoom, render, and two gestures on top of that.
  *
- * <p><b>No modes.</b> Drag pans, wheel zooms about the pointer, double click
- * recentres, and shift-drag draws a cross section with the line and its length shown
- * while you draw it. There were three toggle buttons for this, and in the default one
- * a click did nothing at all. A modifier held during a gesture cannot be left armed by
- * accident, which a button can and did.
+ * <p><b>No modes.</b> Drag pans, wheel zooms about the pointer, double click recentres, and
+ * shift-drag draws a cross section with the line and its length shown while you draw it. A
+ * modifier held during a gesture cannot be left armed by accident, as a button can.
  *
  * <p>Rendering happens off the event thread through {@link TileRenderer}, with tiles
  * painted as they land, and it climbs a <b>refinement ladder</b>: 96 pixels first,
@@ -33,12 +31,8 @@ import javax.swing.SwingUtilities;
  * lands and each costs four times the one before, so the first image arrives in about
  * the time it takes to notice you asked for it, and sharpens while you look at it.
  *
- * <p><b>Cost lives in the sample count, not in the zoom.</b> That is the whole reason
- * this exists. The panel used to render at {@code min(width, height)} pixels whatever
- * the span, so every view cost around a million terrain columns whether it covered a
- * thousand blocks or a million, and the window opened by evaluating all of them before
- * drawing anything. Capping samples rather than zoom makes a wide view cost exactly
- * what a close one costs.
+ * <p><b>Cost lives in the sample count, not in the zoom.</b> Capping samples rather than
+ * zoom makes a wide view cost exactly what a close one costs.
  *
  * <p>Dragging needs no special case, which is the pleasant part. Each mouse event
  * bumps the generation, cancelling the climb in flight and starting a new one at 96
@@ -114,10 +108,8 @@ public final class MapPanel extends JPanel {
 	/**
 	 * Endpoints of a section being dragged, in pixels, or null.
 	 *
-	 * <p>Holds {@code startX, startY, endX, endY} so the line can be drawn while the
-	 * mouse is still down. Sections used to be two separate clicks in a mode, which
-	 * meant arming a tool, clicking, remembering you had clicked, and clicking again.
-	 * A drag is one gesture and shows what it will produce while you make it.
+	 * <p>Holds {@code startX, startY, endX, endY} so the line can be drawn while the mouse is
+	 * still down. A drag is one gesture and shows what it will produce while you make it.
 	 */
 	private transient int[] sectionDrag;
 
@@ -227,10 +219,8 @@ public final class MapPanel extends JPanel {
 				dragOriginX = e.getX();
 				dragOriginY = e.getY();
 
-				// Shift arms a section for the duration of the drag and no longer. A
-				// modifier is a mode you cannot forget you are in, which is the whole
-				// complaint against the buttons this replaces: they stayed armed, so a
-				// stray click much later did something you had stopped expecting.
+				// Shift arms a section for the duration of the drag alone. A button would stay
+				// armed, so that a stray click much later did something nobody expected.
 				sectionDrag = e.isShiftDown()
 						? new int[] {e.getX(), e.getY(), e.getX(), e.getY()}
 						: null;

@@ -25,17 +25,13 @@ import javax.swing.SwingUtilities;
  * The simulator window: map in the middle, one column of panels beside it, a cross
  * section and a status line underneath.
  *
- * <p><b>The map gets the room now.</b> There used to be a 300-pixel settings column
- * pinned open on the left and a 250-pixel statistics column on the right, so the thing
- * being looked at got whatever was left. Settings moved into the side column and start
- * folded, because tuning a slider is a thing you do occasionally and looking at terrain
- * is the thing you do constantly.
+ * <p><b>The map gets the room.</b> Settings sit in the side column and start folded,
+ * because tuning a slider is a thing you do occasionally and looking at terrain is the
+ * thing you do constantly.
  *
- * <p>The panel that earns its place is {@link MeasurePanel}. Measurements used to live
- * only on the command line, so checking a change meant running a batch in one program
- * and hunting for what it described in another, with no way across. Now a probe runs
- * against the window on screen and anything it locates becomes a button that moves the
- * map there, at the scale that thing is visible at.
+ * <p>The panel that earns its place is {@link MeasurePanel}. A probe runs against the
+ * window on screen and anything it locates becomes a button that moves the map there, at
+ * the scale that thing is visible at.
  */
 public final class ViewerFrame extends JFrame {
 	private static final int WINDOW_WIDTH = 1600;
@@ -47,9 +43,8 @@ public final class ViewerFrame extends JFrame {
 	/**
 	 * Opening view, in blocks across. Sixty-four chunks.
 	 *
-	 * <p>It used to open on 140 crust cells, which is 840,000 blocks, and render them
-	 * at panel resolution before drawing anything at all. Measured at 92 seconds to
-	 * first image. Nobody asked for that view and it was the first thing anybody saw.
+	 * <p>Not wider, because a wide view takes long to its first image: 92 seconds for 840,000
+	 * blocks at panel resolution.
 	 *
 	 * <p>A thousand blocks is close to one block per pixel, which is the scale terrain
 	 * detail actually exists at, and it is where somebody standing in the world would
@@ -147,11 +142,8 @@ public final class ViewerFrame extends JFrame {
 	/**
 	 * One list of layers, grouped by what they are about.
 	 *
-	 * <p>The two renderer enums used to be poured into a single combo box and taken
-	 * apart again with {@code instanceof}, which put twenty-one entries in declaration
-	 * order under the constant names the renderer happens to use. {@link MapLayer}
-	 * carries the category, so the list reads as plates, terrain, water, climate, with
-	 * an unselectable heading before each.
+	 * <p>{@link MapLayer} carries the category, so the list reads as plates, terrain, water,
+	 * climate, with an unselectable heading before each.
 	 */
 	private JComboBox<Object> layerSelector() {
 		DefaultComboBoxModel<Object> items = new DefaultComboBoxModel<>();

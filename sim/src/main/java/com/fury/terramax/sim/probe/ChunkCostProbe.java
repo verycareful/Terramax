@@ -11,8 +11,7 @@ import com.fury.terramax.sim.TerrainModel;
  * <p><b>Read the caveat before quoting a number from this.</b> Chunk timings swing
  * further between runs than between builds. The same build read 14.84, 11.43 and 11.49
  * ms on three consecutive passes in one JVM, and room temperature moves them. A
- * performance delta claimed from one reading against one reading is not a result, and
- * one was published in a commit message before this was understood.
+ * performance delta claimed from one reading against one reading is not a result.
  *
  * <p>Takes an optional pass count, defaulting to one. Passing three is how the
  * command line uses it, because one reading is not a measurement and seeing the spread

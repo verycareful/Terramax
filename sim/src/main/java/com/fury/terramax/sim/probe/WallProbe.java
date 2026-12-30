@@ -13,12 +13,10 @@ import com.fury.terramax.sim.TerrainModel;
 /**
  * Hunts one-block walls across a whole view, rather than checking one place for them.
  *
- * <p><b>This exists because {@link ReliefContinuityProbe} could not have found the
- * defect it was written to find.</b> That probe walks eight fixed transects around the
- * origin, which is right for comparing one build against the next and useless for
- * asking whether the world contains a wall: it reported 7.4 blocks as the worst step
- * anywhere for three commits while an 82-block one stood 400,000 blocks away. Both were
- * true statements about the ground each had walked.
+ * <p><b>This exists because {@link ReliefContinuityProbe} cannot tell whether the world
+ * contains a wall.</b> That probe walks eight fixed transects around the origin, which is
+ * right for comparing one build against the next: it can report 7.4 blocks as the worst
+ * step anywhere while a wall ten times as high stands 400,000 blocks away.
  *
  * <p><b>The trick that makes a wide search affordable is that a wall is a
  * discontinuity, and a discontinuity does not average away.</b> Sampling ordinary
@@ -33,24 +31,19 @@ import com.fury.terramax.sim.TerrainModel;
  * <p>Transects run along x and along z alike, because the locus a wall lies on is a
  * curve and a set of parallel lines is blind to any curve running parallel to them.
  *
- * <p><b>A wall is one large step among small ones, not one large step.</b> The first
- * build of this reported a 28-block step as its worst find, and the ground there turned
- * out to rise 28 blocks in <i>every</i> block for as far as it was walked: the flank of
- * a collision range at the stale range width, which is a wall to walk up and not a
- * defect in the surface. So each refined interval is reported with the mean of its
+ * <p><b>A wall is one large step among small ones, not one large step.</b> The flank of a
+ * collision range can rise 28 blocks in <i>every</i> block, which is a wall to walk up and
+ * not a defect in the surface. So each refined interval is reported with the mean of its
  * other steps beside the worst one, and only a step that stands well clear of its own
- * neighbourhood is called a wall. That ratio is the same control
- * {@link ReliefContinuityProbe} gets from holding the margin class constant, arrived at
- * from the other direction.
+ * neighbourhood is called a wall. That ratio is the same control {@link
+ * ReliefContinuityProbe} gets from holding the margin class constant, arrived at from the
+ * other direction.
  *
- * <p><b>It samples, and cannot prove absence.</b> This was established the hard way:
- * run against a build with a known 82-block wall in it, the default density found the
- * same thirty walls it finds without one and missed the wall entirely. At the default
- * the transects are 35,000 blocks apart, and the locus of a wall is a curve that may be
- * shorter than that in every direction. A silent report means no wall was crossed, not
- * that none exists, which is why the report always prints the spacing it used and why
- * the count is an argument. Raising it is linear in cost and the only thing that makes
- * a quiet answer worth anything.
+ * <p><b>It samples, and cannot prove absence.</b> At the default the transects are 35,000
+ * blocks apart, and the locus of a wall is a curve that may be shorter than that in every
+ * direction. A silent report means no wall was crossed, not that none exists, which is why
+ * the report always prints the spacing it used and why the count is an argument. Raising it
+ * is linear in cost and the only thing that makes a quiet answer worth anything.
  */
 public final class WallProbe implements Probe {
 	/**

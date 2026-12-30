@@ -31,10 +31,10 @@ import com.fury.terramax.core.terrain.HeightField;
  * interpolated. At 512-block spacing a 16 by 16 chunk covers a thousandth of a cell,
  * which is a fraction of one trace amortised over the chunk.
  *
- * <p>The lattice is a legitimate structure rather than the kind of cache that was cut
- * from the plate design. Every node is a pure function of its own coordinate, solvable
- * in any order, on any thread, with no dependence on what has been generated before.
- * Nothing about a chunk changes according to whether its neighbour was generated first.
+ * <p>The lattice does not make the answer depend on who asks. Every node is a pure function
+ * of its own coordinate, solvable in any order, on any thread, with no dependence on what
+ * has been generated before. Nothing about a chunk changes according to whether its
+ * neighbour was generated first.
  *
  * <p><b>The parcel carries temperature as well as vapour, and that is what buys the
  * foehn.</b> Rising air cools; if it is condensing, the latent heat released partly

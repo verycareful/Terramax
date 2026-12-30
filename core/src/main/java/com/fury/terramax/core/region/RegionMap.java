@@ -123,12 +123,11 @@ public final class RegionMap {
 	/**
 	 * Where in its type's band this region sits, from a province field plus a roll.
 	 *
-	 * <p><b>The province field is what stops adjacent plateaus standing at 150 and
-	 * 850.</b> Height used to be a pure per-cell hash, which is white noise: two
-	 * neighbouring regions of the same type had no more reason to agree than two on
-	 * opposite sides of the world. Real neighbouring plateaus share a level because
-	 * they are the same uplifted surface, and a smooth field an order of magnitude
-	 * wider than a region reproduces that directly.
+	 * <p><b>The province field is what stops adjacent plateaus standing at 150 and 850.</b> A
+	 * pure per-cell hash is white noise: under it two neighbouring regions of the same type
+	 * have no more reason to agree than two on opposite sides of the world. Real neighbouring
+	 * plateaus share a level because they are the same uplifted surface, and a smooth field an
+	 * order of magnitude wider than a region reproduces that directly.
 	 *
 	 * <p>The per-cell roll is kept as a minority share so a province is not perfectly
 	 * flat. Without it a plateau province becomes one enormous table, which is the

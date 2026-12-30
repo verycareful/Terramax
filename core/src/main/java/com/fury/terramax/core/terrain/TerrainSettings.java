@@ -10,15 +10,13 @@ package com.fury.terramax.core.terrain;
  * when crust cell size changes. Heights are absolute blocks, because the
  * dimension's vertical range does not scale with anything horizontal.
  *
- * <p><b>{@code rangeWidthFraction} is still knowingly stale, and it is now the main
- * thing holding range shape back.</b> It was tuned against 100,000-block plate
- * spacing and is multiplied by 6,000-block crust spacing, so a range half-width is
- * 3,180 blocks while a collision range rises 1,680. That is a mean gradient near a
- * half, and measured flanks sustain 7.4 blocks of rise per block over hundreds of
- * blocks, which is a wall rather than a mountainside. The profiles that would make
- * a range legible, a foreland basin ahead of a collision or a coastal strip in
- * front of an arc, have no room to sit in at this width. Widening it is a tuning
- * pass with its own measurements, not a constant to change in passing.
+ * <p><b>{@code rangeWidthFraction} is what holds range shape back.</b> Multiplied by the
+ * 6,000-block crust spacing it gives a range half-width of 3,180 blocks, while a collision
+ * range rises 1,680. That is a mean gradient near a half, and measured flanks sustain 7.4
+ * blocks of rise per block over hundreds of blocks, which is a wall rather than a
+ * mountainside. The profiles that would make a range legible, a foreland basin ahead of a
+ * collision or a coastal strip in front of an arc, have little room to sit in at this
+ * width. Widening it needs measurements of its own.
  *
  * @param blendWidthFraction       distance over which neighbouring crust bases blend, in crust spacings
  * @param rangeWidthFraction       half-width of a mountain range, in crust spacings

@@ -24,10 +24,10 @@ package com.fury.terramax.core.climate;
  * Damping keeps lee slopes visibly warmer and their treelines visibly higher without
  * letting one modelled term dominate the life-zone map.
  *
- * <p><b>Treeline and snowline stay contours.</b> They are still the altitude where the
- * temperature crosses a fixed threshold, exactly as before. The only change is that the
- * threshold is now crossed higher on a sheltered slope than on an exposed one, which is
- * what happens on real mountains and which no per-range setting had to say.
+ * <p><b>Treeline and snowline stay contours.</b> They are the altitude where the
+ * temperature crosses a fixed threshold. That altitude is higher on a sheltered slope than
+ * on an exposed one, which is what happens on real mountains and which no per-range setting
+ * has to say.
  */
 public final class SurfaceClimate {
 	private final ClimateSettings settings;

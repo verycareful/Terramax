@@ -19,7 +19,6 @@ rootProject.name = 'terramax'
 // mod  : the Fabric mod. Depends on core.
 //
 // The split exists so the simulator provably runs the same code the game runs.
-// See CLAUDE.md.
 include 'core'
 include 'sim'
 include 'mod'

@@ -94,11 +94,10 @@ public final class CarvedHeight implements HeightField {
 	 * answer is to leave the ground standing at its uplift budget, uncarved. That is
 	 * exactly what the clamp does, and it is the same result the divide case produces.
 	 *
-	 * <p>Worth measuring anyway, and by size rather than only by count. Twelve percent of
-	 * land columns at a mean of 37 blocks is steep terrain behaving as steep terrain. The
-	 * same count at a mean of several hundred would mean channel elevations were being
-	 * assigned wrongly, which is how the water surface being used as the bed was caught:
-	 * that showed as a fifth of all columns.
+	 * <p>Worth measuring anyway, and by size rather than only by count. Twelve percent of land
+	 * columns at a mean of 37 blocks is steep terrain behaving as steep terrain. The same
+	 * count at a mean of several hundred would mean channel elevations were being assigned
+	 * wrongly, as happens when the water surface is taken for the bed.
 	 *
 	 * <p>Removing it entirely would need each column routed to the channel it actually
 	 * drains to, which is the unbounded upstream walk the whole tiered design exists to
@@ -188,11 +187,8 @@ public final class CarvedHeight implements HeightField {
 	/**
 	 * Detail amplitude, scaled by uplift <i>and</i> by hillslope position.
 	 *
-	 * <p>The second term is what the design asks for and what the old code could not do:
-	 * valley floors come out flat and roughness increases up the slope. It also closes
-	 * "mountain flanks are smooth", which sat on the open list from before moisture,
-	 * because amplitude stops being a constant that every part of the landscape shares
-	 * regardless of what it is.
+	 * <p>The second term keeps valley floors flat and lets roughness increase up the slope, so
+	 * that mountain flanks are not smooth.
 	 */
 	private double detailAmplitude(final double position, final double budget) {
 		double floor = carve.detailFloorFraction();

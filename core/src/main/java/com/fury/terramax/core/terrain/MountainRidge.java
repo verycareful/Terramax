@@ -21,13 +21,11 @@ import com.fury.terramax.core.util.Hashing;
  * wall, and the two are halves of a single expression rather than two expressions
  * that happen to meet.
  *
- * <p>They used to be two, and the cost of that was measured: each side chose its own
- * peak from the crust it stood on, so a subduction margin stepped by the difference
- * between an arc and a trench, and crossing any cell seam swapped the whole set of
- * margins in reach at once. Cross sections showed four vertical walls in one 12,000
- * block line, the largest a 1,340-block drop between two adjacent columns. Relief is
- * now built from {@link RangeType} and {@link PlateSample#across()}, both properties
- * of the pair of crust cells rather than of the column asking.
+ * <p>Two expressions, each with its peak chosen from the crust the column stands on, would
+ * step at the margin by the difference between an arc and a trench, and crossing a cell
+ * seam would swap the whole set of margins in reach at once. So relief is built from {@link
+ * RangeType} and {@link PlateSample#across()}, both properties of the pair of crust cells
+ * rather than of the column asking.
  */
 public final class MountainRidge {
 	/** Separates the two ridge fields from each other and from everything else. */
@@ -365,23 +363,19 @@ public final class MountainRidge {
 	 * reach is barely a margin, the weight is small but the divisor is not, so it builds
 	 * a fraction of its profile rather than all of it.
 	 *
-	 * <p><b>The falloff term is a weighted mean, and taking the maximum instead put
-	 * 82-block walls through quiet ground.</b> A margin has two independent ways of not
-	 * being here: its falloff goes to zero as the query walks away from it, and its
-	 * junction weight goes to zero where a third cell takes over and its stretch of
-	 * bisector stops being a real edge. The maximum saw only the first. So a margin
-	 * could enter the set at a junction weight of three hundred-thousandths, add nothing
-	 * to the numerator, and still hand the divisor its own falloff of 0.86 because it
-	 * happened to be standing close by. Everything already there was then divided by a
-	 * number that had more than doubled between one column and the next. Measured at
-	 * {@code 189,388, -412,767}: relief fell from 152 to 70 in one block with the crust
-	 * base unchanged, and two more sites like it were found within an hour of looking.
+	 * <p><b>The falloff term is a weighted mean, as the maximum would put walls through quiet
+	 * ground.</b> A margin has two independent ways of not being here: its falloff goes to
+	 * zero as the query walks away from it, and its junction weight goes to zero where a third
+	 * cell takes over and its stretch of bisector stops being a real edge. The maximum sees
+	 * only the first. A margin could then enter the set at a junction weight of three
+	 * hundred-thousandths, add nothing to the numerator, and still hand the divisor its own
+	 * falloff of 0.86 because it happens to stand close by. Everything already there would be
+	 * divided by a number that more than doubles between one column and the next.
 	 *
-	 * <p>A mean weighted by the same weights the numerator uses fixes it without
-	 * changing any of the four properties above, because the weights are what say how
-	 * much each margin counts, and the divisor had been refusing to listen to them. A
-	 * margin with no weight now has no say in the divisor either, so it arrives
-	 * invisibly, which is the whole requirement this enumeration exists to meet.
+	 * <p>A mean weighted by the same weights the numerator uses keeps all four properties
+	 * above, because the weights are what say how much each margin counts. A margin with no
+	 * weight has no say in the divisor either, so it arrives invisibly, which is the whole
+	 * requirement this enumeration exists to meet.
 	 */
 	/**
 	 * Everything one margin search yields.
@@ -637,11 +631,10 @@ public final class MountainRidge {
 
 			case TRANSFORM -> settings.transformRelief() * dome(Math.abs(across));
 
-			// A worn-down collision: the same symmetric dome, lower. Age is not applied
-			// here. It scales this margin's weight in evaluate instead, which decays
-			// the height by exactly the same factor while also taking away the
-			// influence of a seam that is no longer a feature. Applying it in both
-			// places squares it.
+			// A worn-down collision: the same symmetric dome, lower. Age is not applied here. It
+			// scales this margin's weight in evaluate instead, which decays the height by exactly
+			// the same factor while also taking away the influence of a seam too worn to be a
+			// feature. Applying it in both places squares it.
 			case FOSSIL_SUTURE -> settings.fossilSutureRise()
 					* domeAt(Math.abs(across), reach(RangeType.FOSSIL_SUTURE));
 
@@ -653,40 +646,33 @@ public final class MountainRidge {
 	/**
 	 * The front four zones of a continental collision, in one expression.
 	 *
-	 * <p><b>A collision is a sequence, not a peak, and this is the only type where the
-	 * design says so outright.</b> Walking from the plate going under toward the plate
-	 * riding over you cross a foreland basin, foothills, middle mountains, the wall, and
-	 * a high plateau behind it. Five kinds of ground and about seven biomes out of one
-	 * tectonic setting, in a fixed order, because that is the order a collision makes
+	 * <p><b>A collision is a sequence, not a peak.</b> Walking from the plate going under
+	 * toward the plate riding over you cross a foreland basin, foothills, middle mountains,
+	 * the wall, and a high plateau behind it. Five kinds of ground and about seven biomes out
+	 * of one tectonic setting, in a fixed order, because that is the order a collision makes
 	 * them in.
 	 *
-	 * <p>It was a single symmetric dome until now, which could express exactly one of
-	 * the five. The frame for the rest has existed since relief started reading a signed
-	 * coordinate; what was missing was an orientation, since both halves of a collision
-	 * are continental and there is no crust type to read.
-	 * {@link PlateSample#underthrustSign()} supplies it from the relative motion the
-	 * plate map already hashes.
+	 * <p>A single symmetric dome could express exactly one of the five. Both halves of a
+	 * collision are continental, so there is no crust type to read an orientation from. {@link
+	 * PlateSample#underthrustSign()} supplies it from the relative motion the plate map
+	 * already hashes.
 	 *
 	 * <p>Assembled from humps that each reach zero, so continuity is a property of the
 	 * parts rather than something to verify in the sum. The middle mountains are not a
 	 * term: they are the front flank of the wall, which is what middle mountains are.
 	 *
-	 * <p><b>The plateau is not here, and was taken out after being built.</b> It sat
-	 * from 1,100 to 2,400 blocks behind the crest, and walking across a real collision
-	 * showed the margin's own weight falling from 1.000 at the crest to 0.206 at 537
-	 * blocks behind it and to nothing by 1,200. Behind a range the ground belongs to the
-	 * other edges of the cell the walker has entered, so a plateau hanging off this edge
-	 * was cut off before it began. Tibet is the size of a plate interior and cannot live
-	 * on one edge of a 6,000-block cell. It belongs to the crust cells on the riding-over
-	 * side, as raised ground the whole cell stands on, and is its own slice.
+	 * <p><b>The plateau is not here.</b> The margin's own weight falls from 1.000 at the crest
+	 * to 0.206 at 537 blocks behind it and to nothing by 1,200. Behind a range the ground
+	 * belongs to the other edges of the cell the walker has entered, so a plateau hanging off
+	 * this edge would be cut off before it began. Tibet is the size of a plate interior and
+	 * cannot live on one edge of a 6,000-block cell. {@link CollisionPlateau} raises the crust
+	 * cells on the riding-over side instead.
 	 *
-	 * <p><b>The foreland basin is a downwarp, not a plain, and that is honest rather
-	 * than incomplete.</b> The design calls this zone deposition, and deposition does
-	 * not exist yet. But the tectonic half of it does: the crust really is bent below
-	 * the surrounding plain by the weight of the range beside it, and that flexure is
-	 * what this builds. Filling it flat is the deposition slice's job. Until then the
-	 * drop is kept modest, because an unfilled foreland at the real flexural depth would
-	 * read as a canyon in front of the range, the opposite of what it should be.
+	 * <p><b>The foreland basin is a downwarp, not a plain.</b> The crust is bent below the
+	 * surrounding plain by the weight of the range beside it, and that flexure is what this
+	 * builds. Nothing deposits sediment to fill it flat, so the drop is kept modest, because
+	 * an unfilled foreland at the real flexural depth would read as a canyon in front of the
+	 * range, the opposite of what it should be.
 	 *
 	 * @param toward signed distance from the margin, negative into the plate going
 	 *               under and positive into the plate riding over
@@ -834,10 +820,10 @@ public final class MountainRidge {
 	 *
 	 * <p>Three factors, and the first two are what stop sutures from being everywhere.
 	 *
-	 * <p><b>Continental crust only.</b> Ocean floor is young and recycled; it has no
-	 * finished collisions in it because nothing that old survives there. Without this
-	 * test every ocean basin in the world was lifted, and land went from 33.9 percent
-	 * of the map to 60.2.
+	 * <p><b>Continental crust only.</b> Ocean floor is young and recycled; it has no finished
+	 * collisions in it because nothing that old survives there. Without this test every ocean
+	 * basin in the world would be lifted, and land would cover 60.2 percent of the map rather
+	 * than 33.9.
 	 *
 	 * <p><b>A belt, not a lottery per seam.</b> Sutures are linear because they trace
 	 * one collision across a continent, so the decision is read from a low-frequency
@@ -859,10 +845,9 @@ public final class MountainRidge {
 			return 0.0;
 		}
 
-		// The belt decides where, and saturates. Letting its value scale the height
-		// as well made every suture a fraction of one: the field rarely runs far past
-		// its own threshold, so the tallest suture in the world reached y=118 against
-		// a setting of 300. Age is what decides how much survives.
+		// The belt decides where, and saturates. If its value scaled the height as well, every
+		// suture would be a fraction of one: the field rarely runs far past its own threshold.
+		// Age is what decides how much survives.
 		double belt = smoothstep(
 				(beltAt(sutureBelt, sample) - SUTURE_BELT_THRESHOLD) / SUTURE_BELT_SOFTNESS);
 

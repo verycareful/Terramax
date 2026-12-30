@@ -91,9 +91,9 @@ public final class TectonicHeight implements HeightField {
 	/**
 	 * The relief generator, for probes that walk margins one at a time.
 	 *
-	 * <p>Exposed because a margin's landform is no longer a pure function of the pair.
-	 * Anything enumerating boundaries and naming them has to ask the same object the
-	 * generator asks, or it reports a different world than the one being built.
+	 * <p>Exposed because a margin's landform is not a pure function of the pair. Anything
+	 * enumerating boundaries and naming them has to ask the same object the generator asks, or
+	 * it reports a different world than the one being built.
 	 */
 	public MountainRidge ridge() {
 		return ridge;

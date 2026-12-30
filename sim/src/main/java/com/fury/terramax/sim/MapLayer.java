@@ -10,16 +10,9 @@ import java.util.List;
  * Every layer the map can draw, in one list, grouped by what it is about.
  *
  * <p>There are two renderer enums underneath: one for layers needing only the plate
- * lattice, one for layers needing the height field and everything downstream of it.
- * That split is real and belongs in the renderer. It has no business reaching the
- * user, who is choosing a picture rather than choosing a subsystem.
- *
- * <p>It used to reach them anyway. Both enums were poured into one combo box and the
- * selection was taken apart again with {@code instanceof}, which left twenty-one
- * entries in a flat list in enum declaration order, so {@code BASIN_ID} sat between
- * {@code REGION_ID} and {@code DRAINAGE} and the four plate layers were stranded at
- * the bottom under names nothing else used. The comment on that code conceded the
- * design was a workaround for the two families not fitting in one selector.
+ * lattice, one for layers needing the height field and everything downstream of it. That
+ * split is real and belongs in the renderer. It has no business reaching the user, who is
+ * choosing a picture rather than choosing a subsystem.
  *
  * <p>Naming them here rather than reusing the renderer's constant names is deliberate:
  * {@code ELEVATION_HYPSOMETRIC} describes the palette, and what a person is looking

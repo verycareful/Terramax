@@ -8,22 +8,20 @@ import com.fury.terramax.core.plate.PlateSample;
 /**
  * What kind of range a margin builds.
  *
- * <p>Relief used to be a switch on {@code PlateBoundaryType} crossed with the crust
- * on each side, evaluated fresh at every column. That is enough to decide a peak
- * height and nothing else, so every margin in the world had the same shape: a
- * symmetric dome, tall or short. Real margins differ in <b>profile</b> far more than
- * in height. An Andean margin and a Himalayan one reach the same altitude and look
- * nothing alike, because one has an ocean trench a hundred kilometres from its crest
- * and the other has a foreland basin.
+ * <p>The boundary's kind and the crust on each side are enough to decide a peak height and
+ * nothing else, which would give every margin in the world the same shape: a symmetric
+ * dome, tall or short. Real margins differ in <b>profile</b> far more than in height. An
+ * Andean margin and a Himalayan one reach the same altitude and look nothing alike, because
+ * one has an ocean trench a hundred kilometres from its crest and the other has a foreland
+ * basin.
  *
- * <p><b>A range type is a property of the pair of crust cells, never of the query.</b>
- * That is what makes an asymmetric profile possible at all. Given a type and the
- * signed distance from the margin, relief is one continuous function of one variable,
- * so the two flanks cannot disagree about the height where they meet. The previous
- * arrangement, where each side chose its own half of the profile from its own crust
- * type, was discontinuous by construction: an arc side evaluating +900 and a trench
- * side evaluating -80 at the same falloff of 1 left a step of the difference between
- * them along the whole margin.
+ * <p><b>A range type is a property of the pair of crust cells, never of the query.</b> That
+ * is what makes an asymmetric profile possible at all. Given a type and the signed distance
+ * from the margin, relief is one continuous function of one variable, so the two flanks
+ * cannot disagree about the height where they meet. If each side chose its own half of the
+ * profile from its own crust type, the profile would be discontinuous by construction: an
+ * arc side evaluating +900 and a trench side evaluating -80 at the same falloff of 1 leave
+ * a step of the difference between them along the whole margin.
  *
  * <p><b>One type is not a margin at all.</b> {@link #HOTSPOT} relief comes from a
  * point field that ignores plate geometry entirely, and is built by
@@ -45,25 +43,21 @@ public enum RangeType {
 	/**
 	 * Two continents meet and neither will subduct. The tallest ranges there are.
 	 *
-	 * <p><b>A sequence rather than a peak, and the only type the design describes that
-	 * way.</b> Walking from the plate going under toward the plate riding over: a
-	 * foreland basin bent below the plain by the weight of the range, foothills scraped
-	 * off the front, middle mountains, the wall, and a high flat plateau behind it.
-	 * Five kinds of ground and about seven biomes from one tectonic setting, in an
+	 * <p><b>A sequence rather than a peak.</b> Walking from the plate going under toward the
+	 * plate riding over: a foreland basin bent below the plain by the weight of the range,
+	 * foothills scraped off the front, middle mountains, the wall, and a high flat plateau
+	 * behind it. Five kinds of ground and about seven biomes from one tectonic setting, in an
 	 * order that is fixed because a collision makes them in that order.
 	 *
-	 * <p>Asymmetric, which is why it needed an orientation before it could be built at
-	 * all. Both halves are continental, so there is no crust type to read the way a
-	 * subduction margin does;
-	 * {@link com.fury.terramax.core.plate.PlateSample#underthrustSign()} reads the
-	 * relative motion instead, which is a property of the pair and so agrees from both
-	 * sides.
+	 * <p>Asymmetric, so it needs an orientation. Both halves are continental, so there is no
+	 * crust type to read the way a subduction margin does; {@link
+	 * com.fury.terramax.core.plate.PlateSample#underthrustSign()} reads the relative motion
+	 * instead, which is a property of the pair and so agrees from both sides.
 	 *
-	 * <p>One of the five is not finished. The foreland basin is the tectonic downwarp
-	 * only; filling it flat is deposition, which does not exist yet, so for now it is a
-	 * shallow trough rather than the best ground in the world. The plateau is
-	 * not part of the margin's profile, because it is too deep to hang off one:
-	 * {@link CollisionPlateau} raises the crust cells on the riding-over side.
+	 * <p>The foreland basin is the tectonic downwarp only. Nothing deposits sediment to fill
+	 * it flat, so it is a shallow trough rather than the best ground in the world. The plateau
+	 * is not part of the margin's profile, because it is too deep to hang off one: {@link
+	 * CollisionPlateau} raises the crust cells on the riding-over side.
 	 */
 	CONTINENTAL_COLLISION,
 
@@ -91,10 +85,8 @@ public enum RangeType {
 	/**
 	 * Continent pulling apart: a floor dropped between two uplifted shoulders.
 	 *
-	 * <p>The active state of the design's rift shoulder. The floor sits below the
-	 * surrounding land and the shoulders stand above it, which is a shape a single
-	 * peak height cannot express at all. The passive state, the torn escarpment left
-	 * behind once the rift becomes an ocean, is a later slice.
+	 * <p>The floor sits below the surrounding land and the shoulders stand above it, which is
+	 * a shape a single peak height cannot express at all.
 	 */
 	CONTINENTAL_RIFT,
 
@@ -108,11 +100,10 @@ public enum RangeType {
 	 * across-axis</b>, and it is the entire mechanism. Nothing else in the world needs
 	 * a shape that repeats, so nothing else was built to have one.
 	 *
-	 * <p>Chosen from {@link #CONTINENTAL_RIFT} by a belt field, because being stretched
-	 * is a property of a region and not of a seam. Neighbouring rifts inside one belt
-	 * therefore agree, and their ranges tile into a province many margins wide, which
-	 * is what a province is. Tiling was the defect that had to be designed out of
-	 * {@link #FOSSIL_SUTURE}; here it is the requirement.
+	 * <p>Chosen from {@link #CONTINENTAL_RIFT} by a belt field, because being stretched is a
+	 * property of a region and not of a seam. Neighbouring rifts inside one belt therefore
+	 * agree, and their ranges tile into a province many margins wide, which is what a province
+	 * is. {@link #FOSSIL_SUTURE} must not tile; this must.
 	 *
 	 * <p><b>Its basins are the reason to want it.</b> They are flat floored and closed,
 	 * so they drain to no sea, and the drainage solver already knows what to do with
@@ -145,12 +136,11 @@ public enum RangeType {
 	/**
 	 * Continent and ocean pulling apart, which is to say a quiet coast.
 	 *
-	 * <p><b>Builds nothing, and that is the point.</b> Under the old rules this case
-	 * had no name: a divergent margin asked its own crust type and got a 260-block
-	 * ridge from the ocean side and a 110-block rift valley from the land side, so
-	 * the largest remaining step in the world sat along coastlines that should have
-	 * been the calmest ground in it. The elevation difference across a passive margin
-	 * is already carried by the crust base on each side, which the base blend grades.
+	 * <p><b>Builds nothing, and that is the point.</b> A margin that asked its own crust type
+	 * would get a ridge from the ocean side and a rift valley from the land side, and so a
+	 * step along coastlines that should be the calmest ground in the world. The elevation
+	 * difference across a passive margin is already carried by the crust base on each side,
+	 * which the base blend grades.
 	 */
 	PASSIVE_MARGIN,
 

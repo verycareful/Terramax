@@ -327,7 +327,7 @@ public final class SimulatorMain {
 		printStatistics(TerrainStatistics.measure(
 				world, continental, WorldBounds.SEA_LEVEL, TerrainStatistics.BATCH_GRID));
 		// Through the registry, so the full run and the command line report from one
-		// implementation. They used to be separate methods, and separate methods drift.
+		// implementation.
 		run("chunk-cost", model, continental);
 		printMoistureCost(world);
 		run("basins", model, continental);
