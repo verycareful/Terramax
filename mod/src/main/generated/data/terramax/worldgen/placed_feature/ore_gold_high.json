@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_gold",
+  "placement": [
+    {
+      "type": "terramax:high_ground",
+      "from_y": 32,
+      "spacing": 60
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

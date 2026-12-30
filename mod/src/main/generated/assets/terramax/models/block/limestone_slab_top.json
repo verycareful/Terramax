@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "terramax:block/limestone",
+    "side": "terramax:block/limestone",
+    "top": "terramax:block/limestone"
+  }
+}

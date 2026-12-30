@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "terramax:block/sandstone_slab"
+      },
+      {
+        "model": "terramax:block/sandstone_slab_1"
+      },
+      {
+        "model": "terramax:block/sandstone_slab_2"
+      },
+      {
+        "model": "terramax:block/sandstone_slab_3"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "terramax:block/sandstone"
+      },
+      {
+        "model": "terramax:block/sandstone_1"
+      },
+      {
+        "model": "terramax:block/sandstone_2"
+      },
+      {
+        "model": "terramax:block/sandstone_3"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "terramax:block/sandstone_slab_top"
+      },
+      {
+        "model": "terramax:block/sandstone_slab_1_top"
+      },
+      {
+        "model": "terramax:block/sandstone_slab_2_top"
+      },
+      {
+        "model": "terramax:block/sandstone_slab_3_top"
+      }
+    ]
+  }
+}

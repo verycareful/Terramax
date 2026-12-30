@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "terramax:block/gneiss_slab"
+      },
+      {
+        "model": "terramax:block/gneiss_slab_1"
+      },
+      {
+        "model": "terramax:block/gneiss_slab_2"
+      },
+      {
+        "model": "terramax:block/gneiss_slab_3"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "terramax:block/gneiss"
+      },
+      {
+        "model": "terramax:block/gneiss_1"
+      },
+      {
+        "model": "terramax:block/gneiss_2"
+      },
+      {
+        "model": "terramax:block/gneiss_3"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "terramax:block/gneiss_slab_top"
+      },
+      {
+        "model": "terramax:block/gneiss_slab_1_top"
+      },
+      {
+        "model": "terramax:block/gneiss_slab_2_top"
+      },
+      {
+        "model": "terramax:block/gneiss_slab_3_top"
+      }
+    ]
+  }
+}

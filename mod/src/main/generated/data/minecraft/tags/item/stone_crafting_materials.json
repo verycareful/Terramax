@@ -1,0 +1,17 @@
+{
+  "values": [
+    "terramax:limestone",
+    "terramax:sandstone",
+    "terramax:mountain_sandstone",
+    "terramax:rift_sandstone",
+    "terramax:shale",
+    "terramax:gneiss",
+    "terramax:schist",
+    "terramax:granite",
+    "terramax:flow_basalt",
+    "terramax:ash_stone",
+    "terramax:cobbled_gneiss",
+    "terramax:cobbled_granite",
+    "terramax:cobbled_flow_basalt"
+  ]
+}

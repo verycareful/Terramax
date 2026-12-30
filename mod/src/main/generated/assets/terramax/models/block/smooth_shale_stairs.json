@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "terramax:block/smooth_shale",
+    "side": "terramax:block/smooth_shale",
+    "top": "terramax:block/smooth_shale"
+  }
+}

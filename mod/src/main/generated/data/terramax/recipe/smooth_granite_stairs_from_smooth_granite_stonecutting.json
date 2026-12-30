@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:smooth_granite",
+  "result": {
+    "id": "terramax:smooth_granite_stairs"
+  }
+}

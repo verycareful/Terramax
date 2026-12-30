@@ -1,0 +1,14 @@
+{
+  "values": [
+    "terramax:smooth_limestone",
+    "terramax:smooth_sandstone",
+    "terramax:smooth_mountain_sandstone",
+    "terramax:smooth_rift_sandstone",
+    "terramax:smooth_shale",
+    "terramax:smooth_gneiss",
+    "terramax:smooth_schist",
+    "terramax:smooth_granite",
+    "terramax:smooth_flow_basalt",
+    "terramax:smooth_ash_stone"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "values": [
+    "terramax:limestone_iron_ore",
+    "terramax:sandstone_iron_ore",
+    "terramax:mountain_sandstone_iron_ore",
+    "terramax:rift_sandstone_iron_ore",
+    "terramax:shale_iron_ore",
+    "terramax:gneiss_iron_ore",
+    "terramax:schist_iron_ore",
+    "terramax:granite_iron_ore",
+    "terramax:flow_basalt_iron_ore"
+  ]
+}

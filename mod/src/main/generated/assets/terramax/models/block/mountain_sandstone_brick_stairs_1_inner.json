@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "terramax:block/mountain_sandstone_bricks_1",
+    "side": "terramax:block/mountain_sandstone_bricks_1",
+    "top": "terramax:block/mountain_sandstone_bricks_1"
+  }
+}

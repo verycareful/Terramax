@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:chiseled_schist_crumpled_layers",
+  "result": {
+    "id": "terramax:chiseled_schist_kyanite_blades"
+  }
+}

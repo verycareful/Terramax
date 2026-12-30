@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_shale": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:shale"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:shale_brick_slab_from_shale_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_shale"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:shale_brick_slab_from_shale_stonecutting"
+    ]
+  }
+}

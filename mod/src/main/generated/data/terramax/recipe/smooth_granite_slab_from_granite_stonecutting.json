@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:granite",
+  "result": {
+    "count": 2,
+    "id": "terramax:smooth_granite_slab"
+  }
+}

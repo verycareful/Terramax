@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_schist_kyanite_blades": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_schist_kyanite_blades"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_schist_staurolite_cross_from_chiseled_schist_kyanite_blades_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_schist_kyanite_blades"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_schist_staurolite_cross_from_chiseled_schist_kyanite_blades_stonecutting"
+    ]
+  }
+}

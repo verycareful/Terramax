@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:polished_gneiss",
+  "result": {
+    "id": "terramax:chiseled_gneiss_folded_bands"
+  }
+}

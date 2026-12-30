@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "terramax:block/chiseled_gneiss_folded_bands"
+  }
+}

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 pluginManagement {
 	repositories {
 		maven {
@@ -16,7 +19,6 @@ rootProject.name = 'terramax'
 // mod  : the Fabric mod. Depends on core.
 //
 // The split exists so the simulator provably runs the same code the game runs.
-// See CLAUDE.md.
 include 'core'
 include 'sim'
 include 'mod'

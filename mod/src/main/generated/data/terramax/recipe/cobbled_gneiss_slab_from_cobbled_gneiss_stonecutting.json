@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:cobbled_gneiss",
+  "result": {
+    "count": 2,
+    "id": "terramax:cobbled_gneiss_slab"
+  }
+}

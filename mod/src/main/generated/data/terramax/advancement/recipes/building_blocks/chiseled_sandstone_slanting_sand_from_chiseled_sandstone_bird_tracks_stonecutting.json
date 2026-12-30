@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_sandstone_bird_tracks": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_sandstone_bird_tracks"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_sandstone_slanting_sand_from_chiseled_sandstone_bird_tracks_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_sandstone_bird_tracks"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_sandstone_slanting_sand_from_chiseled_sandstone_bird_tracks_stonecutting"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:smooth_flow_basalt",
+  "result": {
+    "id": "terramax:smooth_flow_basalt_stairs"
+  }
+}

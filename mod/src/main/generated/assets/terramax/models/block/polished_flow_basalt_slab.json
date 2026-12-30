@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "terramax:block/polished_flow_basalt",
+    "side": "terramax:block/polished_flow_basalt",
+    "top": "terramax:block/polished_flow_basalt"
+  }
+}

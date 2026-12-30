@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_iron",
+  "placement": [
+    {
+      "type": "terramax:high_ground",
+      "from_y": 308,
+      "spacing": 4
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

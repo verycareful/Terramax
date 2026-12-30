@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/schist_emerald_ore"
+      },
+      {
+        "model": "terramax:block/schist_emerald_ore_1"
+      },
+      {
+        "model": "terramax:block/schist_emerald_ore_2"
+      },
+      {
+        "model": "terramax:block/schist_emerald_ore_3"
+      }
+    ]
+  }
+}

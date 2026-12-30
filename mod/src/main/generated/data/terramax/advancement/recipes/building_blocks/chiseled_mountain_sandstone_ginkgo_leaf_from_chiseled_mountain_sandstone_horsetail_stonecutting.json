@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_mountain_sandstone_horsetail": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_mountain_sandstone_horsetail"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_mountain_sandstone_ginkgo_leaf_from_chiseled_mountain_sandstone_horsetail_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_mountain_sandstone_horsetail"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_mountain_sandstone_ginkgo_leaf_from_chiseled_mountain_sandstone_horsetail_stonecutting"
+    ]
+  }
+}

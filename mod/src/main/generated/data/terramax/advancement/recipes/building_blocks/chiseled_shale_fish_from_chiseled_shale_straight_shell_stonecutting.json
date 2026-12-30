@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_shale_straight_shell": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_shale_straight_shell"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_shale_fish_from_chiseled_shale_straight_shell_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_shale_straight_shell"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_shale_fish_from_chiseled_shale_straight_shell_stonecutting"
+    ]
+  }
+}

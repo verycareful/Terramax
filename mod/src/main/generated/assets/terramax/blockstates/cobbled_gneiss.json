@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/cobbled_gneiss"
+      },
+      {
+        "model": "terramax:block/cobbled_gneiss_1"
+      },
+      {
+        "model": "terramax:block/cobbled_gneiss_2"
+      },
+      {
+        "model": "terramax:block/cobbled_gneiss_3"
+      }
+    ]
+  }
+}

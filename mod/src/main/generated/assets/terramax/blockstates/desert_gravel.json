@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/desert_gravel"
+      },
+      {
+        "model": "terramax:block/desert_gravel_1"
+      },
+      {
+        "model": "terramax:block/desert_gravel_2"
+      },
+      {
+        "model": "terramax:block/desert_gravel_3"
+      }
+    ]
+  }
+}

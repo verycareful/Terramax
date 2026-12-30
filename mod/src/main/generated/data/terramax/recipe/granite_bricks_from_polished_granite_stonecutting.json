@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:polished_granite",
+  "result": {
+    "id": "terramax:granite_bricks"
+  }
+}

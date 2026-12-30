@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "terramax:block/schist_bricks",
+    "side": "terramax:block/schist_bricks",
+    "top": "terramax:block/schist_bricks"
+  }
+}

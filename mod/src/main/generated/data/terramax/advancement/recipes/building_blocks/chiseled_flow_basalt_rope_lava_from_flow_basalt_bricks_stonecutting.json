@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_flow_basalt_bricks": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:flow_basalt_bricks"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_flow_basalt_rope_lava_from_flow_basalt_bricks_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_flow_basalt_bricks"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_flow_basalt_rope_lava_from_flow_basalt_bricks_stonecutting"
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "terramax:block/chiseled_flow_basalt_column_cliff"
+  }
+}

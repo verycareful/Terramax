@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:smooth_gneiss",
+  "result": {
+    "id": "terramax:smooth_gneiss_stairs"
+  }
+}

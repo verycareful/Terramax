@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/shale_bricks"
+      },
+      {
+        "model": "terramax:block/shale_bricks_1"
+      },
+      {
+        "model": "terramax:block/shale_bricks_2"
+      },
+      {
+        "model": "terramax:block/shale_bricks_3"
+      }
+    ]
+  }
+}

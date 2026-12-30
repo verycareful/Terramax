@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_polished_gneiss": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:polished_gneiss"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:polished_gneiss_wall"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_polished_gneiss"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:polished_gneiss_wall"
+    ]
+  }
+}

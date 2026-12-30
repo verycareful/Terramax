@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:polished_rift_sandstone",
+  "result": {
+    "id": "terramax:chiseled_rift_sandstone_raindrop_marks"
+  }
+}

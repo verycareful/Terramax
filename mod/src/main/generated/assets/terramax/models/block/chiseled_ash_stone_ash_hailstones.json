@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "terramax:block/chiseled_ash_stone_ash_hailstones"
+  }
+}

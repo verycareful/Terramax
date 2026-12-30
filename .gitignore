@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 # gradle
 
 .gradle/
@@ -51,8 +54,11 @@ CLAUDE.md
 # Leading ** so it survives the module layout (mod/src/main/generated/...).
 **/src/main/generated/.cache/
 
-# Working memory for uncommitted changes (see dev-workflow)
-changes_version.md
+# Record of the version in progress (see dev-workflow)
+CV.md
+
+# Subagent execution scratch: ledgers, task briefs, review packages
+.superpowers/
 
 # Jars, except the Gradle wrapper which MUST be committed or ./gradlew breaks.
 # The Fabric template ships no *.jar rule, which is how the realworld jars very

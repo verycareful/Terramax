@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "terramax:block/cobbled_gneiss",
+    "side": "terramax:block/cobbled_gneiss",
+    "top": "terramax:block/cobbled_gneiss"
+  }
+}

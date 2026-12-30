@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:ash_stone_bricks",
+  "result": {
+    "id": "terramax:chiseled_ash_stone_eruption"
+  }
+}

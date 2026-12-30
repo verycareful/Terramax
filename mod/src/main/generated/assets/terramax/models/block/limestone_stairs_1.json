@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "terramax:block/limestone_1",
+    "side": "terramax:block/limestone_1",
+    "top": "terramax:block/limestone_1"
+  }
+}

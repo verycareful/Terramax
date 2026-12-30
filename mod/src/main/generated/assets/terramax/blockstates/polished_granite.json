@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/polished_granite"
+      },
+      {
+        "model": "terramax:block/polished_granite_1"
+      },
+      {
+        "model": "terramax:block/polished_granite_2"
+      },
+      {
+        "model": "terramax:block/polished_granite_3"
+      }
+    ]
+  }
+}

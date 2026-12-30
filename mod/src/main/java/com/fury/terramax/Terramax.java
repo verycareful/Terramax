@@ -1,6 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 package com.fury.terramax;
 
+import com.fury.terramax.block.TerramaxBlocks;
 import com.fury.terramax.command.TerramaxCommands;
+import com.fury.terramax.pause.SafePause;
+import com.fury.terramax.worldgen.GroundAhead;
+import com.fury.terramax.worldgen.GroundOnDisk;
+import com.fury.terramax.worldgen.TerramaxWorldgen;
 
 import net.fabricmc.api.ModInitializer;
 
@@ -19,6 +27,11 @@ public class Terramax implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		TerramaxBlocks.register();
+		TerramaxWorldgen.register();
+		GroundAhead.register();
+		GroundOnDisk.register();
+		SafePause.register();
 		TerramaxCommands.register();
 
 		LOGGER.info("Terramax initialised");

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_rift_sandstone_cracked_ground": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_rift_sandstone_cracked_ground"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_rift_sandstone_raindrop_marks_from_chiseled_rift_sandstone_cracked_ground_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_rift_sandstone_cracked_ground"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_rift_sandstone_raindrop_marks_from_chiseled_rift_sandstone_cracked_ground_stonecutting"
+    ]
+  }
+}

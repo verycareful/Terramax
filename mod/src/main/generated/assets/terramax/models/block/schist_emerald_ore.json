@@ -1,0 +1,8 @@
+{
+  "parent": "terramax:block/ore",
+  "textures": {
+    "end": "terramax:block/schist",
+    "ore": "terramax:block/ore/emerald",
+    "side": "terramax:block/schist"
+  }
+}

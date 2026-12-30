@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_mountain_sandstone_coal_ore": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:mountain_sandstone_coal_ore"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:coal_from_blasting_mountain_sandstone_coal_ore"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_mountain_sandstone_coal_ore"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:coal_from_blasting_mountain_sandstone_coal_ore"
+    ]
+  }
+}

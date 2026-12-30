@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_rocks_and_cobble": {
+      "conditions": {
+        "items": [
+          {
+            "items": "#terramax:rocks_and_cobble"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:lever_from_rock"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_rocks_and_cobble"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:lever_from_rock"
+    ]
+  }
+}

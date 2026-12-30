@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 package com.fury.terramax.core.plate;
 
 /**
@@ -5,24 +8,28 @@ package com.fury.terramax.core.plate;
  * here, so the simulator and the mod cannot drift apart by disagreeing on a
  * constant.
  *
- * <p>Lengths that should scale with plate size are expressed as multiples of
- * {@code spacingBlocks} rather than as absolute distances. Changing plate spacing
- * then rescales the whole system coherently instead of leaving warp and continent
- * sizes stranded at their old values.
+ * <p>Lengths that should scale with crust cell size are expressed as multiples of
+ * {@code crustSpacingBlocks} rather than as absolute distances. Changing crust
+ * spacing then rescales the whole system coherently instead of leaving warp and
+ * continent sizes stranded at their old values.
  *
- * @param spacingBlocks             mean distance between plate centres
- * @param jitter                    plate centre offset as a fraction of spacing, in [0, 0.5]
- * @param continentalFraction       proportion of plates carrying continent, in [0, 1]
+ * @param crustSpacingBlocks        mean distance between crust cell centres
+ * @param nucleiSpacingBlocks       mean distance between plate nuclei
+ * @param nucleiMaxWeightFactor     largest nucleus reach bonus, in nuclei spacings
+ * @param jitter                    crust cell offset as a fraction of spacing, in [0, 0.5]
+ * @param continentalFraction       proportion of crust carrying continent, in [0, 1]
  * @param seaLevel                  world Y of sea level
- * @param continentalBase           mean world Y of continental plate interiors
+ * @param continentalBase           mean world Y of continental crust interiors
  * @param oceanicBase               mean world Y of ocean floor
- * @param baseVariation             per-plate elevation spread around its type's base, in blocks
+ * @param baseVariation             per-cell elevation spread around its type's base, in blocks
  * @param transformDominance        how far shear must exceed convergence for a transform boundary
  * @param warp                      coordinate displacement, which breaks up the Voronoi geometry
- * @param continentWavelengthFactor wavelength of the land/ocean field, in plate spacings
+ * @param continentWavelengthFactor wavelength of the land/ocean field, in crust spacings
  */
 public record PlateMapSettings(
-		double spacingBlocks,
+		double crustSpacingBlocks,
+		double nucleiSpacingBlocks,
+		double nucleiMaxWeightFactor,
 		double jitter,
 		double continentalFraction,
 		int seaLevel,
@@ -34,10 +41,10 @@ public record PlateMapSettings(
 		double continentWavelengthFactor) {
 
 	/**
-	 * Domain warp tuning, in units that scale with plate spacing.
+	 * Domain warp tuning, in units that scale with crust spacing.
 	 *
-	 * @param strengthFraction displacement as a fraction of plate spacing
-	 * @param wavelengthFactor displacement field wavelength, in plate spacings
+	 * @param strengthFraction displacement as a fraction of crust spacing
+	 * @param wavelengthFactor displacement field wavelength, in crust spacings
 	 * @param octaves          detail in the displacement field
 	 */
 	public record Warp(double strengthFraction, double wavelengthFactor, int octaves) {
@@ -67,48 +74,130 @@ public record PlateMapSettings(
 	}
 
 	public double warpStrengthBlocks() {
-		return spacingBlocks * warp.strengthFraction();
+		return crustSpacingBlocks * warp.strengthFraction();
 	}
 
 	public double warpWavelengthBlocks() {
-		return spacingBlocks * warp.wavelengthFactor();
+		return crustSpacingBlocks * warp.wavelengthFactor();
 	}
 
 	public double continentWavelengthBlocks() {
-		return spacingBlocks * continentWavelengthFactor;
+		return crustSpacingBlocks * continentWavelengthFactor;
+	}
+
+	/** Largest reach bonus a nucleus may receive, in blocks. */
+	public double nucleiMaxWeightBlocks() {
+		return nucleiSpacingBlocks * nucleiMaxWeightFactor;
 	}
 
 	/**
-	 * Defaults for the design's 100,000-block plates in a -256 to 1792 world.
+	 * Defaults for a two-lattice world with sea level at 0.
 	 *
-	 * <p>{@code continentalFraction} is 0.62, well above Earth's roughly 0.4, and
-	 * deliberately so. At this spacing a single oceanic plate is 100,000 blocks of
-	 * open water, around 55 minutes of elytra flight. Earthlike ocean proportions
-	 * would make the world hostile to cross rather than realistic.
+	 * <p><b>Sea level is 0, not 64.</b> Oceans are not worth vertical budget here, so the
+	 * whole 1,969 blocks above zero go to land, and y reads directly as altitude above sea
+	 * level.
 	 *
-	 * <p>{@code transformDominance} is 3.0. The transform share is
-	 * {@code 1 - (2/pi) * atan(k)}: k=1 gives 50%, k=3 about 20%, k=4 about 16%.
-	 * Earth sits near 15% by boundary length.
+	 * <p>{@code crustSpacingBlocks} is 6,000. This is the granularity of plate
+	 * outlines and of crust type, not the size of a plate: plates are groups of
+	 * these cells. Six thousand means even a small plate is several cells across
+	 * and therefore has a ragged outline rather than being one square.
 	 *
-	 * <p>Warp strength is 0.22 of spacing, so 22,000 blocks at the default. Large
-	 * enough to make boundaries genuinely sinuous, small enough that a plate is
-	 * still recognisably one region rather than smeared into its neighbours.
+	 * <p>{@code continentWavelengthFactor} is expressed in crust spacings. At 40.0 the
+	 * land/ocean field correlates over roughly 240,000 blocks, which is the size of a
+	 * continent.
 	 *
-	 * <p>{@code continentWavelengthFactor} is 4.0, so land and ocean correlate over
-	 * roughly four plates. That produces continents of several plates rather than
-	 * the salt-and-pepper mixing an independent per-plate coin flip gives.
+	 * <p>{@code nucleiSpacingBlocks} 40,000 with {@code nucleiMaxWeightFactor} 1.5
+	 * targets plates 10,000 to 100,000 blocks wide. An unweighted diagram at this
+	 * spacing would give every plate about 40,000. A weight of up to 60,000 lets a
+	 * strong nucleus reach 100,000 while squeezing an unlucky neighbour down to
+	 * around 10,000, which is the order-of-magnitude spread Earth actually has and
+	 * that no unweighted Voronoi produces.
+	 *
+	 * <p>The weight factor is not free. {@code WeightedVoronoi} grows its search
+	 * radius to cover the weight range, so 1.5 means a 9x9 search instead of 5x5:
+	 * 81 sites per lookup rather than 25. Raising it further is quadratic.
+	 *
+	 * <p><b>The crust bases are a platform, not the finished elevation.</b> {@code
+	 * continentalBase} is 0 and {@code oceanicBase} is -115, with regions supplying the height
+	 * on top. Bases that set the interior elevation themselves would add to that of the
+	 * regions and put the seafloor through the floor of the world. The base does two jobs
+	 * only: it separates land from ocean, and it is what neighbouring crust blends toward at a
+	 * plate boundary.
+	 *
+	 * <p>{@code oceanicBase} carries deliberate headroom, because a trench stacks on top of
+	 * the low end of the base variation. At -130 the deepest of 160,000 samples lies at y=-252
+	 * against a floor of y=-256, and a different seed would punch through the bottom of the
+	 * world.
 	 */
+	/**
+	 * Copies with one component changed.
+	 *
+	 * <p>These exist because the alternative is what the simulator's sliders were doing:
+	 * rebuilding the whole record positionally, twelve arguments at a time, once per
+	 * slider. Every one of those is a place where two components of the same type can be
+	 * swapped and still compile, and the result is not a crash but a quietly different
+	 * world. There were seven such copies for this record alone.
+	 *
+	 * <p>Only the components something actually varies are here. A wither for every
+	 * field would be symmetric and would mostly be dead code.
+	 */
+	public PlateMapSettings withCrustSpacing(final double blocks) {
+		return new PlateMapSettings(blocks, nucleiSpacingBlocks, nucleiMaxWeightFactor,
+				jitter, continentalFraction, seaLevel, continentalBase, oceanicBase,
+				baseVariation, transformDominance, warp, continentWavelengthFactor);
+	}
+
+	public PlateMapSettings withNucleiSpacing(final double blocks) {
+		return new PlateMapSettings(crustSpacingBlocks, blocks, nucleiMaxWeightFactor,
+				jitter, continentalFraction, seaLevel, continentalBase, oceanicBase,
+				baseVariation, transformDominance, warp, continentWavelengthFactor);
+	}
+
+	public PlateMapSettings withNucleiMaxWeightFactor(final double factor) {
+		return new PlateMapSettings(crustSpacingBlocks, nucleiSpacingBlocks, factor,
+				jitter, continentalFraction, seaLevel, continentalBase, oceanicBase,
+				baseVariation, transformDominance, warp, continentWavelengthFactor);
+	}
+
+	public PlateMapSettings withContinentalFraction(final double fraction) {
+		return new PlateMapSettings(crustSpacingBlocks, nucleiSpacingBlocks,
+				nucleiMaxWeightFactor, jitter, fraction, seaLevel, continentalBase,
+				oceanicBase, baseVariation, transformDominance, warp, continentWavelengthFactor);
+	}
+
+	public PlateMapSettings withTransformDominance(final double dominance) {
+		return new PlateMapSettings(crustSpacingBlocks, nucleiSpacingBlocks,
+				nucleiMaxWeightFactor, jitter, continentalFraction, seaLevel, continentalBase,
+				oceanicBase, baseVariation, dominance, warp, continentWavelengthFactor);
+	}
+
+	public PlateMapSettings withContinentWavelengthFactor(final double factor) {
+		return new PlateMapSettings(crustSpacingBlocks, nucleiSpacingBlocks,
+				nucleiMaxWeightFactor, jitter, continentalFraction, seaLevel, continentalBase,
+				oceanicBase, baseVariation, transformDominance, warp, factor);
+	}
+
+	public PlateMapSettings withWarpStrength(final double fraction) {
+		return new PlateMapSettings(crustSpacingBlocks, nucleiSpacingBlocks,
+				nucleiMaxWeightFactor, jitter, continentalFraction, seaLevel, continentalBase,
+				oceanicBase, baseVariation, transformDominance,
+				new Warp(fraction, warp.wavelengthFactor(), warp.octaves()),
+				continentWavelengthFactor);
+	}
+
 	public static PlateMapSettings defaults() {
 		return new PlateMapSettings(
-				100_000.0,
+				6_000.0,
+				40_000.0,
+				1.5,
 				0.35,
 				0.62,
-				64,
-				112,
-				-96,
-				64,
+				0,
+				0,
+				-115,
+				25,
 				3.0,
-				new Warp(0.22, 1.6, 3),
-				4.0);
+				new Warp(2.5, 1.6, 3),
+				40.0);
 	}
 }

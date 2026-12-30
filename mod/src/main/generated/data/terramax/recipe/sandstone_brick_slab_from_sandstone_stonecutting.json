@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:sandstone",
+  "result": {
+    "count": 2,
+    "id": "terramax:sandstone_brick_slab"
+  }
+}

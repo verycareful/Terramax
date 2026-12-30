@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:chiseled_flow_basalt_column_cliff",
+  "result": {
+    "id": "terramax:chiseled_flow_basalt_rope_lava"
+  }
+}

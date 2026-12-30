@@ -1,10 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
 package com.fury.terramax.client;
+
+import com.fury.terramax.client.debug.PlaceDebugEntry;
+import com.fury.terramax.client.loading.LandInMaking;
+import com.fury.terramax.client.loading.LandPause;
 
 import net.fabricmc.api.ClientModInitializer;
 
 public class TerramaxClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
-		// This entrypoint is suitable for setting up client-specific logic, such as rendering.
+		PlaceDebugEntry.register();
+		LandInMaking.register();
+		LandPause.register();
 	}
 }

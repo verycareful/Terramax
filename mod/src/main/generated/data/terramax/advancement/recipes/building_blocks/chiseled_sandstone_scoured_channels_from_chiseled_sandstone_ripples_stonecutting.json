@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_sandstone_ripples": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_sandstone_ripples"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_sandstone_scoured_channels_from_chiseled_sandstone_ripples_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_sandstone_ripples"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_sandstone_scoured_channels_from_chiseled_sandstone_ripples_stonecutting"
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "terramax:block/cobbled_granite",
+    "side": "terramax:block/cobbled_granite",
+    "top": "terramax:block/cobbled_granite"
+  }
+}

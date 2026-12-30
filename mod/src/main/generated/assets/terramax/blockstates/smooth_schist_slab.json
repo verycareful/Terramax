@@ -1,0 +1,46 @@
+{
+  "variants": {
+    "type=bottom": [
+      {
+        "model": "terramax:block/smooth_schist_slab"
+      },
+      {
+        "model": "terramax:block/smooth_schist_slab_1"
+      },
+      {
+        "model": "terramax:block/smooth_schist_slab_2"
+      },
+      {
+        "model": "terramax:block/smooth_schist_slab_3"
+      }
+    ],
+    "type=double": [
+      {
+        "model": "terramax:block/smooth_schist"
+      },
+      {
+        "model": "terramax:block/smooth_schist_1"
+      },
+      {
+        "model": "terramax:block/smooth_schist_2"
+      },
+      {
+        "model": "terramax:block/smooth_schist_3"
+      }
+    ],
+    "type=top": [
+      {
+        "model": "terramax:block/smooth_schist_slab_top"
+      },
+      {
+        "model": "terramax:block/smooth_schist_slab_1_top"
+      },
+      {
+        "model": "terramax:block/smooth_schist_slab_2_top"
+      },
+      {
+        "model": "terramax:block/smooth_schist_slab_3_top"
+      }
+    ]
+  }
+}

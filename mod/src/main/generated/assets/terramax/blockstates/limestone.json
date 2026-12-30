@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "terramax:block/limestone"
+      },
+      {
+        "model": "terramax:block/limestone_1"
+      },
+      {
+        "model": "terramax:block/limestone_2"
+      },
+      {
+        "model": "terramax:block/limestone_3"
+      }
+    ]
+  }
+}

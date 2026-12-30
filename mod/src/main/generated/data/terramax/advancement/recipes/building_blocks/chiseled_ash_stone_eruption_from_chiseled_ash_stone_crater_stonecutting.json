@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_ash_stone_crater": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_ash_stone_crater"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_ash_stone_eruption_from_chiseled_ash_stone_crater_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_ash_stone_crater"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_ash_stone_eruption_from_chiseled_ash_stone_crater_stonecutting"
+    ]
+  }
+}

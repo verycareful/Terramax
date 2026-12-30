@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_chiseled_granite_mica": {
+      "conditions": {
+        "items": [
+          {
+            "items": "terramax:chiseled_granite_mica"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "terramax:chiseled_granite_quartz_crystals_from_chiseled_granite_mica_stonecutting"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_chiseled_granite_mica"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "terramax:chiseled_granite_quartz_crystals_from_chiseled_granite_mica_stonecutting"
+    ]
+  }
+}

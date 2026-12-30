@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "terramax:block/mountain_sandstone_bricks_2"
+  }
+}

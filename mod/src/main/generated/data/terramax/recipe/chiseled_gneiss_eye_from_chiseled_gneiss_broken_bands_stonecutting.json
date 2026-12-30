@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "terramax:chiseled_gneiss_broken_bands",
+  "result": {
+    "id": "terramax:chiseled_gneiss_eye"
+  }
+}

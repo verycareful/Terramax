@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_emerald",
+  "placement": [
+    {
+      "type": "terramax:high_ground",
+      "from_y": 356,
+      "spacing": 10
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

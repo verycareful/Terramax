@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "minecraft:block/deepslate_redstone_ore"
+      },
+      {
+        "model": "minecraft:block/deepslate_redstone_ore_1"
+      },
+      {
+        "model": "minecraft:block/deepslate_redstone_ore_2"
+      },
+      {
+        "model": "minecraft:block/deepslate_redstone_ore_3"
+      }
+    ]
+  }
+}
