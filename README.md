@@ -6,7 +6,7 @@
 [![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.20.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
 [![Version](https://img.shields.io/badge/version-0.1.0.0-blue?style=flat-square)](gradle.properties)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg?style=flat-square)](LICENSE.txt)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0--only-blue?style=flat-square)](LICENSE.txt)
 [![Status: Early Development](https://img.shields.io/badge/Status-Early%20Development-orange?style=flat-square)](.)
 
 <!-- Plain badges, no shields.io logo yet: Fabric Loader, Fabric API, Fabric Loom. Swap each for a logo badge if one appears. -->
@@ -72,10 +72,18 @@ Terramax succeeds [`realworld`](https://github.com/verycareful/realworld), which
 
 Copyright © 2026 Sricharan Suresh (github.com/verycareful)
 
-Terramax is licensed under the **[Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0)**.
-You may use, modify and redistribute it, including commercially, provided you
-retain the copyright and license notices, state any changes you made, and
-include a copy of the license. The license also grants an explicit patent
-licence from contributors, and provides the software without warranty.
+Terramax is licensed under the **[GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html)**, version 3 only.
+You may use, study, modify and redistribute it, including commercially. If you
+distribute it or a modified version, you must do so under the same licence,
+provide the source, keep the copyright and licence notices and state your
+changes. If you run a modified version and let others use it over a network, for
+example on a Minecraft server, you must offer them its source too. There is no
+warranty.
+
+An [additional permission](LICENSE_EXCEPTION.txt) allows you to share Terramax
+combined with Minecraft.
+
+Version 0.1.0.0 was released under the Apache License 2.0 and stays available
+under it.
 
 See the [LICENSE.txt](LICENSE.txt) file for the full license text.

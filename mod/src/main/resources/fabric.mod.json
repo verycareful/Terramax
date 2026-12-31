@@ -8,7 +8,7 @@
 		"Fury"
 	],
 	"contact": {},
-	"license": "Apache-2.0",
+	"license": "AGPL-3.0-only",
 	"icon": "assets/terramax/icon.png",
 	"environment": "*",
 	"entrypoints": {

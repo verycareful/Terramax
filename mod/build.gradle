@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
 
 plugins {
@@ -78,9 +78,12 @@ java {
 }
 
 jar {
-	// LICENSE.txt lives at the repository root, not inside this subproject.
+	// The licence and its exception live at the repository root, not inside this subproject.
 	from(rootProject.file("LICENSE.txt")) {
 		rename { "LICENSE_terramax" }
+	}
+	from(rootProject.file("LICENSE_EXCEPTION.txt")) {
+		rename { "LICENSE_EXCEPTION_terramax" }
 	}
 }
 

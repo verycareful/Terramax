@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
 
 # Every source file that can carry a comment starts with an SPDX licence line
@@ -24,7 +24,7 @@ set -euo pipefail
 cd "${1:-"$(dirname "$0")/.."}"
 
 HEAD_LINES=5
-SPDX='SPDX-License-Identifier: Apache-2.0'
+SPDX='SPDX-License-Identifier: AGPL-3.0-only'
 # The year Terramax was first published: no file of ours was written before it.
 FIRST_YEAR=2026
 CURRENT_YEAR=$(date +%Y)
