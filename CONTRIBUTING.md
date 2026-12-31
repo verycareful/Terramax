@@ -7,9 +7,11 @@ Everyone taking part is expected to follow the
 
 ## Licence
 
-Terramax is licensed under Apache-2.0, and contributions are accepted under the same
-licence. By opening a pull request you agree to that, and you confirm that you have the
-right to submit the change. You keep the copyright on what you wrote.
+Terramax is licensed under AGPL-3.0-only with an
+[additional permission for Minecraft](LICENSE_EXCEPTION.txt), and contributions are
+accepted under the same terms. By opening a pull request you agree to that, and you
+confirm that you have the right to submit the change. You keep the copyright on what you
+wrote.
 
 Code copied from another project has to come under a compatible licence, and the pull
 request has to say where it came from.
@@ -18,7 +20,7 @@ Every source file that can hold a comment starts with these two lines, in its ow
 comment syntax. CI checks them:
 
 ```
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
 ```
 
