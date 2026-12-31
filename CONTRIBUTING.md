@@ -66,8 +66,9 @@ missing or looks wrong. A proposed design is optional.
    scripts/check-jars.sh
    ```
 
-   There is no test suite, so look at the change in the game (`./gradlew runClient`) and
-   say in the pull request which seed and coordinates you looked at.
+   The terrain has no test suite, so look at the change in the game
+   (`./gradlew :mod-26.3:runClient`) and say in the pull request which seed and coordinates
+   you looked at. The build does test the taller worlds of the 1.12.2 mod.
 4. Open the pull request. Say what changed and why, and link the issue.
 
 Leave version numbers and `CHANGELOG.md` alone: I update them at the release.

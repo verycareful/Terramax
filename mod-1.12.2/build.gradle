@@ -25,8 +25,12 @@ java {
 	}
 }
 
+def heightPlugin = 'com.fury.terramax.height.patch.HeightPlugin'
+
 minecraft {
 	mcVersion = project.legacy_minecraft_version
+	// Forge finds the plugin through the jar's manifest, which a development run doesn't have.
+	extraRunJvmArguments.add("-Dfml.coreMods.load=${heightPlugin}")
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -43,6 +47,10 @@ processResources {
 }
 
 jar {
+	manifest {
+		// Forge skips the mod in a jar with a plugin unless the last line says that there is one.
+		attributes('FMLCorePlugin': heightPlugin, 'FMLCorePluginContainsFMLMod': true)
+	}
 	// The licence and its exception live at the repository root, not inside this subproject.
 	from(rootProject.file("LICENSE.txt")) {
 		rename { "LICENSE_terramax" }
@@ -50,4 +58,42 @@ jar {
 	from(rootProject.file("LICENSE_EXCEPTION.txt")) {
 		rename { "LICENSE_EXCEPTION_terramax" }
 	}
+}
+
+def checkShippedClasses = tasks.register('checkShippedClasses', JavaExec) {
+	description = 'Applies the height patches to the classes that players run.'
+	def game = mcpTasks.taskInstallBinaryPatchedVersion.flatMap { it.outputJar }
+	def names = mcpTasks.srgFile('notch-srg.srg')
+	dependsOn mcpTasks.taskInstallBinaryPatchedVersion
+	inputs.files(game, names)
+	outputs.upToDateWhen { true }
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fury.terramax.height.patch.ShippedClassesCheck'
+	javaLauncher = javaToolchains.launcherFor(java.toolchain)
+	argumentProviders.add({ [game.get().asFile.path, names.get().asFile.path] } as CommandLineArgumentProvider)
+}
+
+def checkTallWorlds = tasks.register('checkTallWorlds', JavaExec) {
+	description = 'Builds, lights and saves tall worlds in the real game, without a server.'
+	def worlds = layout.buildDirectory.dir('tall-worlds')
+	outputs.dir(worlds)
+	doFirst {
+		worlds.get().asFile.deleteDir()
+		worlds.get().asFile.mkdirs()
+	}
+	// The game writes its log beside where it runs.
+	workingDir = worlds
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.fury.terramax.height.harness.HeightCheck'
+	javaLauncher = javaToolchains.launcherFor(java.toolchain)
+	argumentProviders.add({ [worlds.get().asFile.path] } as CommandLineArgumentProvider)
+}
+
+// The checks are programs of their own, because they have to load the game's classes themselves.
+tasks.named('test') {
+	enabled = false
+}
+
+tasks.named('check') {
+	dependsOn checkShippedClasses, checkTallWorlds
 }
