@@ -17,6 +17,9 @@ interface Argument {
 
 	Argument THIS = local(THIS_INDEX);
 
+	/** For a hook that needs no more than what is on the stack already. */
+	Argument NOTHING = (node, replaced) -> new InsnList();
+
 	/**
 	 * The object whose field was read just before the constant, as in {@code player.posY < 256}, where
 	 * the player is a local variable whose number depends on the compiler.
@@ -35,6 +38,21 @@ interface Argument {
 
 	static Argument local(int index) {
 		return (node, replaced) -> single(new VarInsnNode(Opcodes.ALOAD, index));
+	}
+
+	/** A whole number or a truth value. */
+	static Argument localNumber(int index) {
+		return (node, replaced) -> single(new VarInsnNode(Opcodes.ILOAD, index));
+	}
+
+	static Argument all(Argument... arguments) {
+		return (node, replaced) -> {
+			InsnList list = new InsnList();
+			for (Argument argument : arguments) {
+				list.add(argument.load(node, replaced));
+			}
+			return list;
+		};
 	}
 
 	/** A field of {@code this} that the class itself declares. */

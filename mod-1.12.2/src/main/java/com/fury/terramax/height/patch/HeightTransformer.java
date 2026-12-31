@@ -27,7 +27,7 @@ public final class HeightTransformer implements IClassTransformer {
 		for (ClassPatch patch : wanted) {
 			patch.apply(node);
 		}
-		// No patch adds a jump, so the frames in the class stay right and only the stack can grow.
+		// Patches bring the frames for the jumps they add, so only the stack is left to work out.
 		ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
 		node.accept(writer);
 		return writer.toByteArray();

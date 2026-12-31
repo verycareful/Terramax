@@ -3,16 +3,23 @@
 
 package com.fury.terramax.height.patch;
 
+import static com.fury.terramax.height.patch.Argument.NOTHING;
 import static com.fury.terramax.height.patch.Argument.OBJECT_JUST_READ;
 import static com.fury.terramax.height.patch.Argument.THIS;
+import static com.fury.terramax.height.patch.Argument.all;
 import static com.fury.terramax.height.patch.Argument.inheritedField;
 import static com.fury.terramax.height.patch.Argument.local;
+import static com.fury.terramax.height.patch.Argument.localNumber;
 import static com.fury.terramax.height.patch.Argument.ownField;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.fury.terramax.height.patch.MethodPatch.Call;
+
+import org.objectweb.asm.Opcodes;
 
 /** Every place in the game that has a height limit of its own, and what it asks instead. */
 final class HeightPatches {
@@ -24,9 +31,15 @@ final class HeightPatches {
 	private static final String SENDER = "Lnet/minecraft/command/ICommandSender;";
 	private static final String PLAYER = "Lnet/minecraft/entity/player/EntityPlayerMP;";
 
+	private static final String CHUNK = "Lnet/minecraft/world/chunk/Chunk;";
+	private static final String BUFFER = "Lnet/minecraft/network/PacketBuffer;";
+	private static final String ENTITY = "Lnet/minecraft/entity/Entity;";
+	private static final String RENDER_CHUNK = "Lnet/minecraft/client/renderer/chunk/RenderChunk;";
+
 	private static final int HEIGHT = 256;
 	private static final int TOP = 255;
 	private static final int SECTIONS = 16;
+	private static final int INSIDE_TOP = 248;
 	private static final int LIGHT_CHECKS = 4096;
 	private static final double EXACT_HEIGHT = 256.0D;
 	private static final double EXACT_TOP = 255.0D;
@@ -51,6 +64,8 @@ final class HeightPatches {
 		patches.blocks();
 		patches.playersAndEntities();
 		patches.commands();
+		patches.packets();
+		patches.view();
 		return patches.byClass;
 	}
 
@@ -88,9 +103,10 @@ final class HeightPatches {
 		method("net.minecraft.world.ChunkCache", Name.of("func_180495_p", "getBlockState"), "(" + POS + ")" + STATE)
 				.number(HEIGHT, Hook.HEIGHT, cached);
 		method("net.minecraft.world.ChunkCache", Name.of("func_175629_a", "getLightForExt"),
-				"(" + LIGHT + POS + ")I")
+				"(" + LIGHT + POS + ")I").clientOnly()
 				.number(HEIGHT, Hook.HEIGHT, cached);
-		method("net.minecraft.world.ChunkCache", Name.of("func_175628_b", "getLightFor"), "(" + LIGHT + POS + ")I")
+		method("net.minecraft.world.ChunkCache", Name.of("func_175628_b", "getLightFor"),
+				"(" + LIGHT + POS + ")I").clientOnly()
 				.number(HEIGHT, Hook.HEIGHT, cached);
 		method("net.minecraft.world.ChunkCache", Name.of("isSideSolid"),
 				"(" + POS + "Lnet/minecraft/util/EnumFacing;Z)Z")
@@ -114,8 +130,8 @@ final class HeightPatches {
 				.number(TOP, Hook.TOP, world);
 
 		method("net.minecraft.world.chunk.Chunk", Name.of("func_177431_a", "setLightFor"), "(" + LIGHT + POS + "I)V")
-				.call("net/minecraft/world/chunk/Chunk", Name.of("func_76603_b", "generateSkylightMap"), "()V", 1,
-						Hook.NEW_SECTION, local(2));
+				.call(new Call("net/minecraft/world/chunk/Chunk", Name.of("func_76603_b", "generateSkylightMap"), "()V"),
+						1, Hook.NEW_SECTION, local(2));
 
 		// The first sixteen fills a variable that nothing reads.
 		method("net.minecraft.world.chunk.storage.AnvilChunkLoader", Name.of("func_75823_a", "readChunkFromNBT"),
@@ -144,7 +160,7 @@ final class HeightPatches {
 	}
 
 	private void playersAndEntities() {
-		method("net.minecraft.entity.Entity", Name.of("func_70065_x", "preparePlayerToSpawn"), "()V")
+		method("net.minecraft.entity.Entity", Name.of("func_70065_x", "preparePlayerToSpawn"), "()V").clientOnly()
 				.number(EXACT_HEIGHT, Hook.EXACT_HEIGHT_AROUND_ENTITY, THIS);
 		method("net.minecraft.entity.player.EntityPlayerMP", Name.of("<init>"),
 				"(" + SERVER + "Lnet/minecraft/world/WorldServer;Lcom/mojang/authlib/GameProfile;"
@@ -157,13 +173,14 @@ final class HeightPatches {
 				.number(HEIGHT, Hook.HEIGHT, inheritedField(Name.of("field_70170_p", "world"), WORLD_TYPE));
 
 		String connection = "net.minecraft.network.NetHandlerPlayServer";
-		Name buildLimit = Name.of("func_71207_Z", "getBuildLimit");
+		Call buildLimit = new Call("net/minecraft/server/MinecraftServer",
+				Name.of("func_71207_Z", "getBuildLimit"), "()I");
 		method(connection, Name.of("func_147345_a", "processPlayerDigging"),
 				"(Lnet/minecraft/network/play/client/CPacketPlayerDigging;)V")
-				.call("net/minecraft/server/MinecraftServer", buildLimit, "()I", 1, Hook.BUILD_LIMIT, THIS);
+				.call(buildLimit, 1, Hook.BUILD_LIMIT, THIS);
 		method(connection, Name.of("func_184337_a", "processTryUseItemOnBlock"),
 				"(Lnet/minecraft/network/play/client/CPacketPlayerTryUseItemOnBlock;)V")
-				.call("net/minecraft/server/MinecraftServer", buildLimit, "()I", 3, Hook.BUILD_LIMIT, THIS);
+				.call(buildLimit, 3, Hook.BUILD_LIMIT, THIS);
 	}
 
 	private void commands() {
@@ -181,6 +198,76 @@ final class HeightPatches {
 				.number(EXACT_HEIGHT, Hook.EXACT_HEIGHT, local(1));
 		method(position, Name.of("func_111098_b", "isSafe"), "(" + WORLD_TYPE + ")Z")
 				.number(EXACT_HEIGHT, Hook.EXACT_HEIGHT, local(1));
+	}
+
+	private void packets() {
+		String packet = "net/minecraft/network/play/server/SPacketChunkData";
+		Call size = new Call(packet, Name.of("func_189556_a", "calculateChunkSize"), "(" + CHUNK + "ZI)I");
+		Call write = new Call(packet, Name.of("func_189555_a", "extractChunkData"), "(" + BUFFER + CHUNK + "ZI)I");
+		method("net.minecraft.network.play.server.SPacketChunkData", Name.of("<init>"), "(" + CHUNK + "I)V")
+				.lastArgument(size, Hook.CHUNK_FILTER, local(1))
+				.result(size, 1, Hook.CHUNK_SIZE, local(1), 0)
+				.call(write, 1, Hook.WRITE_CHUNK, NOTHING);
+		// The first and last shift ask whether the packet has a section, the second finds its height.
+		method("net.minecraft.world.chunk.Chunk", Name.of("func_186033_a", "read"), "(" + BUFFER + "IZ)V").clientOnly()
+				.firstInto(Opcodes.ASTORE, 1, Hook.OPEN_CHUNK, all(local(1), THIS))
+				.firstInto(Opcodes.ISTORE, 2, Hook.AVAILABLE, all(localNumber(2), local(1)))
+				.leftShift(3, Hook.SECTION_BIT, local(1), 0, 2);
+
+		String entry = "net.minecraft.server.management.PlayerChunkMapEntry";
+		add(entry, new AddedField("com/fury/terramax/height/ChangeList", "terramax$changes",
+				"Lit/unimi/dsi/fastutil/ints/IntSet;"));
+		Argument map = ownField(Name.of("field_187282_b", "playerChunkMap"));
+		method(entry, Name.of("func_187265_a", "blockChanged"), "(III)V")
+				.leaveIf(Hook.NOTE_CHANGE, all(THIS, map, localNumber(1), localNumber(2), localNumber(3)));
+		method(entry, Name.of("func_187280_d", "update"), "()V")
+				.leaveIf(Hook.SEND_CHANGES, THIS);
+
+		Argument world = ownField(Name.of("field_147300_g", "world"));
+		method("net.minecraft.client.network.NetHandlerPlayClient", Name.of("func_147263_a", "handleChunkData"),
+				"(Lnet/minecraft/network/play/server/SPacketChunkData;)V").clientOnly()
+				.number(HEIGHT, 2, Hook.HEIGHT, world, 0, 1);
+		method("net.minecraft.client.multiplayer.WorldClient", Name.of("func_73025_a", "doPreChunk"),
+				"(IIZ)V").clientOnly()
+				.number(HEIGHT, Hook.HEIGHT, THIS);
+		method("net.minecraft.client.multiplayer.WorldClient", Name.of("func_147467_a", "playMoodSoundAndCheckLight"),
+				"(II" + CHUNK + ")V").clientOnly()
+				.number(TOP, Hook.RANDOM_HEIGHT_MASK, THIS);
+	}
+
+	private void view() {
+		String frustum = "net.minecraft.client.renderer.ViewFrustum";
+		Argument drawnWorld = ownField(Name.of("field_178167_b", "world"));
+		Argument drawnSections = ownField(Name.of("field_178168_c", "countChunksY"));
+		add(frustum, new AddedField("com/fury/terramax/height/ViewWindow", "terramax$lowest", "I"));
+		method(frustum, Name.of("func_178159_a", "setCountChunksXYZ"), "(I)V").clientOnly()
+				.number(SECTIONS, Hook.DRAWN_SECTIONS, all(drawnWorld, localNumber(1)));
+		method(frustum, Name.of("func_178163_a", "updateChunkPositions"), "(DD)V").clientOnly()
+				.first(Hook.FOLLOW, all(THIS, drawnWorld, drawnSections))
+				.call(new Call("net/minecraft/client/renderer/chunk/RenderChunk", Name.of("func_189562_a", "setPosition"),
+						"(III)V"), 1, Hook.PLACE, all(THIS, drawnSections));
+		// The three divisions are for x, y and z.
+		method(frustum, Name.of("func_178161_a", "getRenderChunk"), "(" + POS + ")" + RENDER_CHUNK).clientOnly()
+				.result(new Call("net/minecraft/util/math/MathHelper", Name.of("func_76137_a", "intFloorDiv"), "(II)I"),
+						3, Hook.PLACE_OF, all(THIS, drawnSections), 1);
+
+		String renderer = "net.minecraft.client.renderer.RenderGlobal";
+		String camera = "Lnet/minecraft/client/renderer/culling/ICamera;";
+		Argument world = ownField(Name.of("field_72769_h", "world"));
+		method(renderer, Name.of("func_174970_a", "setupTerrain"), "(" + ENTITY + "D" + camera + "IZ)V").clientOnly()
+				.number(INSIDE_TOP, Hook.INSIDE_TOP, world);
+		method(renderer, Name.of("func_181562_a", "getRenderChunkOffset"),
+				"(" + POS + RENDER_CHUNK + "Lnet/minecraft/util/EnumFacing;)" + RENDER_CHUNK).clientOnly()
+				.number(HEIGHT, Hook.HEIGHT, world);
+		method(renderer, Name.of("func_180446_a", "renderEntities"), "(" + ENTITY + camera + "F)V").clientOnly()
+				.number(EXACT_HEIGHT, Hook.EXACT_HEIGHT, world);
+
+		method("net.minecraft.client.gui.GuiOverlayDebug", Name.of("call"), "()Ljava/util/List;").clientOnly()
+				.number(HEIGHT, Hook.HEIGHT_HERE, NOTHING);
+		method("net.minecraft.client.renderer.debug.DebugRendererChunkBorder", Name.of("func_190060_a", "render"),
+				"(FJ)V").clientOnly()
+				.number(EXACT_HEIGHT, Hook.EXACT_HEIGHT_HERE, NOTHING)
+				.number(HEIGHT, 2, Hook.HEIGHT_HERE, NOTHING, 0, 1);
 	}
 
 	private MethodPatch method(String owner, Name name, String descriptor) {

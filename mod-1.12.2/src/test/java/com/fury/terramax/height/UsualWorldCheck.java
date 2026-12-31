@@ -3,9 +3,11 @@
 
 package com.fury.terramax.height;
 
+import java.util.Arrays;
 import java.util.concurrent.Callable;
 
 import net.minecraft.init.Blocks;
+import net.minecraft.network.play.server.SPacketChunkData;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldType;
 
@@ -26,6 +28,10 @@ public final class UsualWorldCheck implements Callable<String> {
 				Scene scene = new Scene(WorldType.DEFAULT, ground);
 				scene.build(seed);
 				result.append(Long.toHexString(scene.digest())).append(' ');
+				result.append(Arrays.hashCode(Packets.bytes(new SPacketChunkData(scene.world().getChunk(1, 1), 0xFFFF))))
+						.append(' ');
+				result.append(Arrays.hashCode(Packets.bytes(new SPacketChunkData(scene.world().getChunk(1, 1), 0xF0))))
+						.append(' ');
 			}
 		}
 		LooseWorld world = new Scene(WorldType.DEFAULT, 64).world();

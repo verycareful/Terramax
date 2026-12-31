@@ -77,6 +77,11 @@ public final class Heights {
 		return of(world) == VANILLA ? VANILLA_HEIGHT_MASK : ALL_BITS;
 	}
 
+	/** What the game masks a random number with to get a height at which a cave may be heard. */
+	public static int randomHeightMask(World world) {
+		return Integer.highestOneBit(of(world)) - 1;
+	}
+
 	public static double exactly(World world) {
 		return of(world);
 	}

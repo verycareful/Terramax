@@ -7,12 +7,15 @@ import java.io.File;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockLilyPad;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.item.EntityFallingBlock;
 import net.minecraft.init.Blocks;
+import net.minecraft.network.play.server.SPacketBlockChange;
+import net.minecraft.network.play.server.SPacketChunkData;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.datafix.DataFixesManager;
@@ -43,6 +46,7 @@ public final class TallWorldCheck implements Callable<String> {
 	private static final int LOW_GROUND = 100;
 	private static final int SEED = 5;
 	private static final int MIDDLE = 24;
+	private static final int WHOLE_CHUNK = 0xFFFF;
 	private static final int TICK_MILLIS = 50;
 	private static final int NANOS_IN_MILLI = 1_000_000;
 
@@ -65,6 +69,9 @@ public final class TallWorldCheck implements Callable<String> {
 		aSmallerWorldIsRecognised();
 		oddHeightsAreRefused();
 		theGameUsesTheWholeHeight();
+		chunksReachThePlayer();
+		changesReachThePlayer();
+		whatIsDrawnFollowsThePlayer();
 		return "worlds " + Heights.MAX + " blocks tall hold, light and save their blocks";
 	}
 
@@ -260,6 +267,82 @@ public final class TallWorldCheck implements Callable<String> {
 
 		String[] arguments = {"1", String.valueOf(TOP), "2"};
 		same("a position in a command", new BlockPos(1, TOP, 2), CommandBase.parseBlockPos(sender(world), arguments, 0, false));
+	}
+
+	private void chunksReachThePlayer() throws Exception {
+		LooseWorld server = built(tall, 1508).world();
+		LooseWorld player = new LooseWorld(tall);
+		for (Chunk chunk : server.chunks()) {
+			Chunk received = new Chunk(player, chunk.x, chunk.z);
+			player.put(received);
+			Packets.receive(received, new SPacketChunkData(chunk, WHOLE_CHUNK));
+		}
+		same("land after sending", new Scene(server, 1508).digest(), new Scene(player, 1508).digest());
+
+		// A part of a chunk leaves the rest as it was.
+		BlockPos changed = new BlockPos(MIDDLE, 1510, MIDDLE);
+		BlockPos untold = new BlockPos(MIDDLE, 900, MIDDLE);
+		server.setBlockState(changed, Blocks.GOLD_BLOCK.getDefaultState(), 2);
+		server.setBlockState(untold, Blocks.GOLD_BLOCK.getDefaultState(), 2);
+		Packets.receive(player.getChunk(changed),
+				new SPacketChunkData(server.getChunk(changed), 1 << changed.getY() / Heights.SECTION));
+		same("a changed section", Blocks.GOLD_BLOCK.getDefaultState(), player.getBlockState(changed));
+		same("a section nobody told of", STONE, player.getBlockState(untold));
+
+		Chunk fullest = new Chunk(server, 9, 9);
+		int state = 0;
+		for (int index = 0; index < Heights.sections(server); index++) {
+			ExtendedBlockStorage section = new ExtendedBlockStorage(index * Heights.SECTION, true);
+			for (int i = 0; i < 4096; i++) {
+				IBlockState next = Block.BLOCK_STATE_IDS.getByValue(state++ % Block.BLOCK_STATE_IDS.size());
+				section.set(i & 15, i >> 8, i >> 4 & 15, next == null ? STONE : next);
+			}
+			fullest.getBlockStorageArray()[index] = section;
+		}
+		Chunk received = new Chunk(player, 9, 9);
+		Packets.receive(received, new SPacketChunkData(fullest, WHOLE_CHUNK));
+		for (int y = 0; y < Heights.MAX; y += 5) {
+			same("the fullest chunk at " + y, fullest.getBlockState(3, y, 7), received.getBlockState(3, y, 7));
+		}
+	}
+
+	private void changesReachThePlayer() throws Exception {
+		LooseWorld world = new Scene(tall, LOW_GROUND).world();
+		for (int count : new int[] {1, 2, 100}) {
+			Packets.Watched entry = Packets.watch(world.getChunk(1, 1));
+			for (int i = 0; i < count; i++) {
+				entry.blockChanged(i % Heights.SECTION, 1000 + i / Heights.SECTION, 3);
+				entry.blockChanged(i % Heights.SECTION, 1000 + i / Heights.SECTION, 3);
+			}
+			entry.update();
+			entry.update();
+			same("how often the chunk was listed as changed", 1, entry.listed());
+			// Past 64 the game sends the sections instead of the blocks.
+			same("packets for " + count + " blocks", count > 64 ? 1 : count, entry.sent().size());
+			if (count == 1) {
+				same("where the block is", new BlockPos(16, 1000, 19),
+						((SPacketBlockChange) entry.sent().get(0)).getBlockPosition());
+			}
+		}
+	}
+
+	private void whatIsDrawnFollowsThePlayer() {
+		int inWorld = Heights.MAX / Heights.SECTION;
+		for (int distance : new int[] {2, 8, 12, 16, 32}) {
+			int drawn = Math.min(inWorld, Math.max(16, 2 * distance + 1));
+			for (int y = -50; y < Heights.MAX + 50; y += 7) {
+				int lowest = TallView.lowest(y, inWorld, drawn);
+				int player = Math.max(0, Math.min(inWorld - 1, y / Heights.SECTION));
+				same("the player's section is drawn at " + y, true, TallView.placeOf(player, lowest, drawn) >= 0);
+				for (int place = 0; place < drawn; place++) {
+					int section = TallView.sectionAt(place, lowest, drawn);
+					same("a section in the world", true, section >= 0 && section < inWorld);
+					same("the place of a section", place, TallView.placeOf(section, lowest, drawn));
+				}
+				same("a section below", -1, TallView.placeOf(lowest - 1, lowest, drawn));
+				same("a section above", -1, TallView.placeOf(lowest + drawn, lowest, drawn));
+			}
+		}
 	}
 
 	private static ICommandSender sender(World world) {

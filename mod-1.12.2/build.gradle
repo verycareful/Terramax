@@ -60,6 +60,20 @@ jar {
 	}
 }
 
+// A mod of its own with a world to try the heights in: `./gradlew :mod-1.12.2:reobfStepsJar`.
+sourceSets {
+	steps {
+		compileClasspath += main.compileClasspath + main.output
+	}
+}
+
+tasks.register('stepsJar', Jar) {
+	from(sourceSets.steps.output)
+	archiveBaseName = 'terramax-test-world'
+	archiveClassifier = 'dev'
+	destinationDirectory = layout.buildDirectory.dir('test-world')
+}
+
 def checkShippedClasses = tasks.register('checkShippedClasses', JavaExec) {
 	description = 'Applies the height patches to the classes that players run.'
 	def game = mcpTasks.taskInstallBinaryPatchedVersion.flatMap { it.outputJar }
