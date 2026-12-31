@@ -16,9 +16,9 @@ rootProject.name = 'terramax'
 
 // core : terrain mathematics. NO Minecraft dependency, enforced by the build.
 // sim  : standalone Swing simulator. Depends on core only.
-// mod  : the Fabric mod. Depends on core.
+// mod-26.3 : the Fabric mod for Minecraft 26.3. Depends on core.
 //
 // The split exists so the simulator provably runs the same code the game runs.
 include 'core'
 include 'sim'
-include 'mod'
+include 'mod-26.3'

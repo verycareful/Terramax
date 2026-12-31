@@ -77,9 +77,10 @@ for example `fix(core): keep lakes below their rim`.
 ### Where code goes
 
 - `core/` holds all the terrain maths and never imports Minecraft.
-- `mod/` is the Fabric mod. It hands questions about terrain to `core/`.
+- `mod-26.3/` is the Fabric mod for Minecraft 26.3. It hands questions about terrain to
+  `core/`.
 - `sim/` is a desktop viewer for the terrain, built on `core/`.
-- Files under `mod/src/main/generated` come from `./gradlew runDatagen`. Change the
+- Files under `mod-26.3/src/main/generated` come from `./gradlew runDatagen`. Change the
   generator, not the files.
 
 ## AI tools

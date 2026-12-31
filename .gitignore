@@ -51,7 +51,7 @@ local/
 CLAUDE.md
 
 # Datagen hash cache. The generated data itself IS committed; this is not.
-# Leading ** so it survives the module layout (mod/src/main/generated/...).
+# Leading ** so it survives the module layout (mod-26.3/src/main/generated/...).
 **/src/main/generated/.cache/
 
 # Record of the version in progress (see dev-workflow)

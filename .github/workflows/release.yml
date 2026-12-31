@@ -55,6 +55,7 @@ jobs:
         run: |
           flags=()
           case "$TAG" in 0.*) flags+=(--prerelease) ;; esac
-          gh release create "$TAG" "mod/build/libs/terramax-$TAG.jar" \
+          minecraft=$(sed -n 's/^minecraft_version=//p' gradle.properties)
+          gh release create "$TAG" "mod-26.3/build/libs/terramax-$TAG+mc$minecraft.jar" \
             --verify-tag --title "Terramax $TAG" \
             --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"

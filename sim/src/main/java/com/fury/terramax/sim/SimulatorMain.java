@@ -40,7 +40,7 @@ import com.fury.terramax.sim.probe.Probes;
  * you were looking.
  *
  * <p>It links {@code :core} only. If this class ever needs something from
- * {@code :mod}, that is a sign terrain maths has leaked into the mod and belongs in
+ * {@code :mod-26.3}, that is a sign terrain maths has leaked into the mod and belongs in
  * {@code :core} instead.
  */
 public final class SimulatorMain {
