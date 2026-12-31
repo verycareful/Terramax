@@ -1,0 +1,10 @@
+[
+	{
+		"modid": "terramax",
+		"name": "Terramax",
+		"description": "Adds a world type with continents and mountains from tectonic plates, simulated erosion, rivers and lakes. Vanilla worlds stay as they are.",
+		"version": "${version}",
+		"mcversion": "${minecraft}",
+		"authorList": ["Fury"]
+	}
+]

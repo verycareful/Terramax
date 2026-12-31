@@ -40,6 +40,11 @@ jobs:
           fi
       - name: validate gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk 8 for the 1.12.2 mod
+        uses: actions/setup-java@v5
+        with:
+          java-version: '8'
+          distribution: 'temurin'
       - name: setup jdk
         uses: actions/setup-java@v5
         with:
@@ -49,6 +54,7 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew build
+          scripts/check-jars.sh
       - name: publish the release
         env:
           GH_TOKEN: ${{ github.token }}

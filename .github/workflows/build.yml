@@ -19,6 +19,11 @@ jobs:
         run: scripts/check-headers.sh
       - name: validate gradle wrapper
         uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk 8 for the 1.12.2 mod
+        uses: actions/setup-java@v5
+        with:
+          java-version: '8'
+          distribution: 'temurin'
       - name: setup jdk
         uses: actions/setup-java@v5
         with:
@@ -28,8 +33,12 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: check what each jar holds
+        run: scripts/check-jars.sh
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: Artifacts
-          path: mod-26.3/build/libs/
+          path: |
+            mod-26.3/build/libs/
+            mod-1.12.2/build/libs/

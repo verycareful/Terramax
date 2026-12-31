@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Sricharan Suresh (github.com/verycareful)
+
+// The Forge mod for Minecraft 1.12.2, which runs on Java 8.
+
+plugins {
+	id 'com.gtnewhorizons.retrofuturagradle' version "${retrofuturagradle_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = 'terramax'
+}
+
+// Every jar of a release has the same version, so its name also says which Minecraft it is for.
+tasks.withType(AbstractArchiveTask).configureEach {
+	archiveVersion = "${project.mod_version}+mc${project.legacy_minecraft_version}"
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(8)
+	}
+}
+
+minecraft {
+	mcVersion = project.legacy_minecraft_version
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = 'UTF-8'
+}
+
+processResources {
+	def properties = [version: project.mod_version, minecraft: project.legacy_minecraft_version]
+	inputs.properties(properties)
+
+	filesMatching('mcmod.info') {
+		expand properties
+	}
+}
+
+jar {
+	// The licence and its exception live at the repository root, not inside this subproject.
+	from(rootProject.file("LICENSE.txt")) {
+		rename { "LICENSE_terramax" }
+	}
+	from(rootProject.file("LICENSE_EXCEPTION.txt")) {
+		rename { "LICENSE_EXCEPTION_terramax" }
+	}
+}

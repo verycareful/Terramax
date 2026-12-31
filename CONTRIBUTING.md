@@ -63,6 +63,7 @@ missing or looks wrong. A proposed design is optional.
    ```
    ./gradlew build
    scripts/check-headers.sh
+   scripts/check-jars.sh
    ```
 
    There is no test suite, so look at the change in the game (`./gradlew runClient`) and
@@ -79,6 +80,8 @@ for example `fix(core): keep lakes below their rim`.
 - `core/` holds all the terrain maths and never imports Minecraft.
 - `mod-26.3/` is the Fabric mod for Minecraft 26.3. It hands questions about terrain to
   `core/`.
+- `mod-1.12.2/` is the Forge mod for Minecraft 1.12.2. It is being built up and is not in a
+  release yet.
 - `sim/` is a desktop viewer for the terrain, built on `core/`.
 - Files under `mod-26.3/src/main/generated` come from `./gradlew runDatagen`. Change the
   generator, not the files.

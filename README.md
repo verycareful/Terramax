@@ -5,7 +5,7 @@
 [![Fabric API](https://img.shields.io/badge/Fabric%20API-0.170.0%2B26.3-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric)
 [![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.20.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
-[![Version](https://img.shields.io/badge/version-0.1.0.0.1-blue?style=flat-square)](gradle.properties)
+[![Version](https://img.shields.io/badge/version-0.1.0.0.2-blue?style=flat-square)](gradle.properties)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0--only-blue?style=flat-square)](LICENSE.txt)
 [![Status: Early Development](https://img.shields.io/badge/Status-Early%20Development-orange?style=flat-square)](.)
 
@@ -45,9 +45,10 @@ Creating a world can take more than a minute, because the ground around the star
 ## Building
 
 Requires **JDK 25 or newer**. Minecraft 26.3 runs on Java 25, and the build targets `release 25`.
+The mod for Minecraft 1.12.2, which is not in a release yet, also needs a **JDK 8**. Gradle finds it by itself once it is installed.
 
 ```
-./gradlew build          # produce the mod jar
+./gradlew build          # produce the jars
 ./gradlew runDatagen     # regenerate data under src/main/generated
 ./gradlew runClient      # launch the game with the mod
 ```

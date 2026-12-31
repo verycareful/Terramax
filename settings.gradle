@@ -7,6 +7,13 @@ pluginManagement {
 			name = 'Fabric'
 			url = 'https://maven.fabricmc.net/'
 		}
+		maven {
+			name = 'GTNH'
+			url = 'https://nexus.gtnewhorizons.com/repository/public/'
+			content {
+				includeGroupByRegex 'com\\.gtnewhorizons.*'
+			}
+		}
 		mavenCentral()
 		gradlePluginPortal()
 	}
@@ -17,8 +24,10 @@ rootProject.name = 'terramax'
 // core : terrain mathematics. NO Minecraft dependency, enforced by the build.
 // sim  : standalone Swing simulator. Depends on core only.
 // mod-26.3 : the Fabric mod for Minecraft 26.3. Depends on core.
+// mod-1.12.2 : the Forge mod for Minecraft 1.12.2.
 //
 // The split exists so the simulator provably runs the same code the game runs.
 include 'core'
 include 'sim'
 include 'mod-26.3'
+include 'mod-1.12.2'
