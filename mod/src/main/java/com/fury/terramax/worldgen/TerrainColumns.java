@@ -11,15 +11,15 @@ import com.fury.terramax.core.geology.SandstoneKind;
 import com.fury.terramax.core.terrain.TerrainColumn;
 import com.fury.terramax.core.world.DimensionBounds;
 import com.fury.terramax.core.world.SpawnSearch;
+import com.fury.terramax.core.world.StartChoice;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.core.world.WorldSettings;
 
-import com.google.common.base.Suppliers;
-
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleFunction;
-import java.util.function.Supplier;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
@@ -51,8 +51,11 @@ public final class TerrainColumns {
 
 	private final TerramaxWorld world;
 	private final int generationVersion;
-	private final Supplier<Optional<ChunkPos>> spawn = Suppliers.memoize(this::findSpawn);
+	private final Map<StartChoice, Optional<ChunkPos>> spawns = new ConcurrentHashMap<>();
 	private final ThreadLocal<Slots> slots = ThreadLocal.withInitial(Slots::new);
+
+	/** The start found last, null until one is. Written by the server's thread. */
+	private volatile SpawnSearch.@Nullable Spawn start;
 
 	public TerrainColumns(final long seed, final int generationVersion) {
 		this.world = TerramaxWorld.create(seed, WorldSettings.forGenerationVersion(generationVersion));
@@ -87,19 +90,25 @@ public final class TerrainColumns {
 	 * <p>The first call takes seconds: it solves the climate and rivers around the spawn,
 	 * which generating the chunks there then reuses.
 	 */
-	public Optional<ChunkPos> spawn() {
-		return spawn.get();
+	public Optional<ChunkPos> spawn(final StartChoice choice) {
+		return spawns.computeIfAbsent(choice, this::findSpawn);
 	}
 
-	private Optional<ChunkPos> findSpawn() {
-		Optional<ChunkPos> found = SpawnSearch.find(world).map(place ->
-				ChunkPos.containing(BlockPos.containing(place.worldX(), 0.0, place.worldZ())));
+	/** Where the player starts, once it has been looked for. */
+	public Optional<SpawnSearch.Spawn> start() {
+		return Optional.ofNullable(start);
+	}
+
+	private Optional<ChunkPos> findSpawn(final StartChoice choice) {
+		Optional<SpawnSearch.Spawn> found = SpawnSearch.find(world, choice);
+		start = found.orElse(null);
 
 		if (found.isEmpty()) {
-			Terramax.LOGGER.warn("No land beside mountains for seed {}, starting at the origin", world.seed());
+			Terramax.LOGGER.warn("No land to start on for seed {}, starting at the origin", world.seed());
 		}
 
-		return found;
+		return found.map(place ->
+				ChunkPos.containing(BlockPos.containing(place.worldX(), 0.0, place.worldZ())));
 	}
 
 	public TerrainColumn at(final int blockX, final int blockZ) {

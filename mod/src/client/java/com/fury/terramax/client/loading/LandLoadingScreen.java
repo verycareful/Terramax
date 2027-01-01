@@ -5,6 +5,7 @@ package com.fury.terramax.client.loading;
 
 import static com.fury.terramax.core.util.Interpolation.smoothstep;
 
+import com.fury.terramax.client.start.StartNames;
 import com.fury.terramax.core.watch.LandWatch;
 import com.fury.terramax.core.watch.Making;
 import com.fury.terramax.core.world.LandMap;
@@ -275,8 +276,25 @@ public final class LandLoadingScreen extends LevelLoadingScreen {
 				ARGB.color((float) zoomed, CHUNK_FRAME));
 	}
 
+	/** Says above the map how far out the start is, in a world whose player chose one. */
+	private void drawStart(final GuiGraphicsExtractor graphics) {
+		LandInMaking.start().flatMap(start -> LandInMaking.world()
+				.flatMap(world -> StartNames.newsOf(start, world.seed()))).ifPresent(news -> {
+					var lines = font.split(news, width - 2 * SIDE_MARGIN);
+					graphics.fill(0, 0, width,
+							2 * BAND_MARGIN + LoadingParts.LINE + (lines.size() - 1) * LoadingParts.LINE_STEP, BAND);
+					int y = BAND_MARGIN;
+
+					for (var line : lines) {
+						graphics.text(font, line, SIDE_MARGIN, y, LoadingParts.LARGE_TEXT, false);
+						y += LoadingParts.LINE_STEP;
+					}
+				});
+	}
+
 	@Override
 	public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+		drawStart(graphics);
 		int right = width - SIDE_MARGIN;
 		int y = height - bandHeight();
 		graphics.fill(0, y, width, height, BAND);

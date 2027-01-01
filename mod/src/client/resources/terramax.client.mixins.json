@@ -6,7 +6,8 @@
 		"ClientPacketListenerMixin",
 		"LevelLoadTrackerMixin",
 		"LocalPlayerMixin",
-		"MinecraftMixin"
+		"MinecraftMixin",
+		"WorldCreationUiStateMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

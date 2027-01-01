@@ -21,6 +21,7 @@ import com.fury.terramax.core.plate.PlateBoundaryType;
 import com.fury.terramax.core.plate.PlateSample;
 import com.fury.terramax.core.region.RegionType;
 import com.fury.terramax.core.world.SpawnSearch;
+import com.fury.terramax.core.world.StartChoice;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.core.world.WorldSettings;
 import com.fury.terramax.sim.probe.Probe;
@@ -341,7 +342,7 @@ public final class SimulatorMain {
 	private static void printSpawn(final long seed) {
 		TerramaxWorld world = TerramaxWorld.create(seed, WorldSettings.defaults());
 
-		SpawnSearch.find(world).ifPresentOrElse(spawn -> {
+		SpawnSearch.find(world, StartChoice.DEFAULT).ifPresentOrElse(spawn -> {
 			double highest = Double.NEGATIVE_INFINITY;
 
 			for (int dz = -SPAWN_VIEW_BLOCKS; dz <= SPAWN_VIEW_BLOCKS; dz += SPAWN_VIEW_STEP) {
