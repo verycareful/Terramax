@@ -7,8 +7,8 @@ import com.fury.terramax.core.fluvial.DrainageMap;
 import com.fury.terramax.core.fluvial.RiverSample;
 
 /**
- * How high caves may reach. They break through the ground only where it is gentle and dry;
- * under water and in steep slopes a roof of rock stays over them.
+ * How high caves may reach. They break through the ground only in the patches of {@link CaveMouths},
+ * and there only where it is gentle and dry. Elsewhere a roof of rock stays over them.
  */
 final class CaveCeiling {
 	/** Least rock between a cave and the lowest ground near it, where it may not open. */
@@ -32,8 +32,8 @@ final class CaveCeiling {
 
 	/** The ceiling at a place, in blocks above the sea. */
 	static double at(
-			final TerrainHeight terrain, final DrainageMap drainage, final double seaLevel,
-			final double worldX, final double worldZ) {
+			final TerrainHeight terrain, final DrainageMap drainage, final CaveMouths mouths,
+			final double seaLevel, final double worldX, final double worldZ) {
 		RiverSample river = terrain.riversBeside(worldX, worldZ).at(worldX, worldZ);
 		double lowest = terrain.heightAt(worldX, worldZ);
 		double highest = lowest;
@@ -63,7 +63,8 @@ final class CaveCeiling {
 		}
 
 		double slope = (highest - lowest) / (2.0 * REACH);
-		double open = Math.clamp((STEEP - slope) / (STEEP - GENTLE), 0.0, 1.0);
+		double gentle = Math.clamp((STEEP - slope) / (STEEP - GENTLE), 0.0, 1.0);
+		double open = gentle * mouths.openness(worldX, worldZ);
 
 		return shut + open * (highest + CLEARANCE - shut);
 	}

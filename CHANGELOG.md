@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [0.1.1.1] - 2027-01-01 21:45 IST
+
+Far fewer cave openings at the surface.
+
+### Fixed
+
+- Caves broke through the ground nearly everywhere it was gentle and dry, often every 50 blocks. They now open only in scattered patches, and a roof of rock covers them elsewhere. Openings worth walking into are about 200 blocks apart. Caves deeper down are as they were.
+- Ground that was already generated keeps its openings. In an existing world, only new chunks follow the new rule.
+
+### Results
+
+The project has no automated tests. The build passes on Linux with Java 25.
+
+- In three places, 192 to 256 blocks across, in two worlds (seeds 1 and 3), openings of 20 blocks or more went from 19 to 4, and blocks open at the surface from 3,003 to 650.
+- The share of open space deeper than 32 blocks is the same as before in all three.
+
 ## [0.1.1.0] - 2027-01-01 20:38 IST
 
 Choose where you start in a new world.
@@ -143,6 +159,7 @@ The terrain was checked in three worlds, seeds 1, 3 and 5:
 - No water stood above dry ground beside it at the three places looked at, one in each world, with about 109,000 columns of river between them.
 - The first land at a new place took 42 seconds on a 12-core processor, and the next two squares 11 seconds.
 
-[Unreleased]: https://github.com/verycareful/Terramax/compare/0.1.1.0...HEAD
+[Unreleased]: https://github.com/verycareful/Terramax/compare/0.1.1.1...HEAD
+[0.1.1.1]: https://github.com/verycareful/Terramax/releases/tag/0.1.1.1
 [0.1.1.0]: https://github.com/verycareful/Terramax/releases/tag/0.1.1.0
 [0.1.0.0]: https://github.com/verycareful/Terramax/releases/tag/0.1.0.0

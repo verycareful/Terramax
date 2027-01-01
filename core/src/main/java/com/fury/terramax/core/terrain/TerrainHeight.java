@@ -39,6 +39,7 @@ public final class TerrainHeight implements HeightField {
 	private final RockField rocks;
 	private final CoverField covers;
 	private final SandstoneField sandstones;
+	private final CaveMouths mouths;
 
 	public TerrainHeight(
 			final long seed, final UpliftHeight uplift, final DrainageMap drainage, final ErodedGround ground,
@@ -49,6 +50,7 @@ public final class TerrainHeight implements HeightField {
 		this.rocks = rocks;
 		this.covers = covers;
 		this.sandstones = new SandstoneField(seed);
+		this.mouths = new CaveMouths(seed);
 	}
 
 	@Override
@@ -142,7 +144,7 @@ public final class TerrainHeight implements HeightField {
 
 	/** How high caves may reach here, in blocks above the sea: over the ground where they may open. */
 	public double caveCeilingAt(final double worldX, final double worldZ) {
-		return CaveCeiling.at(this, drainage, uplift.seaLevel(), worldX, worldZ);
+		return CaveCeiling.at(this, drainage, mouths, uplift.seaLevel(), worldX, worldZ);
 	}
 
 	/** The climate that the ground and its cover follow. */
