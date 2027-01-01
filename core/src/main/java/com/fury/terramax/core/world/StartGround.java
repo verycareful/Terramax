@@ -46,6 +46,9 @@ final class StartGround {
 	/** How far the sea may be from a start on the coast. */
 	private static final double SHORE_BLOCKS = 160.0;
 
+	/** How high above the sea such a start may be, so that it is not on top of a cliff. */
+	private static final double SHORE_HEIGHT = 20.0;
+
 	/**
 	 * How far ocean crust may be from there. Without any, the water is a sunken basin inland rather
 	 * than the sea.
@@ -95,6 +98,11 @@ final class StartGround {
 			case OLD_WORN_HILLS -> isAboveSea(x, z) && landformAt(x, z) == Landform.OLD_WORN_RANGE;
 			case SURPRISE_ME -> throw new IllegalArgumentException("The seed has to pick the land first");
 		};
+	}
+
+	/** Whether eroded ground is low enough for this kind of land. Only a coast has a limit. */
+	boolean isLowEnough(final StartLand land, final double surface) {
+		return land != StartLand.COAST || surface <= seaLevel + SHORE_HEIGHT;
 	}
 
 	/** Whether roughly eroded ground still fits. Only the shore moves far enough to need asking. */
@@ -149,7 +157,9 @@ final class StartGround {
 	}
 
 	private boolean isCoast(final double x, final double z) {
-		return isAboveSea(x, z)
+		double height = uplift.heightAt(x, z);
+
+		return height > seaLevel && isLowEnough(StartLand.COAST, height)
 				&& anyAround(x, z, SHORE_BLOCKS, (atX, atZ) -> !isAboveSea(atX, atZ))
 				&& anyAround(x, z, OCEAN_BLOCKS, this::isOcean);
 	}

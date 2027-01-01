@@ -128,11 +128,15 @@ public final class SpawnSearch {
 
 		// The rough ground settles most candidates. The finished ground, which is far
 		// slower to solve, is asked only about a place that already looks right.
-		if (!isDryLand(world.roughTerrain().columnAt(x, z)) || !ground.isStill(land, x, z)) {
+		if (!fits(land, world.roughTerrain().columnAt(x, z)) || !ground.isStill(land, x, z)) {
 			return Optional.empty();
 		}
 
-		return Optional.of(world.terrain().columnAt(x, z)).filter(this::isDryLand);
+		return Optional.of(world.terrain().columnAt(x, z)).filter(column -> fits(land, column));
+	}
+
+	private boolean fits(final StartLand land, final TerrainColumn column) {
+		return isDryLand(column) && ground.isLowEnough(land, column.surface());
 	}
 
 	/** The Z nearest to the origin with this climate at sea level, or empty if the world has none. */
