@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [0.1.1.0] - 2027-01-01 20:38 IST
+
+Choose where you start in a new world.
+
+### Added
+
+- The Customize button of the Terramax world type asks where to start. It offers four climates (any, cold, moderate, warm) and eight kinds of land: mountain foothills, coast, volcanic islands, rift valley, high plateau, open plains, old worn hills, or a surprise picked by the seed. The choice moves the player and never the land, so the same seed is the same world.
+- The start can lie hundreds of kilometres from 0, 0 when the climate there is another one. The loading screen says how far. If no such place lies within 200 km of where the climate begins, the game starts you beside mountains in that climate, or at the usual start, and says so.
+- The choice is saved with the world. Worlds made without one keep the usual start, and a dedicated server always uses it.
+
+### Changed
+
+- Terramax is now licensed under the GNU Affero General Public License, version 3 only, with an exception that allows combining it with Minecraft. Version 0.1.0.0 stays available under the Apache License 2.0.
+
+### Results
+
+The project has no automated tests. The build passes on Linux with Java 25.
+
+- The usual start is at the same place and height as in 0.1.0.0 in three worlds, seeds 1 to 3.
+- Every pair of climate and land has a place in fifteen worlds, seeds 1 to 15, judged by the ground before erosion. The search took 7 seconds at most.
+
 ## [0.1.0.0] - 2026-12-30 07:37 IST
 
 The first release. Terramax adds a world type for Minecraft 26.3 whose land comes from simulated plate tectonics, climate and erosion.
@@ -122,5 +143,6 @@ The terrain was checked in three worlds, seeds 1, 3 and 5:
 - No water stood above dry ground beside it at the three places looked at, one in each world, with about 109,000 columns of river between them.
 - The first land at a new place took 42 seconds on a 12-core processor, and the next two squares 11 seconds.
 
-[Unreleased]: https://github.com/verycareful/Terramax/compare/0.1.0.0...HEAD
+[Unreleased]: https://github.com/verycareful/Terramax/compare/0.1.1.0...HEAD
+[0.1.1.0]: https://github.com/verycareful/Terramax/releases/tag/0.1.1.0
 [0.1.0.0]: https://github.com/verycareful/Terramax/releases/tag/0.1.0.0

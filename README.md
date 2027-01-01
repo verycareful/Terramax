@@ -5,7 +5,7 @@
 [![Fabric API](https://img.shields.io/badge/Fabric%20API-0.170.0%2B26.3-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric)
 [![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.20.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
-[![Version](https://img.shields.io/badge/version-0.1.0.0.2-blue?style=flat-square)](gradle.properties)
+[![Version](https://img.shields.io/badge/version-0.1.1.0-blue?style=flat-square)](gradle.properties)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0--only-blue?style=flat-square)](LICENSE.txt)
 [![Status: Early Development](https://img.shields.io/badge/Status-Early%20Development-orange?style=flat-square)](.)
 
@@ -32,7 +32,7 @@ Biomes are then placed by landform, warmth and rain on the finished ground rathe
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 or newer for Minecraft 26.3.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.3 and the Terramax jar from the [releases page](https://github.com/verycareful/Terramax/releases) into the `mods` folder.
 3. Give Minecraft 8 GB of memory in the launcher (`-Xmx8G`). With less than about 6 GB, new ground takes longer to make.
-4. Create a new world and pick the Terramax world type.
+4. Create a new world and pick the Terramax world type. Press Customize to choose the climate and the kind of land you start in.
 
 Creating a world can take more than a minute, because the ground around the start is eroded first.
 
