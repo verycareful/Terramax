@@ -6,6 +6,7 @@ package com.fury.terramax.worldgen;
 import com.fury.terramax.Terramax;
 import com.fury.terramax.biome.TerramaxBiomes;
 import com.fury.terramax.core.biome.BiomeTable;
+import com.fury.terramax.core.world.StartChoice;
 import com.fury.terramax.core.world.WorldSettings;
 
 import com.mojang.datafixers.util.Pair;
@@ -50,6 +51,8 @@ public final class TerramaxBiomeSource extends BiomeSource {
 					Codec.intRange(1, WorldSettings.CURRENT_GENERATION_VERSION)
 							.optionalFieldOf("generation_version", 1)
 							.forGetter(source -> source.generationVersion),
+					StartCodec.CODEC.optionalFieldOf("start", StartChoice.DEFAULT)
+							.forGetter(source -> source.start),
 					RegistryOps.retrieveGetter(Registries.BIOME),
 					RegistryOps.retrieveGetter(Registries.PLACED_FEATURE))
 					.apply(instance, instance.stable(TerramaxBiomeSource::new)));
@@ -58,24 +61,43 @@ public final class TerramaxBiomeSource extends BiomeSource {
 	private static final int CELL_CENTRE = QuartPos.SIZE / 2;
 
 	private final int generationVersion;
+	private final StartChoice start;
 	private final Map<String, Holder<Biome>> biomes;
 	private final BiomeFeatures features;
 
 	private TerramaxBiomeSource(
-			final int generationVersion, final HolderGetter<Biome> biomes,
+			final int generationVersion, final StartChoice start, final HolderGetter<Biome> biomes,
 			final HolderGetter<PlacedFeature> placedFeatures) {
 		this.generationVersion = generationVersion;
+		this.start = start;
 		this.biomes = BiomeTable.standard().biomes().stream()
 				.collect(Collectors.toUnmodifiableMap(
 						Function.identity(), name -> biomes.getOrThrow(keyOf(name))));
 		this.features = new BiomeFeatures(placedFeatures);
 	}
 
+	private TerramaxBiomeSource(final TerramaxBiomeSource other, final StartChoice start) {
+		this.generationVersion = other.generationVersion;
+		this.start = start;
+		this.biomes = other.biomes;
+		this.features = other.features;
+	}
+
 	/** The source as a new world gets it. */
 	public static TerramaxBiomeSource current(
 			final HolderGetter<Biome> biomes, final HolderGetter<PlacedFeature> placedFeatures) {
 		return new TerramaxBiomeSource(
-				WorldSettings.CURRENT_GENERATION_VERSION, biomes, placedFeatures);
+				WorldSettings.CURRENT_GENERATION_VERSION, StartChoice.DEFAULT, biomes, placedFeatures);
+	}
+
+	/** The same source for a world whose player starts somewhere else. */
+	public TerramaxBiomeSource startingAt(final StartChoice choice) {
+		return new TerramaxBiomeSource(this, choice);
+	}
+
+	/** Where the world's player wanted to start. Changes no land. */
+	public StartChoice start() {
+		return start;
 	}
 
 	/** Terramax's own biome of this name if it has one, else vanilla's. */

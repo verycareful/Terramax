@@ -3,6 +3,7 @@
 
 package com.fury.terramax.mixin;
 
+import com.fury.terramax.core.world.StartChoice;
 import com.fury.terramax.worldgen.FallingWater;
 import com.fury.terramax.worldgen.FilledHeight;
 import com.fury.terramax.worldgen.FrostLayer;
@@ -45,7 +46,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * What a Terramax world needs from its generator that no data file can set: water in rivers and
- * lakes, the lava level, a spawn beside mountains, snow and ice on top of the ground, falls that
+ * lakes, the lava level, a start where the player wants it, snow and ice on top of the ground, falls that
  * run, and no work on the empty air above it.
  */
 @Mixin(NoiseBasedChunkGenerator.class)
@@ -54,11 +55,16 @@ abstract class NoiseBasedChunkGeneratorMixin {
 	@Unique
 	private Supplier<OptionalInt> terramax$generationVersion = OptionalInt::empty;
 
+	/** Where the world's player wanted to start. */
+	@Unique
+	private StartChoice terramax$start = StartChoice.DEFAULT;
+
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void terramax$recogniseTerramax(
 			final BiomeSource biomeSource, final Holder<NoiseGeneratorSettings> settings,
 			final CallbackInfo callback) {
-		if (biomeSource instanceof TerramaxBiomeSource) {
+		if (biomeSource instanceof TerramaxBiomeSource source) {
+			terramax$start = source.start();
 			// The settings may not be bound yet while the world is still loading.
 			terramax$generationVersion = Suppliers.memoize(() ->
 					TerrainFunction.generationVersionOf(settings.value().noiseRouter().finalDensity()));
@@ -66,9 +72,10 @@ abstract class NoiseBasedChunkGeneratorMixin {
 	}
 
 	@Inject(method = "getOrigin", at = @At("HEAD"), cancellable = true)
-	private void terramax$startBesideMountains(
+	private void terramax$startWhereWanted(
 			final RandomState randomState, final CallbackInfoReturnable<ChunkPos> callback) {
-		terramax$columns(randomState).flatMap(TerrainColumns::spawn).ifPresent(callback::setReturnValue);
+		terramax$columns(randomState).flatMap(columns -> columns.spawn(terramax$start))
+				.ifPresent(callback::setReturnValue);
 	}
 
 	@ModifyArg(method = {"createNoiseChunk", "iterateNoiseColumn"}, at = @At(value = "INVOKE",

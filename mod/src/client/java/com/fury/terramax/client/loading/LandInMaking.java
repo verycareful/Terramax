@@ -3,6 +3,7 @@
 
 package com.fury.terramax.client.loading;
 
+import com.fury.terramax.core.world.SpawnSearch;
 import com.fury.terramax.core.world.TerramaxWorld;
 import com.fury.terramax.worldgen.TerrainColumns;
 
@@ -25,7 +26,7 @@ public final class LandInMaking {
 	private static volatile boolean shown;
 
 	/** Written by the server's thread. */
-	private static volatile @Nullable TerramaxWorld world;
+	private static volatile @Nullable TerrainColumns making;
 
 	private LandInMaking() {
 	}
@@ -35,7 +36,7 @@ public final class LandInMaking {
 			if (shown && level.dimension() == Level.OVERWORLD) {
 				TerrainColumns.of(level).ifPresent(columns -> {
 					columns.world().watch().open();
-					world = columns.world();
+					making = columns;
 				});
 			}
 		});
@@ -49,11 +50,11 @@ public final class LandInMaking {
 
 	static void forget() {
 		shown = false;
-		TerramaxWorld last = world;
-		world = null;
+		TerrainColumns last = making;
+		making = null;
 
 		if (last != null) {
-			last.watch().close();
+			last.world().watch().close();
 		}
 	}
 
@@ -65,6 +66,11 @@ public final class LandInMaking {
 	}
 
 	static Optional<TerramaxWorld> world() {
-		return Optional.ofNullable(world);
+		return Optional.ofNullable(making).map(TerrainColumns::world);
+	}
+
+	/** Where its player starts, once that is known. Empty for a world that had a start already. */
+	static Optional<SpawnSearch.Spawn> start() {
+		return Optional.ofNullable(making).flatMap(TerrainColumns::start);
 	}
 }
