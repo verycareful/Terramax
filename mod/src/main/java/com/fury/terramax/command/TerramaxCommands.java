@@ -41,6 +41,8 @@ import net.minecraft.world.level.biome.Biome;
  * is done, which takes minutes, while the server keeps ticking.
  *
  * <p>{@code /terramax time <column>} times a square of new chunks around a block column.
+ *
+ * <p>{@code /terramax castle [n] [radius]} builds the n-th best castle around the player.
  */
 public final class TerramaxCommands {
 	/** Ten times vanilla's radius. Still returns in reasonable time at the default step. */
@@ -57,6 +59,10 @@ public final class TerramaxCommands {
 	private static final int MAX_RADIUS = 10_000_000;
 	private static final int MAX_STEP = 4096;
 
+	/** Blocks around the player that a site for a castle is looked for in. */
+	private static final int CASTLE_RADIUS = 400;
+	private static final int MAX_CASTLE_RADIUS = 1500;
+
 	private TerramaxCommands() {
 	}
 
@@ -71,6 +77,15 @@ public final class TerramaxCommands {
 						.then(Commands.literal("time")
 								.then(Commands.argument("column", ColumnPosArgument.columnPos())
 										.executes(TerramaxCommands::time)))
+						.then(Commands.literal("castle").executes(ctx -> castle(ctx, 1, CASTLE_RADIUS))
+								.then(Commands.argument("n", IntegerArgumentType.integer(1))
+										.executes(ctx -> castle(ctx,
+												IntegerArgumentType.getInteger(ctx, "n"), CASTLE_RADIUS))
+										.then(Commands.argument("radius",
+														IntegerArgumentType.integer(1, MAX_CASTLE_RADIUS))
+												.executes(ctx -> castle(ctx,
+														IntegerArgumentType.getInteger(ctx, "n"),
+														IntegerArgumentType.getInteger(ctx, "radius"))))))
 						.then(Commands.literal("locate")
 								.then(Commands.argument("biome",
 												ResourceOrTagArgument.resourceOrTag(buildContext, Registries.BIOME))
@@ -95,6 +110,10 @@ public final class TerramaxCommands {
 		ColumnPos column = ColumnPosArgument.getColumnPos(ctx, "column");
 
 		return started(ctx, TerrainProbe.start(ctx.getSource(), column.x(), column.z()));
+	}
+
+	private static int castle(final CommandContext<CommandSourceStack> ctx, final int number, final int radius) {
+		return started(ctx, CastleTrial.start(ctx.getSource(), number, radius));
 	}
 
 	private static int started(final CommandContext<CommandSourceStack> ctx, final boolean started) {
