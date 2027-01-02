@@ -15,7 +15,8 @@
 		"RandomStateMixin",
 		"ServerGamePacketListenerImplMixin",
 		"ServerLevelMixin",
-		"ServerPlayerMixin"
+		"ServerPlayerMixin",
+		"StructureGenerationContextMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

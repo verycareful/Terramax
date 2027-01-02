@@ -6,20 +6,26 @@ package com.fury.terramax.mixin;
 import com.fury.terramax.worldgen.DeferredOrigin;
 import com.fury.terramax.worldgen.FrostLayer;
 import com.fury.terramax.worldgen.TerramaxBiomeSource;
+import com.fury.terramax.worldgen.TerramaxStructures;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import com.google.common.base.Suppliers;
+import com.mojang.datafixers.util.Pair;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
@@ -30,8 +36,12 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -43,8 +53,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Gives a Terramax world the features its ground can take and no structures, and keeps the search
- * for its origin out of loading it.
+ * Gives a Terramax world the features and structures that fit its ground, keeps the search for its
+ * origin out of loading it, and finds strongholds without solving ground.
  */
 @Mixin(ChunkGenerator.class)
 abstract class ChunkGeneratorMixin {
@@ -92,13 +102,13 @@ abstract class ChunkGeneratorMixin {
 		FrostLayer.layAgain(chunk, snow);
 	}
 
-	/** No structure is fitted to this terrain yet, and one that asks for its height can take minutes. */
+	/** See {@link TerramaxStructures#fitting}. */
 	@ModifyArg(method = "createState", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;createForNormal(Lnet/minecraft/world/level/levelgen/RandomState;JLnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/biome/BiomeSource;Lnet/minecraft/core/HolderLookup;)Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;"))
-	private HolderLookup<StructureSet> terramax$leaveOutStructures(final HolderLookup<StructureSet> structureSets) {
+	private HolderLookup<StructureSet> terramax$keepFittingStructures(final HolderLookup<StructureSet> structureSets) {
 		return biomeSource instanceof TerramaxBiomeSource
 				&& structureSets instanceof HolderLookup.RegistryLookup<StructureSet> lookup
-				? lookup.filterElements(set -> false) : structureSets;
+				? TerramaxStructures.fitting(lookup) : structureSets;
 	}
 
 	@WrapOperation(method = "createState", at = @At(value = "INVOKE",
@@ -117,5 +127,29 @@ abstract class ChunkGeneratorMixin {
 		if (biomeSource instanceof TerramaxBiomeSource) {
 			((DeferredOrigin) callback.getReturnValue()).terramax$deferOrigin(() -> getOrigin(randomState));
 		}
+	}
+
+	/**
+	 * A stronghold is known by its place in the rings alone. Loading its chunk to make sure, as the
+	 * game does, would solve the ground there while the server waits.
+	 */
+	@WrapMethod(method = "getStructureGeneratingAt")
+	private static @Nullable Pair<BlockPos, Holder<Structure>> terramax$locateWithoutGround(
+			final Set<Holder<Structure>> structures, final LevelReader level,
+			final StructureManager structureManager, final boolean createReference,
+			final StructurePlacement placement, final ChunkPos chunk,
+			final Operation<Pair<BlockPos, Holder<Structure>>> original) {
+		if (!createReference && placement instanceof ConcentricRingsStructurePlacement
+				&& level instanceof ServerLevel server) {
+			BiomeSource source = server.getChunkSource().getGenerator().getBiomeSource();
+
+			for (Holder<Structure> structure : structures) {
+				if (TerramaxStructures.fitsEveryBiome(structure.value(), source)) {
+					return Pair.of(placement.getLocatePos(chunk), structure);
+				}
+			}
+		}
+
+		return original.call(structures, level, structureManager, createReference, placement, chunk);
 	}
 }

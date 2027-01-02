@@ -5,6 +5,7 @@ package com.fury.terramax.client;
 
 import com.fury.terramax.biome.TerramaxBiomes;
 import com.fury.terramax.client.datagen.BiomeProvider;
+import com.fury.terramax.client.datagen.BiomeTagsProvider;
 import com.fury.terramax.client.datagen.BlockLootProvider;
 import com.fury.terramax.client.datagen.BlockTagsProvider;
 import com.fury.terramax.client.datagen.ItemTagsProvider;
@@ -31,6 +32,7 @@ public class TerramaxDataGenerator implements DataGeneratorEntrypoint {
 		FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
 
 		pack.addProvider(BiomeProvider::new);
+		pack.addProvider(BiomeTagsProvider::new);
 		pack.addProvider(BlockLootProvider::new);
 		pack.addProvider(BlockTagsProvider::new);
 		pack.addProvider(ItemTagsProvider::new);
