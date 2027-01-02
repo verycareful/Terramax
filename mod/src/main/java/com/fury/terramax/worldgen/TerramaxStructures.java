@@ -3,6 +3,8 @@
 
 package com.fury.terramax.worldgen;
 
+import com.fury.terramax.core.terrain.TerrainHeight;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -14,9 +16,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 /** Which structures generate in a Terramax world, and which of them fit anywhere in it. */
 public final class TerramaxStructures {
@@ -43,6 +49,24 @@ public final class TerramaxStructures {
 				.map(Holder::value).collect(Collectors.toUnmodifiableSet());
 
 		return all.filterElements(fitting::contains);
+	}
+
+	/**
+	 * Whether these are trial chambers that the ground does not cover. The game digs them at a fixed
+	 * depth, which in deep sea lies above the floor.
+	 */
+	public static boolean sticksOut(
+			final Holder<Structure> structure, final StructureStart start, final BiomeSource source,
+			final RandomState randomState) {
+		if (!structure.is(BuiltinStructures.TRIAL_CHAMBERS) || !(source instanceof TerramaxBiomeSource terramax)) {
+			return false;
+		}
+
+		TerrainHeight terrain = terramax.columnsOf(randomState).world().terrain();
+
+		return start.getPieces().stream().map(StructurePiece::getBoundingBox).anyMatch(box ->
+				TerrainColumns.topBlockOf(terrain.lowestWithin(box.minX(), box.minZ(), box.maxX(), box.maxZ()))
+						<= box.maxY());
 	}
 
 	/** Whether a structure may stand in every biome of a Terramax world. Never true in other worlds. */

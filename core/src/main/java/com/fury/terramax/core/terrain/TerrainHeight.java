@@ -33,6 +33,9 @@ import java.util.function.DoubleFunction;
  * dependency, so a chunk generated alone matches the same chunk generated in a batch.
  */
 public final class TerrainHeight implements HeightField {
+	/** Blocks between the places {@link #lowestWithin} reads. */
+	private static final double LOWEST_STEP = 8.0;
+
 	private final UpliftHeight uplift;
 	private final DrainageMap drainage;
 	private final ErodedGround ground;
@@ -56,6 +59,22 @@ public final class TerrainHeight implements HeightField {
 	@Override
 	public double heightAt(final double worldX, final double worldZ) {
 		return ground.heightAt(worldX, worldZ);
+	}
+
+	/** The lowest ground of a rectangle, read every few blocks and on its edges. Solves what it needs. */
+	public double lowestWithin(final double minX, final double minZ, final double maxX, final double maxZ) {
+		int stepsX = (int) Math.ceil((maxX - minX) / LOWEST_STEP);
+		int stepsZ = (int) Math.ceil((maxZ - minZ) / LOWEST_STEP);
+		double lowest = Double.POSITIVE_INFINITY;
+
+		for (int i = 0; i <= stepsX; i++) {
+			for (int j = 0; j <= stepsZ; j++) {
+				lowest = Math.min(lowest, heightAt(
+						Math.min(minX + i * LOWEST_STEP, maxX), Math.min(minZ + j * LOWEST_STEP, maxZ)));
+			}
+		}
+
+		return lowest;
 	}
 
 	/** The height here if it can be read at once, or empty where it is yet to be solved. */

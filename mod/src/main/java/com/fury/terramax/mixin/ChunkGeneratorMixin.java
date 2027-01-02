@@ -9,9 +9,11 @@ import com.fury.terramax.worldgen.StructureSearch;
 import com.fury.terramax.worldgen.TerramaxBiomeSource;
 import com.fury.terramax.worldgen.TerramaxStructures;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 
 import com.google.common.base.Suppliers;
 import com.mojang.datafixers.util.Pair;
@@ -41,6 +43,7 @@ import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
@@ -130,6 +133,16 @@ abstract class ChunkGeneratorMixin {
 		if (biomeSource instanceof TerramaxBiomeSource) {
 			((DeferredOrigin) callback.getReturnValue()).terramax$deferOrigin(() -> getOrigin(randomState));
 		}
+	}
+
+	/** See {@link TerramaxStructures#sticksOut}. */
+	@ModifyExpressionValue(method = "tryGenerateStructure", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/level/levelgen/structure/Structure;generate(Lnet/minecraft/core/Holder;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/world/level/biome/BiomeSource;Lnet/minecraft/world/level/biome/Climate$Sampler;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;JLnet/minecraft/world/level/ChunkPos;ILnet/minecraft/world/level/LevelHeightAccessor;Ljava/util/function/Predicate;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;"))
+	private StructureStart terramax$leaveOutWhatSticksOut(
+			final StructureStart start, @Local(argsOnly = true) final StructureSet.StructureSelectionEntry selected,
+			@Local(argsOnly = true) final RandomState randomState) {
+		return start.isValid() && TerramaxStructures.sticksOut(selected.structure(), start, biomeSource, randomState)
+				? StructureStart.INVALID_START : start;
 	}
 
 	@WrapMethod(method = "findNearestMapStructure")

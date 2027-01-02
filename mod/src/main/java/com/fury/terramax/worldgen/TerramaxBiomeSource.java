@@ -106,6 +106,11 @@ public final class TerramaxBiomeSource extends BiomeSource {
 				? Terramax.id(name) : Identifier.withDefaultNamespace(name));
 	}
 
+	/** The terrain that the biomes of a world follow. */
+	TerrainColumns columnsOf(final RandomState randomState) {
+		return ((TerrainSource) (Object) randomState).terramax$columns(generationVersion);
+	}
+
 	/** Every biome of the world, under the name that {@code core} gives it. */
 	Map<String, Holder<Biome>> biomesByName() {
 		return biomes;
@@ -147,8 +152,7 @@ public final class TerramaxBiomeSource extends BiomeSource {
 	public BiomeSearch.Result search(
 			final BlockPos origin, final int radius, final int step,
 			final Predicate<Holder<Biome>> allowed, final RandomState randomState) {
-		return new BiomeSearch(
-				((TerrainSource) (Object) randomState).terramax$columns(generationVersion), biomes, allowed)
+		return new BiomeSearch(columnsOf(randomState), biomes, allowed)
 				.nearest(origin, radius, step);
 	}
 }
