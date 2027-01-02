@@ -107,6 +107,9 @@ public final class BiomeField {
 
 	private static final int DIRECTIONS = 8;
 
+	/** Blocks within which the uneroded shore lies wherever erosion leaves a beach. */
+	private static final double BEACH_REACH = 64.0;
+
 	/** Biomes that only belong where waves have laid a beach. */
 	private static final Set<String> BEACHES = Set.of("beach", "snowy_beach");
 
@@ -174,6 +177,30 @@ public final class BiomeField {
 	public BiomeSpot expectedAt(
 			final double x, final double z, final TerrainColumn column, final HeightField ground) {
 		return at(x, z, column, ground, Seaside.UNKNOWN);
+	}
+
+	/**
+	 * Whether erosion may leave a beach here: whether sea and land meet close by. Needs no ground
+	 * solved. Most such places get none.
+	 */
+	public boolean mayHaveBeach(final double x, final double z) {
+		boolean sea = isOpenSea(x, z);
+
+		for (double reach = BEACH_REACH / 2.0; reach <= BEACH_REACH; reach *= 2.0) {
+			for (int d = 0; d < DIRECTIONS; d++) {
+				double angle = 2.0 * Math.PI * d / DIRECTIONS;
+
+				if (isOpenSea(x + reach * Math.cos(angle), z + reach * Math.sin(angle)) != sea) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	private boolean isOpenSea(final double x, final double z) {
+		return uplift.heightAt(x, z) < uplift.seaLevel() && !drainage.isCutOff(x, z);
 	}
 
 	private BiomeSpot at(

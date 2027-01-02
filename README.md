@@ -5,7 +5,7 @@
 [![Fabric API](https://img.shields.io/badge/Fabric%20API-0.170.0%2B26.3-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric)
 [![Fabric Loom](https://img.shields.io/badge/Fabric%20Loom-1.20.2-DBD0B4?style=flat-square)](https://github.com/FabricMC/fabric-loom)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A?style=flat-square&logo=gradle&logoColor=white)](https://gradle.org/)
-[![Version](https://img.shields.io/badge/version-0.1.1.1.0-blue?style=flat-square)](gradle.properties)
+[![Version](https://img.shields.io/badge/version-0.1.1.1.1-blue?style=flat-square)](gradle.properties)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0--only-blue?style=flat-square)](LICENSE.txt)
 [![Status: Early Development](https://img.shields.io/badge/Status-Early%20Development-orange?style=flat-square)](.)
 
@@ -15,7 +15,7 @@ A Fabric mod for Minecraft **26.3** that generates worlds from a simulated tecto
 
 Terramax does not use Minecraft's default world generator. It ships its own world type, selectable at world creation. Vanilla worlds are untouched.
 
-> **Status: early development, playable.** Terrain, rivers and lakes, biomes, rocks and ores are in. Structures such as villages and strongholds do not generate in Terramax worlds yet, so the End cannot be reached in survival.
+> **Status: early development, playable.** Terrain, rivers and lakes, biomes, rocks and ores are in. Strongholds, mineshafts, trial chambers, shipwrecks and the other structures that lie underground or in the sea generate too. Villages and other buildings on the surface do not yet.
 
 > **Worlds made with a version below 1.0.0.0 are not carried forward.** Any 0.x update may change the terrain, so new chunks may not line up with the ones you already have. Stay on the version a world was made with, or start a new world after updating.
 

@@ -5,6 +5,7 @@ package com.fury.terramax.mixin;
 
 import com.fury.terramax.worldgen.DeferredOrigin;
 import com.fury.terramax.worldgen.FrostLayer;
+import com.fury.terramax.worldgen.StructureSearch;
 import com.fury.terramax.worldgen.TerramaxBiomeSource;
 import com.fury.terramax.worldgen.TerramaxStructures;
 
@@ -19,10 +20,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderSet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelReader;
@@ -54,7 +57,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Gives a Terramax world the features and structures that fit its ground, keeps the search for its
- * origin out of loading it, and finds strongholds without solving ground.
+ * origin out of loading it, and lets no search for a structure hold the server up.
  */
 @Mixin(ChunkGenerator.class)
 abstract class ChunkGeneratorMixin {
@@ -129,12 +132,22 @@ abstract class ChunkGeneratorMixin {
 		}
 	}
 
+	@WrapMethod(method = "findNearestMapStructure")
+	private @Nullable Pair<BlockPos, Holder<Structure>> terramax$searchWithDeadline(
+			final ServerLevel level, final HolderSet<Structure> wanted, final BlockPos origin, final int radius,
+			final boolean createReference, final Operation<Pair<BlockPos, Holder<Structure>>> original) {
+		try (StructureSearch search = StructureSearch.open(level, origin)) {
+			return original.call(level, wanted, origin, radius, createReference);
+		}
+	}
+
 	/**
 	 * A stronghold is known by its place in the rings alone. Loading its chunk to make sure, as the
-	 * game does, would solve the ground there while the server waits.
+	 * game does, would solve the ground there while the server waits. Any other structure is looked
+	 * for only where {@link StructureSearch} has the ground ready.
 	 */
 	@WrapMethod(method = "getStructureGeneratingAt")
-	private static @Nullable Pair<BlockPos, Holder<Structure>> terramax$locateWithoutGround(
+	private static @Nullable Pair<BlockPos, Holder<Structure>> terramax$locateOnReadyGround(
 			final Set<Holder<Structure>> structures, final LevelReader level,
 			final StructureManager structureManager, final boolean createReference,
 			final StructurePlacement placement, final ChunkPos chunk,
@@ -150,6 +163,20 @@ abstract class ChunkGeneratorMixin {
 			}
 		}
 
-		return original.call(structures, level, structureManager, createReference, placement, chunk);
+		StructureSearch search = StructureSearch.current();
+
+		if (search == null) {
+			return original.call(structures, level, structureManager, createReference, placement, chunk);
+		}
+
+		if (!placement.applyAdditionalChunkRestrictions(chunk.x(), chunk.z(), ((ServerLevel) level).getSeed())) {
+			return null;
+		}
+
+		Set<Holder<Structure>> possible = structures.stream()
+				.filter(structure -> search.mayStandAt(structure.value(), chunk)).collect(Collectors.toSet());
+
+		return possible.isEmpty() ? null
+				: original.call(possible, level, structureManager, createReference, placement, chunk);
 	}
 }

@@ -106,6 +106,11 @@ public final class TerramaxBiomeSource extends BiomeSource {
 				? Terramax.id(name) : Identifier.withDefaultNamespace(name));
 	}
 
+	/** Every biome of the world, under the name that {@code core} gives it. */
+	Map<String, Holder<Biome>> biomesByName() {
+		return biomes;
+	}
+
 	/** What a biome generates in a Terramax world. */
 	public BiomeGenerationSettings generationSettingsOf(final Holder<Biome> biome) {
 		return features.of(biome.value().getGenerationSettings());

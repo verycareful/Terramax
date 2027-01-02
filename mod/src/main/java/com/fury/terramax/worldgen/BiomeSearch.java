@@ -51,7 +51,7 @@ public final class BiomeSearch {
 	private static final int LEAST_STEP = 64;
 
 	/** Blocks out to which the eroded ground is read. */
-	private static final int CLOSE = 1_600;
+	static final int CLOSE = 1_600;
 
 	/** Blocks around a place that failed its check in which no other is checked. */
 	private static final double FAILED_REACH = 400.0;
@@ -137,7 +137,7 @@ public final class BiomeSearch {
 		for (int ring = 0; ring * step <= radius; ring++) {
 			boolean close = ring * step <= CLOSE;
 			List<ColumnPos> likely = ring(origin, ring, step).parallel()
-					.filter(place -> allowed.test(biomes.get(expectedAt(place, close)))).toList();
+					.filter(place -> allowed.test(expectedAt(columns, biomes, place, close))).toList();
 
 			for (ColumnPos place : likely) {
 				if (isOver(deadline)) {
@@ -180,19 +180,26 @@ public final class BiomeSearch {
 		return null;
 	}
 
-	private String expectedAt(final ColumnPos place, final boolean close) {
+	/**
+	 * The biome of a place, from coarser ground where the finished ground is not kept.
+	 *
+	 * @param close whether to erode that ground roughly, which takes longer and is nearer the truth
+	 */
+	static Holder<Biome> expectedAt(
+			final TerrainColumns columns, final Map<String, Holder<Biome>> biomes, final ColumnPos place,
+			final boolean close) {
 		TerramaxWorld world = columns.world();
 		int x = place.x();
 		int z = place.z();
 
 		if (world.terrain().isKept(x, z)) {
-			return columns.biomeAt(x, z).biome();
+			return biomes.get(columns.biomeAt(x, z).biome());
 		}
 
-		return (close
+		return biomes.get((close
 				? world.biomes().at(x, z, world.roughTerrain().columnAt(x, z), world.roughTerrain())
 				: world.biomes().unerodedAt(x, z, world.terrain().unerodedColumnAt(x, z)))
-				.biome();
+				.biome());
 	}
 
 	private boolean isNearFailed(final ColumnPos place) {
